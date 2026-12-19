@@ -193,7 +193,7 @@ class Team:
         self.svc = svc
         self.st = svc.store
         self.ex = Explorer(svc)
-        S.md.create_all(self.st.engine)
+        self.st.create_all()
 
     @property
     def mode(self) -> str:
@@ -305,11 +305,10 @@ class Team:
             self.st.insert(notifications, member=member, kind=kind, text=text, link=link, actor=actor, read=False)
 
     def stamp(self) -> str:
-        with self.st.engine.connect() as c:
-            seq = c.execute(sa.select(sa.func.max(S.oplog.c.seq))).scalar() or 0
-            tag = c.execute(sa.select(sa.func.max(S.review_tags.c.at))).scalar() or ""
-            ev = c.execute(sa.select(sa.func.count()).select_from(events)).scalar() or 0
-            cm = c.execute(sa.select(sa.func.count()).select_from(comments)).scalar() or 0
+        st = self.st
+        seq = st.agg(S.oplog, ("max", S.oplog.c.seq))[0] or 0
+        tag = st.agg(S.review_tags, ("max", S.review_tags.c.at))[0] or ""
+        ev, cm = st.count(events), st.count(comments)
         return f"{seq}.{ev}.{cm}.{tag[-12:]}"
 
     def pulse(self, actor: str, route: str) -> dict[str, Any]:
@@ -769,8 +768,7 @@ class Team:
             if a["object_id"]:
                 degree[a["object_id"]] += 1
         top = math.log1p(max(degree.values(), default=1))
-        with st.engine.connect() as c:
-            nev = dict(c.execute(sa.select(S.evidence.c.target_id, sa.func.count()).group_by(S.evidence.c.target_id)).all())  # type: ignore[arg-type]
+        nev = {r["k0"]: r["n"] for r in st.group(S.evidence, S.evidence.c.target_id)}
         many, both = self._value_conflicts(live, o)
         clash = {a["id"] for g in [*many, *both] for a in g}
         open_items = {i["target_id"]: i["kind"] for i in st.rows(S.review_items, S.review_items.c.status == "open")}
@@ -922,58 +920,7 @@ class Team:
                             "entities_touched": touched_ents, "facts_touched": touched_facts}}
 
     # ---- quality ----------------------------------------------------------------------------------
-    def _quality_es(self, v: Any) -> dict[str, Any]:
-        """The quality page with every count over facts, entities and sources taken from Elasticsearch aggregations."""
-        st, n = self.st, v.quality()
-        o = st.ontology()
-        own = self.owner_map(o)
-        review = {e["id"]: e["review"] for e in self.svc.ontology_view()["classes"]}
-        size = lambda c: sum(n["facts_by_class"].get(c.id, {}).values()) + sum(n["entities_by_class"].get(c.id, {}).values())  # noqa: E731
-        classes = [{"id": c.id, "label": c.label, "owner": own.get(c.id), "entities": n["entities_by_class"].get(c.id, {}),
-                    "facts": n["facts_by_class"].get(c.id, {}), "review": review.get(c.id, "UNREVIEWED")}
-                   for c in sorted(o.active_classes(), key=lambda c: -size(c))]
-        bands = n["bands"]
-        kept, wrong = sum(b["kept"] for b in bands), sum(b["wrong"] for b in bands)
-        props = [{"id": pid, "label": o.properties[pid].label if pid in o.properties else pid, "kept": c["kept"], "wrong": c["wrong"],
-                  "unreviewed": c["unreviewed"], "precision": round(c["kept"] / (c["kept"] + c["wrong"]), 2) if c["kept"] + c["wrong"] else None}
-                 for pid, c in n["by_prop"].items()]
-        props.sort(key=lambda p: (p["precision"] is None, p["precision"] if p["precision"] is not None else 1, -p["wrong"]))
-        days = [(dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=i)).date().isoformat() for i in range(13, -1, -1)]
-        work: dict[str, Counter[str]] = defaultdict(Counter)
-        for who, day in self._actions(days[0]):
-            work[day][who] += 1
-        people = sorted({p for c in work.values() for p in c}, key=lambda p: -sum(work[d][p] for d in days))
-
-        def els(rows: list[Any]) -> list[dict[str, str]]:
-            return [{"id": x.id, "label": x.label} for x in sorted(rows, key=lambda x: x.label)][:40]
-
-        gaps: list[dict[str, Any]] = [
-            {"key": "class_no_definition", "label": "Classes without a definition", "items": els([c for c in o.active_classes() if not c.definition]), "to": "#/glossary?missing=1"},
-            {"key": "property_no_definition", "label": "Properties without a definition", "items": els([p for p in o.active_properties() if not p.definition]), "to": "#/glossary?missing=1&kind=property"},
-            {"key": "class_no_owner", "label": "Classes nobody owns", "items": els([c for c in o.active_classes() if c.id not in own]), "to": "#/team"},
-            {"key": "class_empty", "label": "Classes with no entities", "items": els([c for c in o.active_classes() if not n["instances_by_path"].get(c.id)]), "to": "#/ontology"},
-            {"key": "property_unused", "label": "Properties with no facts", "items": els([p for p in o.active_properties() if p.id not in n["used_props"]]), "to": "#/ontology"},
-            {"key": "entity_no_facts", "label": "Entities with no facts", **n["entity_no_facts"], "to": "#/entities?sort=facts"},
-            {"key": "fact_no_source", "label": "Agent facts without a source quote", "items": [], "n": n["no_source"], "to": "#/facts"},
-            {"key": "source_no_facts", "label": "Sources that produced no facts", **n["source_no_facts"], "to": "#/sources"},
-        ]
-        for g in gaps:
-            g["n"] = g.get("n") or len(g["items"])
-        con = self.conflicts()
-        return {"headline": {"facts": n["live"], "facts_looked_at": n["live"] - n["live_review"].get("UNREVIEWED", 0), "entities": n["entities"],
-                             "entities_looked_at": n["entities"] - n["entity_review"].get("UNREVIEWED", 0),
-                             "checked": kept + wrong, "precision": round(kept / (kept + wrong), 3) if kept + wrong else None,
-                             "median_confidence": n["median_confidence"],
-                             "definitions": [sum(1 for x in [*o.active_classes(), *o.active_properties()] if x.definition), len(o.active_classes()) + len(o.active_properties())],
-                             "owned": [sum(1 for c in o.active_classes() if c.id in own), len(o.active_classes())],
-                             "conflicts": con["total"], "open_discussions": st.count(comments, comments.c.id == comments.c.thread_id, comments.c.resolved == False),  # noqa: E712
-                             "open_proposals": st.count(proposals, proposals.c.status == "open")},
-                "classes": classes, "bands": bands, "properties": props[:12],
-                "throughput": {"days": days, "people": people[:6], "counts": {d: dict(work[d]) for d in days}}, "gaps": gaps, "conflicts": con["counts"]}
-
     def quality(self) -> dict[str, Any]:
-        if (v := self.ex._es()) is not None:
-            return self._quality_es(v)
         st, ctx = self.st, self.ex._ctx()
         o, tags, ents = ctx["o"], ctx["tags"], ctx["ents"]
         own = self.owner_map(o)
@@ -1016,9 +963,7 @@ class Team:
         for who, day in self._actions(days[0]):
             work[day][who] += 1
         people = sorted({p for c in work.values() for p in c}, key=lambda p: -sum(work[d][p] for d in days))
-        with st.engine.connect() as c:
-            has_ev = {r[0] for r in c.execute(sa.select(S.evidence.c.target_id).distinct())}
-            doc_ev = {r[0] for r in c.execute(sa.select(S.evidence.c.doc_id).distinct())}
+        has_ev, doc_ev = st.distinct(S.evidence, S.evidence.c.target_id), st.distinct(S.evidence, S.evidence.c.doc_id)
         used_props = {a["property_id"] for a in live}
         inst = Counter(e["class_id"] for e in ents.values() if e["status"] == "active")
         docs = [d for d in st.rows(S.documents) if d["status"] != "superseded"]

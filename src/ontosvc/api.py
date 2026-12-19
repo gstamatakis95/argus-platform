@@ -172,14 +172,12 @@ def create_app(service: Service | None = None) -> FastAPI:
     from .timeline_api import install as install_timeline
 
     install_timeline(app, svc, dep)  # the film behind the timeline screen: every belief about a slice of the graph
-    from .search.api import SyncMarker
     from .search.api import build_router as build_search_router
 
     app.include_router(build_search_router(svc, dep))  # hybrid search, time travel, index status
     from .ask import install as install_ask
 
     install_ask(app, svc, dep)  # ask the graph: answers with cited facts and quotes, on both time axes
-    app.add_middleware(SyncMarker, svc=svc)  # read-your-own-writes when the reads come from Elasticsearch
 
     # ---- sources -----------------------------------------------------------------------
     @app.post("/documents", dependencies=dep, status_code=201)

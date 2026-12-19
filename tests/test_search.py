@@ -1,5 +1,5 @@
-"""Search without Elasticsearch: the in-process fallback, rank fusion, time filters, the dependency map and the
-Debezium plumbing that needs no cluster."""
+"""Search on the embedded store: the in-process index, rank fusion, time filters and the dependency map that keeps
+the Neo4j index current (tests/test_neo4j.py runs the same searches on Neo4j)."""
 import json
 
 import pytest
@@ -7,7 +7,6 @@ from fastapi.testclient import TestClient
 
 from ontosvc import store as S
 from ontosvc.api import create_app
-from ontosvc.search import cdc
 from ontosvc.search.core import Search, When, rrf
 from ontosvc.search.embed import HashEmbedder, make_embedder
 from ontosvc.search.project import Projector, span, times
@@ -37,8 +36,7 @@ def test_reciprocal_rank_fusion():
 
 def test_time_filters_point_and_period_on_both_axes():
     w = When(valid_at="2026-03-01", tx_from="2026-01-01", tx_to="2026-02-01")
-    assert w.travels and w.filters() == [{"range": {"valid": {"gte": "2026-03-01", "lte": "2026-03-01", "relation": "contains"}}},
-                                         {"range": {"tx": {"gte": "2026-01-01", "lt": "2026-02-01", "relation": "intersects"}}}]
+    assert w.travels and w.any
     doc = {"valid_from": "2026-01-01", "valid_to": "2026-06-01", "tx_from": "2026-01-15", "tx_to": None}
     assert w.holds(doc) and not When(valid_at="2026-06-01").holds(doc) and not When(tx_at="2026-01-10").holds(doc)  # half-open, not yet believed
     assert When(valid_from="2026-05-01", valid_to="2026-09-01").holds(doc) and not When(valid_from="2026-06-01").holds(doc)
@@ -51,10 +49,11 @@ def test_time_filters_point_and_period_on_both_axes():
     assert t["current"] and t["tx_from"] == "2026-01-01T10:00:00+00:00" and t["valid"] == {"gte": "2026-01-01"}
 
 
-def test_hybrid_search_runs_in_process_without_elasticsearch():
+def test_hybrid_search_runs_in_process_on_the_embedded_store():
     c = loaded()
     st = c.get("/search/status").json()
-    assert st["engine"] == "in-process" and st["elasticsearch"] is None
+    graph = st["store"]["engine"] == "neo4j"  # ONTOSVC_MEMORY_STORE_URL puts the test stores in Neo4j
+    assert st["engine"] == ("neo4j" if graph else "in-process") and st["store"]["engine"] in ("sqlite", "neo4j") and st["documents"]["entities"] > 0
     r = c.get("/search", params={"q": "acme", "trace": "true"}).json()
     assert r["results"] and r["by_kind"]["entities"][0]["label"].lower().startswith("acme")
     assert {x["retriever"] for x in r["trace"]["retrievers"]} == {"lexical", "vector"} and r["trace"]["fusion"]["k"] == 60
@@ -71,7 +70,8 @@ def test_hybrid_search_runs_in_process_without_elasticsearch():
     assert 1 <= len(small["results"]) < len(c.get("/search", params={"q": "acme", "limit": 50}).json()["results"]) and small["tokens"] <= 12 or len(small["results"]) == 1
     assert c.get("/search", params={"q": "acme", "kinds": "nope"}).status_code == 400
     assert c.get("/search", params={"q": "acme", "valid_at": "soon"}).status_code == 400
-    assert c.get("/search/asof/assertions").status_code == 409  # time travel over search needs the versions index
+    assert c.get("/search", params={"q": "acme", "tx_from": "2026-01-01"}).status_code == 400  # transaction time is searched at a point
+    assert c.get("/search/similar/" + acme["id"]).status_code == 200
     # the index follows the data: reject nothing, rename something, search again
     c.patch(f"/ui/entities/{acme['id']}", json={"name": "Zenith Industrial"})
     import time; time.sleep(0.6)  # noqa: E702  (the fallback checks for changes at most twice a second)
@@ -110,10 +110,10 @@ def test_dependency_map_names_every_document_a_change_touches():
     o = st.ontology()
     cls = st.get(S.entities, a["subject_id"])["class_id"]
     rename = p.affected("oplog", {"seq": 7, "layer": "tbox", "op": json.dumps({"op": "rename", "target": cls, "label": "client"})})
-    assert rename["oplog"] == {"7"} and cls in rename["schema"] and a["subject_id"] in rename["entities"] and a["id"] in rename["facts"]
+    assert "oplog" not in rename and cls in rename["schema"] and a["subject_id"] in rename["entities"] and a["id"] in rename["facts"]
     prop = p.affected("oplog", {"seq": 8, "layer": "tbox", "op": {"op": "rename", "target": a["property_id"], "label": "x"}})
     assert a["id"] in prop["facts"] and "entities" not in prop
-    assert p.affected("oplog", {"seq": 9, "layer": "abox", "op": {"op": "add_entity", "id": "ent_1"}}) == {"oplog": {"9"}}
+    assert p.affected("oplog", {"seq": 9, "layer": "abox", "op": {"op": "add_entity", "id": "ent_1"}}) == {}
     assert a["property_id"] in o.properties
     # the projected documents carry what the screens and the filters need
     f = p.facts([a["id"]])[0]
@@ -124,25 +124,20 @@ def test_dependency_map_names_every_document_a_change_touches():
     assert p.facts(["ass_gone"]) == [] and p.entities(["ent_gone"]) == []
 
 
-def test_debezium_plumbing():
-    row = cdc._decode({"id": "x", "aliases": '["a", "b"]', "op": '{"op": "rename"}', "body": cdc._UNAVAILABLE, "name": "{not json"})
-    assert row == {"id": "x", "aliases": ["a", "b"], "op": {"op": "rename"}, "name": "{not json"}  # unchanged large values are left out
-    assert cdc._commit_time({"ts_us": 1_800_000_000_123_456}, None) == "2027-01-15T08:00:00.123456+00:00"
-    assert cdc._commit_time({"ts_ms": 1_800_000_000_123}, None).startswith("2027-01-15T08:00:00.123")
-    from ontosvc.store import Store
+def test_search_at_a_past_point_of_transaction_time():
+    import time
 
-    st = Store()
-    assert not cdc.is_postgres(st)
-    with pytest.raises(RuntimeError, match="PostgreSQL"):
-        cdc.prepare_postgres(st)
-    with pytest.raises(RuntimeError, match="ONTOSVC_ES_URL"):
-        cdc.Syncer(Search(st, es_url=""))
-    cfg = cdc.connector_config(Store("sqlite://"), db_host="db")
-    assert cfg["plugin.name"] == "pgoutput" and cfg["snapshot.mode"] == "no_data" and cfg["transforms.route.replacement"] == "onto.cdc"
-    assert ("public.assertions" in cfg["table.include.list"] or "public.versions" in cfg["table.include.list"]) and "public.kv" not in cfg["table.include.list"] and "pii_map" not in cfg["table.include.list"]
-    v = Projector.version_doc("assertions", "ass_1", "v1", {"subject_id": "e1", "value_norm": "42", "features": {"x": 1}, "body": "long"},
-                              "2026-01-01", None, "2026-02-01T00:00:00+00:00", None)
-    assert v["key"] == "assertions:ass_1" and v["current"] and v["data"] == {"subject_id": "e1", "value_norm": "42"} and v["text"] == "42"
+    from ontosvc.store import now
+
+    c = loaded()
+    acme = c.get("/search", params={"q": "acme", "kinds": "entities"}).json()["results"][0]
+    time.sleep(0.01)
+    mid = now()
+    time.sleep(0.01)
+    c.patch(f"/ui/entities/{acme['id']}", json={"name": "Zenith Industrial"})
+    found = lambda q, **kw: [r["id"] for r in c.get("/search", params={"q": q, "kinds": "entities", "mode": "lexical", **kw}).json()["results"]]  # noqa: E731
+    assert found("zenith")[:1] == [acme["id"]]  # read your own write at once (the old name stays as an alias)
+    assert found("acme", tx_at=mid)[:1] == [acme["id"]] and acme["id"] not in found("zenith", tx_at=mid)  # what we believed before
 
 
 def test_agent_tools_are_registered_on_the_mcp_server():

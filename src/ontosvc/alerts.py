@@ -130,7 +130,7 @@ class Alerts:
     def __init__(self, svc: Service, team: T.Team | None = None):
         self.svc, self.st = svc, svc.store
         self.team = team or T.Team(svc)
-        S.md.create_all(self.st.engine)
+        self.st.create_all()
         self._lock = threading.Lock()
         self._seen: tuple[str, str] | None = None  # (newest version, day) at the end of the last scan
 
@@ -219,18 +219,16 @@ class Alerts:
     # ---- events from the version log -------------------------------------------------------------------------
     def _version_events(self, ctx: dict[str, Any], since: str | None = None) -> list[dict[str, Any]]:
         st, V = self.st, S.versions
-        with st.raw_engine.connect() as c:
-            newest = c.execute(sa.select(sa.func.max(V.c.tx_from))).scalar() or ""
-            cursor = since if since is not None else st.kv_get(CURSOR)
-            if cursor is None:  # the first scan ever: what is already there is the baseline, not news
-                st.kv_set(CURSOR, newest)
-                return []
-            new = [dict(r._mapping) for r in c.execute(sa.select(V).where(V.c.kind.in_(["assertions", "entities"]), V.c.tx_from > cursor)
-                                                       .order_by(V.c.tx_from, V.c.vid))]
-            prev_ids = [v["prev_vid"] for v in new if v["prev_vid"]]
-            prev: dict[str, dict[str, Any]] = {}
-            for k in range(0, len(prev_ids), 400):
-                prev.update({r.vid: dict(r._mapping) for r in c.execute(sa.select(V).where(V.c.vid.in_(prev_ids[k:k + 400])))})
+        newest = st.raw_agg(V, ("max", V.c.tx_from))[0] or ""
+        cursor = since if since is not None else st.kv_get(CURSOR)
+        if cursor is None:  # the first scan ever: what is already there is the baseline, not news
+            st.kv_set(CURSOR, newest)
+            return []
+        new = st.raw_rows(V, V.c.kind.in_(["assertions", "entities"]), V.c.tx_from > cursor, order=[V.c.tx_from, V.c.vid])
+        prev_ids = [v["prev_vid"] for v in new if v["prev_vid"]]
+        prev: dict[str, dict[str, Any]] = {}
+        for k in range(0, len(prev_ids), 400):
+            prev.update({r["vid"]: r for r in st.raw_rows(V, V.c.vid.in_(prev_ids[k:k + 400]))})
         out: list[dict[str, Any]] = []
         if new:
             links = {l["b_id"]: l for l in C.links(st)}
@@ -420,8 +418,7 @@ class Alerts:
 
     # ---- the scan ----------------------------------------------------------------------------------------------
     def _stamp(self) -> tuple[str, str]:
-        with self.st.raw_engine.connect() as c:
-            return (c.execute(sa.select(sa.func.max(S.versions.c.tx_from))).scalar() or "", bt.today()[:10])
+        return (self.st.raw_agg(S.versions, ("max", S.versions.c.tx_from))[0] or "", bt.today()[:10])
 
     def scan(self, today: str | None = None, since: str | None = None, skip: tuple[str, ...] = (), force: bool = True) -> dict[str, Any]:
         """Find what changed since the last scan and tell the people concerned. `since` replays the version log from

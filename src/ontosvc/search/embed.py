@@ -41,7 +41,7 @@ class HashEmbedder:
             v[h % self.dims] += wt if (h >> 16) & 1 else -wt
         n = float(np.linalg.norm(v))
         if n == 0:
-            v[0] = 1.0  # cosine similarity is undefined for a zero vector and Elasticsearch rejects it
+            v[0] = 1.0  # cosine similarity is undefined for a zero vector and a vector index rejects it
             return v.tolist()
         return (v / n).round(5).tolist()
 

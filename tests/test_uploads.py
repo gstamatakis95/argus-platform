@@ -221,9 +221,8 @@ def test_a_dropped_pdf_becomes_a_source_with_facts(c):
 
     # the upload and what it produced are on both time axes, under the name of who dropped the file
     st = c.svc.store
-    with st.raw_engine.connect() as cx:
-        vs = [dict(r._mapping) for r in cx.execute(S.versions.select().where(S.versions.c.id == first["id"]))]
-        dv = [dict(r._mapping) for r in cx.execute(S.versions.select().where(S.versions.c.id == u["doc_id"]))]
+    vs = st.raw_rows(S.versions, S.versions.c.id == first["id"], order=S.versions.c.tx_from)
+    dv = st.raw_rows(S.versions, S.versions.c.id == u["doc_id"], order=S.versions.c.tx_from)
     assert len(vs) >= 3 and vs[0]["author"] == "George" and dv[0]["author"] == "George" and dv[0]["author_kind"] == "human"
     assert not list((c.up.spool).glob("*"))  # the bytes waited on disk only until they were read
     listed = c.get("/ui/uploads").json()

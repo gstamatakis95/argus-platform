@@ -141,7 +141,7 @@ def build_knowledge_router(svc: Any, dep: list[Any]) -> APIRouter:
 
     @r.get("/resolution/merges")
     def merges(status: str = "", entity_id: str = "") -> list[dict[str, Any]]:
-        S.md.create_all(st.engine)
+        st.create_all()
         w = [R.entity_merges.c.status == status] if status else []
         if entity_id:
             w.append((R.entity_merges.c.target_id == entity_id) | (R.entity_merges.c.source_id == entity_id))

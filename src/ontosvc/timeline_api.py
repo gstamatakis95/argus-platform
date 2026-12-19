@@ -11,7 +11,7 @@ The answer also carries `steps`, the knowledge axis cut into the moments worth s
 per source the agents read and one per sitting in which a person corrected something. Knowledge tends
 to arrive in bursts, so the screen treats the steps as an ordinal axis and shows the clock time as a label.
 
-Read-only, no model call. The log is read through `svc.history()`, so Elasticsearch serves it when it can.
+Read-only, no model call. The log is read through `svc.history()`.
 """
 from __future__ import annotations
 

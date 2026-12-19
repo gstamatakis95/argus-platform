@@ -132,6 +132,17 @@ def build_world(domain: str, seed: int, noisy: bool) -> dict[str, Any]:
         rows.append({"id": a["id"], "features": a["features"] or {}, "property_id": a["property_id"], "assertion_status": a["assertion_status"],
                      "class_id": e["class_id"] if e else None, "clash": a["id"] in clash, "impact": q["parts"]["impact"], "risk": q["parts"]["risk"],
                      "v1": q["score"], "conf0": a["confidence"], "ok": ok})
+    # Fact ids are random per run, and the spot-check lottery orders facts by a hash of the id, so with the raw ids
+    # the score moved from run to run. Name each fact by what it says instead, so a run is reproducible.
+    def name(a: dict[str, Any]) -> str:
+        s, o = ents.get(a["subject_id"]), ents.get(a["object_id"])
+        return "|".join(map(str, (a["property_id"], s and s["name"], o and o["name"], a["value_norm"], a["confidence"])))
+    by_name = {a["id"]: name(a) for a in svc.store.rows(S.assertions) if a["id"] in {r["id"] for r in rows}}
+    seen: dict[str, int] = {}
+    for r in sorted(rows, key=lambda r: (by_name[r["id"]], r["ok"])):
+        k = by_name[r["id"]]
+        seen[k] = seen.get(k, 0) + 1
+        r["id"] = hashlib.sha256(f"{domain}|{seed}|{k}|{seen[k]}".encode()).hexdigest()[:16]
     rows.sort(key=lambda r: r["id"])
     return {"domain": domain, "seed": seed, "noisy": noisy, "rows": rows}
 

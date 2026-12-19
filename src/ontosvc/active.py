@@ -361,7 +361,7 @@ class Active:
     def __init__(self, svc: Any, weights: Weights | None = None):
         self.svc, self.st = svc, svc.store
         self.weights = weights or Weights()
-        S.md.create_all(self.st.raw_engine)
+        self.st.create_all()
         self._sig: Any = None
         self.model: Learner = Learner.fit([])
         self._labels: dict[str, tuple[dict[str, Any], bool]] = {}
@@ -371,11 +371,9 @@ class Active:
     # ---- reading the store ---------------------------------------------------------------------
     def _signature(self) -> tuple:
         st = self.st
-        with st.raw_engine.connect() as c:
-            t = c.execute(sa.select(sa.func.count(), sa.func.max(S.review_tags.c.at)).where(S.review_tags.c.target_kind == "fact")).first()
-            a = c.execute(sa.select(sa.func.count()).select_from(S.assertions)).scalar()
-            r = c.execute(sa.select(sa.func.count()).select_from(S.runs)).scalar()
-            e = c.execute(sa.select(sa.func.count()).select_from(S.entities)).scalar()
+        with st.db.read() as c:
+            t = c.agg(S.review_tags, [("count", None), ("max", S.review_tags.c.at)], S.review_tags.c.target_kind == "fact")
+            a, r, e = c.count(S.assertions), c.count(S.runs), c.count(S.entities)
         return (t[0], t[1], a, r, e, self.st.max_seq())
 
     def _rows(self) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], Any]:

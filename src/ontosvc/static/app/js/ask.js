@@ -192,7 +192,7 @@ function Turn({ t, onAsk, last }) {
           ${a.stats.reads.map(r => html`<li><b>${r.step === "facts" ? "Read facts" : r.step === "hybrid search" ? "Hybrid search" : "Read versions"}</b>
             ${r.step === "facts" ? ` ${r.entity_id ? "of one entity" : r.property_id ? "of one property" : r.class_id ? "of one class" : "of the whole graph"}, world ${r.valid_at ? day(r.valid_at) : "any day"}, known ${r.tx_at ? day(r.tx_at) : "now"}` : ""}
             ${r.retrievers ? " " + r.retrievers.map(x => `${x.retriever} ${x.hits}`).join(", ") + ", fused by rank" : ""}: ${r.found} found${r.ms != null ? ` in ${r.ms} ms` : ""}</li>`)}
-          <li><b>Answered from</b> ${a.stats.engine === "elasticsearch" ? "the Elasticsearch read models" : "the in-process read side"}; ${a.citations.length} cited</li></ol>`}
+          <li><b>Answered from</b> ${a.stats.engine === "neo4j" ? "the Neo4j graph" : "the embedded store"}; ${a.citations.length} cited</li></ol>`}
       </section>
       ${a.citations.length > 0 && html`<aside class="evs" aria-label="The facts this answer rests on"><h3>Rests on</h3>
         <ol>${a.citations.map(c => html`<${Evidence} c=${c} turn=${t.id} hot=${hot} setHot=${setHot} key=${c.n}/>`)}</ol></aside>`}

@@ -126,18 +126,18 @@ def purge_text(store: S.Store, doc_ids: list[str]) -> int:
     """Erase the stored words of deleted sources from the version log: quotes, context, mention text, PII tokens.
     The versions stay (so counts and intervals still add up) with their text replaced by a marker. Irreversible."""
     V, n = S.versions, 0
-    with store.raw_engine.begin() as c:
-        for r in list(c.execute(sa.select(V.c.vid, V.c.kind, V.c.id, V.c.data).where(
-                V.c.kind.in_(["documents", "evidence", "mentions", "segments", "chunks", "pii_map", "unmapped"])))):
-            d = r.data or {}
-            if d.get("doc_id") not in doc_ids and not (r.kind == "documents" and r.id in doc_ids):
+    with store.db.tx() as c:
+        for r in c.select(V, V.c.kind.in_(["documents", "evidence", "mentions", "segments", "chunks", "pii_map", "unmapped"]),
+                          cols=["vid", "kind", "id", "data"]):
+            d = r["data"] or {}
+            if d.get("doc_id") not in doc_ids and not (r["kind"] == "documents" and r["id"] in doc_ids):
                 continue
             red = {k: ("[purged]" if k in ("quote", "context", "text", "title", "token", "label", "speaker", "heading") and v else v)
                    for k, v in d.items()}
-            if r.kind == "documents":
+            if r["kind"] == "documents":
                 red["meta"] = {"date": (d.get("meta") or {}).get("date")}
             for k in [x for x in d if x.endswith("_sha") and d[x]]:
-                c.execute(S.blobs.delete().where(S.blobs.c.sha == d[k]))
-            c.execute(V.update().where(V.c.vid == r.vid).values(data=red))
+                c.delete(S.blobs, S.blobs.c.sha == d[k])
+            c.update(V, V.c.vid == r["vid"], {"data": red})
             n += 1
     return n

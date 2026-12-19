@@ -203,7 +203,7 @@ def test_model_wording_is_kept_only_when_it_cites_the_given_facts(svc, monkeypat
 def test_routes(svc):
     c = TestClient(create_app(svc))
     r = c.get("/ask", params={"q": "Which plan was Juniper Retail on in March?"})
-    assert r.status_code == 200 and "**Apex**" in r.json()["answer"] and r.json()["stats"]["engine"] == "in-process"
+    assert r.status_code == 200 and "**Apex**" in r.json()["answer"] and r.json()["stats"]["engine"] in ("sqlite", "neo4j")
     # with the time bar set, every GET carries valid_at / tx_at: the chat reads them as the default point
     r = c.get("/ask", params={"q": "Which plan is Juniper Retail on?", "valid_at": "2026-03-10", "tx_at": "2026-04-01T00:00:00Z"})
     j = r.json()
@@ -215,30 +215,6 @@ def test_routes(svc):
     assert s["questions"] and s["writer"]["available"] is False
     a = c.get("/ask", params={"q": "Which plan is Juniper Retail on?", "mode": "claude"}).json()
     assert a["writer"] == "rules" and "No model is configured" in a["writer_note"]
-
-
-# ---- on Elasticsearch: the same answers as from the database ----------------------------------------------------------
-@pytest.mark.skipif(not __import__("os").environ.get("ONTOSVC_TEST_ES_URL"), reason="set ONTOSVC_TEST_ES_URL to run")
-def test_answers_from_elasticsearch_equal_answers_from_the_database(svc):
-    import os
-    import uuid
-
-    from ontosvc.config import Settings
-
-    os.environ["ONTOSVC_ES_PREFIX"] = f"t{uuid.uuid4().hex[:8]}"
-    os.environ["ONTOSVC_ASOF_WAIT_MS"] = "60000"  # answer past points from their read models, not from the fallback
-    es = Service(svc.store, svc.backend, Settings(database_url="sqlite://", es_url=os.environ["ONTOSVC_TEST_ES_URL"]))
-    es.search.ensure()
-    try:
-        for q in ("Which plan is Juniper Retail on?", "Which plan was Juniper Retail on in March?", "How many seats did Juniper Retail have on 1 March 2026?",
-                  "What did we believe on 1 April 2026 about Juniper Retail's plan?", "What is the history of what Juniper Retail subscribes to?",
-                  "Who subscribes to Summit?", "Which accounts have more than 500 seats?", "What did we learn in March?", "who is the ceo of acme"):
-            a, b = A(svc, q), A(es, q)
-            assert b["stats"]["engine"] == "elasticsearch"
-            assert (a["status"], a["answer"], (a["compare"] or {}).get("text")) == (b["status"], b["answer"], (b["compare"] or {}).get("text")), q
-            assert [(c["id"], len(c["evidence"]), c.get("learned_at")) for c in a["citations"]] == [(c["id"], len(c["evidence"]), c.get("learned_at")) for c in b["citations"]], q
-    finally:
-        es.search.es.drop_all()
 
 
 def test_a_question_with_two_conditions_says_which_one_it_left_out(svc):

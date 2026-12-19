@@ -1,1 +1,1 @@
-"""Read side of the service: Elasticsearch read models, hybrid search, and the change stream that feeds them."""
+"""Hybrid search: projected documents, ranked by Neo4j's full-text and vector indexes (in process on SQLite)."""

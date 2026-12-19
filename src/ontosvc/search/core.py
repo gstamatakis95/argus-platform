@@ -1,14 +1,16 @@
-"""Search facade: hybrid retrieval (BM25 + vectors, fused by reciprocal rank), index maintenance, freshness.
+"""Search: hybrid retrieval (full text + vectors, fused by reciprocal rank) over projected documents.
 
-With ONTOSVC_ES_URL set, everything here runs on Elasticsearch. Without it the same `search()` runs in process
-over the same projected documents, so SQLite tests, the demo and a Postgres-only install keep working.
+On the Neo4j store the documents are nodes in the same database, ranked by Neo4j's own full-text (Lucene) and
+vector (HNSW) indexes through the Cypher SEARCH clause (graph.py). They are kept current by following the
+version log: every write appends versions, and a refresh rebuilds exactly the documents those versions touch
+(the dependency map in project.py). There is no second system to sync and no change stream to run.
 
-Rank fusion is done here, not with Elasticsearch's own RRF retriever: that one needs a paid licence, this works
-on the free tier and on OpenSearch, and it lets a trace show which retriever found each result.
+On the embedded SQLite store the same `search()` runs in process over the same documents (LocalIndex).
+
+Rank fusion is done here, so a trace shows which retriever found each result and with what rank.
 """
 from __future__ import annotations
 
-import contextvars
 import math
 import os
 import re
@@ -20,15 +22,11 @@ from typing import Any
 import sqlalchemy as sa
 
 from .. import store as S
-from .elastic import Elastic
 from .embed import make_embedder
-from .project import KINDS, Projector, iso, now_us
+from .project import KINDS, Projector, iso
 
 SEARCHABLE = ("entities", "facts", "chunks", "schema", "documents")
 RRF_K = 60
-#: the marker a request must see applied before it reads (set from the cookie a write handed out)
-WANT_SEQ: contextvars.ContextVar[tuple[str, int]] = contextvars.ContextVar("onto_want_seq", default=("", 0))
-#: (valid_at, tx_at) for a time-travel read, when the caller asked for one
 _WORD = re.compile(r"[a-z0-9]+")
 
 LEXICAL = {
@@ -37,7 +35,6 @@ LEXICAL = {
     "chunks": ["text", "title"],
     "schema": ["label^4", "label.prefix^2", "aliases^3", "definition"],
     "documents": ["title^3", "body"],
-    "versions": ["text", "name^2", "value_norm"],
 }
 BASE = {
     "entities": [{"term": {"status": "active"}}],
@@ -45,7 +42,6 @@ BASE = {
     "chunks": [{"bool": {"must_not": {"term": {"status": "superseded"}}}}],
     "schema": [{"term": {"active": True}}],
     "documents": [{"bool": {"must_not": {"term": {"status": "superseded"}}}}],
-    "versions": [],
 }
 HAS_VECTOR = ("entities", "facts", "chunks", "schema")
 
@@ -72,17 +68,8 @@ class When:
 
     @property
     def travels(self) -> bool:
-        """True when the question is about an earlier state of belief, which only the versions model can answer."""
+        """True when the question is about an earlier state of belief: the search then runs over that point."""
         return bool(self.tx_at or self.tx_from or self.tx_to)
-
-    def filters(self) -> list[dict[str, Any]]:
-        out = []
-        for axis, at, frm, to in (("valid", self.valid_at, self.valid_from, self.valid_to), ("tx", self.tx_at, self.tx_from, self.tx_to)):
-            if at:
-                out.append({"range": {axis: {"gte": at, "lte": at, "relation": "contains"}}})
-            elif frm or to:
-                out.append({"range": {axis: {**({"gte": frm} if frm else {}), **({"lt": to} if to else {}), "relation": "intersects"}}})
-        return out
 
     def holds(self, doc: dict[str, Any]) -> bool:
         """The same test in process, for the fallback."""
@@ -127,12 +114,12 @@ def present(kind: str, src: dict[str, Any]) -> dict[str, Any]:
                 "aliases": src.get("aliases"), "review": src.get("review"), **t}
     if kind == "documents":
         return {"kind": "document", "id": src["id"], "label": src.get("title"), "text": (src.get("body") or "")[:400], "source_type": src.get("source_type"), **t}
-    return {"kind": f"version:{src.get('kind')}", "id": src.get("vid"), "logical_id": src.get("logical_id"), "label": src.get("text"),
-            "text": src.get("text"), "data": src.get("data"), "current": src.get("current"), **t}
+    raise ValueError(f"unknown kind {kind!r}")
 
 
 class LocalIndex:
-    """In-process stand-in for Elasticsearch: the same documents, BM25 and cosine over them. Rebuilt when the data changes."""
+    """In-process index for the embedded store: the same documents, BM25 and cosine over them. Rebuilt when the
+    version log moves (every write appends to it)."""
 
     def __init__(self, projector: Projector):
         self.p = projector
@@ -141,13 +128,12 @@ class LocalIndex:
         self.toks: dict[str, dict[str, list[str]]] = {}
         self.df: dict[str, Counter[str]] = {}
         self.checked = 0.0
+        self.seen: tuple[Any, ...] | None = None
 
     def _stamp(self) -> tuple[Any, ...]:
         st = self.p.st
-        with st.engine.connect() as c:
-            return tuple(tuple(c.execute(sa.select(sa.func.count(), sa.func.max(t.c[col]))).one()) for t, col in (
-                (S.oplog, "seq"), (S.assertions, "created_at"), (S.entities, "created_at"), (S.review_tags, "at"), (S.evidence, "id"),
-                (S.chunks, "id"), (S.review_items, "decided_at")))
+        return (st.agg(S.versions, ("count", None), ("max", S.versions.c.tx_from), ("max", S.versions.c.tx_to)),
+                st.agg(S.oplog, ("max", S.oplog.c.seq)), S.current_view())
 
     @staticmethod
     def text_of(kind: str, d: dict[str, Any]) -> str:
@@ -157,10 +143,13 @@ class LocalIndex:
         return " ".join(str(x) for x in parts if x)
 
     def refresh(self) -> None:
-        if time.time() - self.checked < 0.5:
+        # Writes in this process bump the backend's generation, so they are seen at once; another process writing
+        # the same file is noticed within two seconds.
+        quick = (getattr(self.p.st.db, "generation", None), S.current_view())
+        if quick == self.seen and time.time() - self.checked < 2.0:
             return
         stamp = self._stamp()
-        self.checked = time.time()
+        self.checked, self.seen = time.time(), quick
         if stamp == self.stamp:
             return
         for kind in SEARCHABLE:
@@ -202,7 +191,7 @@ class LocalIndex:
                     s += idf * f * 2.2 / (f + 1.2 * (0.25 + 0.75 * len(toks) / avg))
             if s > 0:
                 head = _WORD.findall(str(docs[i].get("name") or docs[i].get("label") or docs[i].get("title") or "").lower())
-                # a match in the name counts for more than one in the running text, as the field boosts do in Elasticsearch
+                # a match in the name counts for more than one in the running text, as the field boosts do in Neo4j's full-text query
                 scores[i] = s * (1 + 2 * sum(1 for t in qt if any(h.startswith(t) for h in head)) / len(qt))
         out["lexical"] = sorted(scores, key=lambda i: (-scores[i], i))[:size]
         if qvec is not None and kind in HAS_VECTOR:
@@ -212,142 +201,75 @@ class LocalIndex:
 
 
 class Search:
-    def __init__(self, store: Any, es_url: str | None = None, prefix: str | None = None, embedder: Any = None):
+    def __init__(self, store: Any, embedder: Any = None, **_: Any):
         self.st = store
         self.embedder = embedder or make_embedder()
         self.projector = Projector(store, self.embedder)
-        url = es_url if es_url is not None else os.environ.get("ONTOSVC_ES_URL", "")
-        self.es: Elastic | None = None
-        if url:
-            self.es = Elastic(url, prefix or os.environ.get("ONTOSVC_ES_PREFIX", "onto"), self.embedder.dims,
-                              api_key=os.environ.get("ONTOSVC_ES_API_KEY"), user=os.environ.get("ONTOSVC_ES_USER"),
-                              password=os.environ.get("ONTOSVC_ES_PASSWORD"),
-                              verify=os.environ.get("ONTOSVC_ES_CA_CERTS") or True)
-        self.history: Any = None  # the version log read from Elasticsearch (history.py)
-        self.asof: Any = None     # read models of past points (asof.py)
-        if self.es is not None:
-            from .asof import AsOf
-            from .history import EsTemporal
-
-            self.history, self.asof = EsTemporal(store, self), AsOf(self)
         self.local = LocalIndex(self.projector)
-        self.wait_ms = int(os.environ.get("ONTOSVC_SYNC_WAIT_MS", "1500"))
-        self._seen: tuple[str, int] = ("", 0)
+        self.graph: Any = None
+        if store.is_graph:
+            from .graph import GraphIndex
+
+            self.graph = GraphIndex(self)
+        self._past: dict[tuple[Any, ...], LocalIndex] = {}
 
     @property
     def enabled(self) -> bool:
-        return self.es is not None
+        """True when Neo4j's indexes answer (the graph store); False for the in-process index of the embedded store."""
+        return self.graph is not None
+
+    @property
+    def engine(self) -> str:
+        return "neo4j" if self.graph is not None else "in-process"
 
     # ---- index maintenance -------------------------------------------------------------------------------
-    def apply(self, affected: dict[str, set[str]], version: int | None = None) -> dict[str, dict[str, int]]:
-        """Rebuild the named documents from the write model and write them. An id with no row any more is deleted."""
-        assert self.es is not None
-        stats = {}
-        for kind in ("entities", "facts", "documents", "chunks", "schema", "oplog", "blobs"):
-            ids = sorted(affected.get(kind) or ())
-            if not ids:
-                continue
-            ver = version or now_us()  # taken before the read: a later read always carries a later version
-            if kind == "schema":
-                docs = self.projector.schema(None if "*" in ids else ids)
-                gone = [] if "*" in ids else [i for i in ids if i not in {d["id"] for d in docs}]
-            else:
-                docs = getattr(self.projector, kind)(ids)
-                gone = [i for i in ids if i not in {d["id"] for d in docs}]
-            stats[kind] = self.es.bulk(kind, docs, gone, ver)
-        return stats
+    def refresh(self) -> dict[str, Any]:
+        """Bring the index up to date with the version log (on Neo4j; the in-process index checks on every search)."""
+        if self.graph is not None:
+            return self.graph.refresh(force=True)
+        self.local.checked = 0
+        self.local.refresh()
+        return {"engine": "in-process"}
 
     def reindex(self, kinds: list[str] | None = None, log: Any = None) -> dict[str, int]:
-        """Build each read model into a new index, then move the alias. Readers see the old index until the switch."""
-        assert self.es is not None
-        out = {}
-        if kinds is None:
-            # Without a versions table the versions index is itself the record of history (built from the change stream),
-            # so a routine rebuild leaves it alone. Name it explicitly to start history afresh from the current rows.
-            keep_history = not self.projector.has_versions_table() and self.es.serving("versions") is not None
-            kinds = [k for k in KINDS if not (k == "versions" and keep_history)]
-        for kind in kinds:
-            new = self.es.create(kind)
-            n = 0
-            if kind == "versions":
-                if not self.projector.has_versions_table():
-                    from .cdc import wal_lsn
-
-                    self.es.set_checkpoint(history_floor_lsn=wal_lsn(self.st))
-                for docs in self.projector.version_pages():
-                    self.es.bulk(kind, docs, version=now_us(), only=new)
-                    n += len(docs)
-            else:
-                for page in self.projector.pages(kind):
-                    ver = now_us()
-                    docs = getattr(self.projector, kind)(page)
-                    self.es.bulk(kind, docs, version=ver, only=new)
-                    n += len(docs)
-            self.es.req("POST", f"/{new}/_refresh")
-            self.es.swap(kind, new)
-            out[kind] = n
-            if log:
-                log(f"{kind}: {n} documents in {new}")
-        return out
+        """Rebuild documents from the rows."""
+        if self.graph is not None:
+            return self.graph.rebuild(kinds, log)
+        self.local.stamp = None
+        self.local.checked = 0
+        self.local.refresh()
+        return {k: len(v) for k, v in self.local.docs.items()}
 
     def ensure(self) -> dict[str, int]:
-        """Create missing read models and fill the ones that were just created."""
-        assert self.es is not None
-        made = self.es.ensure(KINDS)
-        return self.reindex(made) if made else {}
+        return self.graph.refresh() if self.graph is not None else {}
 
     def status(self) -> dict[str, Any]:
-        if not self.es:
-            return {"engine": "in-process", "embedder": self.embedder.name, "elasticsearch": None}
-        P = self.projector
-        src = {"entities": S.entities, "facts": S.assertions, "documents": S.documents, "chunks": S.chunks}
-        models = {}
-        for kind in KINDS:
-            m: dict[str, Any] = {"index": self.es.serving(kind), "documents": self.es.count(kind)}
-            if kind in src:
-                m["rows"] = self.st.count(src[kind])
-                m["in_sync"] = m["rows"] == m["documents"]
-            models[kind] = m
-        cp = self.es.checkpoint()
-        return {"engine": "elasticsearch", "embedder": self.embedder.name, "elasticsearch": self.es.ping().get("version", {}).get("number"),
-                "models": models, "checkpoint": cp, "time_travel": {"from_elasticsearch": self.history.ready(), **self.asof.status()}, "history": "versions table" if P.has_versions_table() else "derived from the change stream"}
+        out: dict[str, Any] = {"engine": self.engine, "embedder": self.embedder.name, "store": self.st.db.describe()}
+        if self.graph is not None:
+            out.update(self.graph.status())
+        else:
+            self.local.refresh()
+            out["documents"] = {k: len(v) for k, v in self.local.docs.items()}
+        return out
 
-    # ---- freshness ---------------------------------------------------------------------------------------
-    def fresh(self) -> bool:
-        """Wait, briefly, until the change stream has applied the caller's own last write. Reads are eventually consistent;
-        this only keeps a person from seeing the list as it was before the edit they just made."""
-        epoch, want = WANT_SEQ.get()
-        if not self.es or not want or (epoch, want) <= self._seen or self.wait_ms <= 0:
-            return True
-        end = time.time() + self.wait_ms / 1000
-        while True:
-            cp = self.es.checkpoint()
-            if cp.get("epoch") == epoch:
-                self._seen = (epoch, max(int(cp.get("seq") or 0), self._seen[1] if self._seen[0] == epoch else 0))
-                if self._seen[1] >= want:
-                    return True
-            if time.time() >= end:
-                return False
-            time.sleep(0.03)
+    def _index_at(self, when: When) -> tuple[LocalIndex, Any]:
+        """An in-process index of the documents as they were at a point of transaction time."""
+        key = (when.valid_at, when.tx_at)
+        if key not in self._past:
+            while len(self._past) >= 4:
+                self._past.pop(next(iter(self._past)))
+            self._past[key] = LocalIndex(self.projector)
+        return self._past[key], S.view(when.valid_at, when.tx_at)
 
     # ---- hybrid search -----------------------------------------------------------------------------------
-    @staticmethod
-    def lexical_query(kind: str, q: str) -> dict[str, Any]:
-        fields = LEXICAL[kind]
-        plain = [f for f in fields if ".prefix" not in f]
-        should: list[dict[str, Any]] = [{"multi_match": {"query": q, "fields": plain, "type": "best_fields", "fuzziness": "AUTO", "prefix_length": 1}},
-                                        {"multi_match": {"query": q, "fields": plain, "type": "phrase", "boost": 2}}]
-        if len(plain) < len(fields):
-            should.append({"multi_match": {"query": q, "fields": [f for f in fields if ".prefix" in f], "type": "bool_prefix"}})
-        return {"bool": {"should": should, "minimum_should_match": 1}}
-
     def search(self, q: str, kinds: list[str] | None = None, mode: str = "hybrid", limit: int = 10, filters: dict[str, Any] | None = None,
                when: When | None = None, budget_tokens: int | None = None, trace: bool = False, pool: int = 50) -> dict[str, Any]:
-        """Search every requested read model and return one fused, ranked list per kind plus an overall list.
+        """Search every requested kind and return one fused, ranked list per kind plus an overall list.
 
-        mode: lexical (BM25), vector (nearest neighbours), hybrid (both, fused by reciprocal rank).
+        mode: lexical (full text), vector (nearest neighbours), hybrid (both, fused by reciprocal rank).
         filters: exact-match field filters, e.g. {"class_path": "cls_x", "review": ["ACCEPTED", "REVIEWED"]}.
-        when: point or period on either time axis. A transaction-time question is answered from the versions model.
+        when: point or period on valid time, or a point of transaction time (what we believed then: the search runs
+              over the documents as they were at that point).
         budget_tokens: stop adding results once their text would exceed this many tokens (4 characters per token).
         """
         if mode not in ("hybrid", "lexical", "vector"):
@@ -355,42 +277,36 @@ class Search:
         when = when or When()
         filters = filters or {}
         kinds = [k for k in (kinds or ["entities", "facts", "chunks", "schema"])]
-        if when.travels and self.es:
-            kinds = ["versions"]
-        bad = [k for k in kinds if k not in (*SEARCHABLE, "versions")]
+        bad = [k for k in kinds if k not in SEARCHABLE]
         if bad:
             raise ValueError(f"unknown kind {bad[0]!r} (entities, facts, chunks, schema, documents)")
+        if when.tx_from or when.tx_to:
+            raise ValueError("transaction time is searched at a point: give tx_at (and optionally valid_at)")
         q = (q or "").strip()
         t0 = time.time()
-        tr: dict[str, Any] = {"mode": mode, "engine": "elasticsearch" if self.es else "in-process", "embedder": self.embedder.name, "retrievers": []}
+        index, view = (self._index_at(when) if when.tx_at else (self.local, None))
+        use_graph = self.graph is not None and view is None
+        tr: dict[str, Any] = {"mode": mode, "engine": "neo4j" if use_graph else "in-process", "embedder": self.embedder.name, "retrievers": []}
         if not q:
             return {"query": q, "results": [], "by_kind": {}, **({"trace": tr} if trace else {})}
         qvec = self.embedder.embed([q])[0] if mode != "lexical" else None
         rankings: dict[str, dict[str, list[str]]] = {}
         sources: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
-        if self.es:
-            self.fresh()
-            jobs: list[tuple[str, str, dict[str, Any]]] = []
-            for kind in kinds:
-                flt = [*BASE[kind], *when.filters(), *({"terms": {k: v if isinstance(v, list) else [v]}} for k, v in filters.items())]
-                src = {"excludes": ["vector", "body"] if kind != "documents" else ["vector"]}
-                if mode != "vector":
-                    jobs.append((kind, "lexical", {"size": pool, "_source": src, "query": {"bool": {"must": self.lexical_query(kind, q), "filter": flt}}}))
-                if mode != "lexical" and kind in HAS_VECTOR:
-                    jobs.append((kind, "vector", {"size": pool, "_source": src, "min_score": 0.575,  # cosine 0.15 on Elasticsearch's (1 + cos) / 2 scale
-                                                  "knn": {"field": "vector", "query_vector": qvec, "k": pool, "num_candidates": max(100, pool * 4),
-                                                          "filter": {"bool": {"filter": flt}}}}))
-            for (kind, name, _), r in zip(jobs, self.es.msearch([(k, b) for k, _, b in jobs]) if jobs else []):
-                rankings.setdefault(kind, {})[name] = [h["_id"] for h in r["hits"]["hits"]]
-                for h in r["hits"]["hits"]:
-                    sources[kind][h["_id"]] = h["_source"]
-                tr["retrievers"].append({"kind": kind, "retriever": name, "hits": len(r["hits"]["hits"]), "took_ms": r.get("took")})
-        else:
-            for kind in [k for k in kinds if k != "versions"]:
-                got = self.local.rank(kind, q, qvec, pool, filters, when)
-                rankings[kind] = {n: ids for n, ids in got.items() if mode == "hybrid" or n == mode}
-                sources[kind] = self.local.docs[kind]
-                tr["retrievers"] += [{"kind": kind, "retriever": n, "hits": len(ids)} for n, ids in rankings[kind].items()]
+        local_when = When(valid_at=when.valid_at, valid_from=when.valid_from, valid_to=when.valid_to)
+        for kind in kinds:
+            if use_graph:
+                got, docs, took = self.graph.rank(kind, q, qvec, pool, filters, local_when, mode)
+                rankings[kind], sources[kind] = got, docs
+                tr["retrievers"] += [{"kind": kind, "retriever": n, "hits": len(ids), "took_ms": took.get(n)} for n, ids in got.items()]
+                continue
+            if view is not None:
+                with view:
+                    got = index.rank(kind, q, qvec, pool, filters, local_when)
+            else:
+                got = index.rank(kind, q, qvec, pool, filters, local_when)
+            rankings[kind] = {n: ids for n, ids in got.items() if mode == "hybrid" or n == mode}
+            sources[kind] = index.docs[kind]
+            tr["retrievers"] += [{"kind": kind, "retriever": n, "hits": len(ids)} for n, ids in rankings[kind].items()]
         by_kind: dict[str, list[dict[str, Any]]] = {}
         merged: list[dict[str, Any]] = []
         for kind, rk in rankings.items():

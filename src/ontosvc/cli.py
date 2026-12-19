@@ -11,10 +11,10 @@ import typer
 app = typer.Typer(no_args_is_help=True, add_completion=False, help="Ontology service")
 gold_app = typer.Typer(no_args_is_help=True, help="Synthetic gold sets")
 app.add_typer(gold_app, name="gold")
-search_app = typer.Typer(no_args_is_help=True, help="Elasticsearch read models and hybrid search")
+search_app = typer.Typer(no_args_is_help=True, help="Hybrid search over the graph: Neo4j full-text and vector indexes")
 app.add_typer(search_app, name="search")
-cdc_app = typer.Typer(no_args_is_help=True, help="Change data capture: Postgres to Elasticsearch through Debezium")
-app.add_typer(cdc_app, name="cdc")
+db_app = typer.Typer(no_args_is_help=True, help="The Neo4j store")
+app.add_typer(db_app, name="db")
 
 
 def _svc(db: Optional[str], backend: Optional[str]):
@@ -456,37 +456,24 @@ def bench_report(results: Path = Path("eval_results/bench"), out: Path = Path("d
     typer.echo(str(write_report(results, out)))
 
 
-if __name__ == "__main__":
-    app()
 
-
-# ---- search and change data capture ------------------------------------------------------------------------
-def _search(db: Optional[str]):
-    svc = _svc(db, "heuristic")
-    if not svc.search.enabled:
-        typer.echo("ONTOSVC_ES_URL is not set: there is no Elasticsearch to work on", err=True)
-        raise typer.Exit(2)
-    return svc
-
-
+# ---- search and the store -------------------------------------------------------------------------------------
 @search_app.command("reindex")
-def search_reindex(kinds: Optional[str] = typer.Option(None, help="Comma-separated: entities,facts,documents,chunks,schema,versions. Default: all"),
+def search_reindex(kinds: Optional[str] = typer.Option(None, help="Comma-separated: entities,facts,documents,chunks,schema. Default: all"),
                    db: Optional[str] = None) -> None:
-    """Rebuild read models from the database into new indices and switch over. Safe while the service and the stream run."""
-    svc = _search(db)
-    svc.search.es.ensure(["entities"])  # the meta index
-    svc.search.reindex(kinds.split(",") if kinds else None, log=typer.echo)
+    """Rebuild the search documents from the rows (after changing the embedder, or to start afresh)."""
+    _svc(db, "heuristic").search.reindex(kinds.split(",") if kinds else None, log=typer.echo)
 
 
 @search_app.command("status")
 def search_status(db: Optional[str] = None) -> None:
-    """Index names, document counts against row counts, and how far the change stream has got."""
-    typer.echo(json.dumps(_svc(db, "heuristic").search.status(), indent=2))
+    """Engine, documents per kind, and where the index is in the version log."""
+    typer.echo(json.dumps(_svc(db, "heuristic").search.status(), indent=2, default=str))
 
 
 @search_app.command("query")
 def search_query(q: str, kinds: Optional[str] = None, mode: str = "hybrid", limit: int = 10, trace: bool = False, db: Optional[str] = None) -> None:
-    """Run a hybrid search from the command line (in process when Elasticsearch is not configured)."""
+    """Run a hybrid search from the command line."""
     r = _svc(db, "heuristic").search.search(q, kinds.split(",") if kinds else None, mode, limit, trace=trace)
     for x in r["results"]:
         typer.echo(f"{x['score']:.4f}  {x['kind']:<9} {(x.get('label') or '')[:90]}" + (f"  {x['ranks']}" if trace else ""))
@@ -494,60 +481,42 @@ def search_query(q: str, kinds: Optional[str] = None, mode: str = "hybrid", limi
         typer.echo(json.dumps(r["trace"], indent=2))
 
 
-@cdc_app.command("setup")
-def cdc_setup(connect: Optional[str] = typer.Option(None, help="Kafka Connect URL. Default: ONTOSVC_CONNECT_URL"),
-              wait: int = typer.Option(60, help="Seconds to wait for the connector to run"), db: Optional[str] = None) -> None:
-    """Prepare Postgres, create and fill the read models, register the Debezium connector. Run again after an upgrade."""
-    import os
+@db_app.command("status")
+def db_status(db: Optional[str] = None) -> None:
+    """Which store answers, its version, and how many rows, versions and links it holds."""
+    from . import store as S
+    from .db.backends import LINKS
 
-    from .search import cdc
-
-    svc = _search(db)
-    typer.echo(f"postgres: {cdc.prepare_postgres(svc.store)}")
-    url = connect or os.environ.get("ONTOSVC_CONNECT_URL", "http://localhost:8083")
-    # Register first, so the slot exists before the rebuild reads: nothing committed during the rebuild is missed.
-    st = cdc.register_connector(url, cdc.connector_config(svc.store), wait)
-    typer.echo(f"connector: {st['connector']['state']}, task {st['tasks'][0]['state']}")
-    typer.echo(f"read models filled: {svc.search.ensure() or 'already present'}")
-
-
-@cdc_app.command("run")
-def cdc_run(bootstrap: Optional[str] = typer.Option(None, help="Kafka bootstrap servers. Default: ONTOSVC_KAFKA_BOOTSTRAP"),
-            group: str = "onto-projector", db: Optional[str] = None) -> None:
-    """Consume the change stream and keep Elasticsearch current. Runs until stopped."""
-    import os
-
-    from .search import cdc
-
-    svc = _search(db)
-    svc.search.ensure()
-    cdc.run(svc.search, bootstrap or os.environ.get("ONTOSVC_KAFKA_BOOTSTRAP", "localhost:29092"), group=group, log=typer.echo)
-
-
-@cdc_app.command("status")
-def cdc_status(connect: Optional[str] = None, db: Optional[str] = None) -> None:
-    """Connector state, replication slot lag in Postgres, and the projector's checkpoint."""
-    import os
-
-    import sqlalchemy as sa
-
-    from .search import cdc
-
-    svc = _search(db)
-    out = {"connector": cdc.connector_status(connect or os.environ.get("ONTOSVC_CONNECT_URL", "http://localhost:8083")),
-           "checkpoint": svc.search.es.checkpoint()}
-    if cdc.is_postgres(svc.store):
-        with svc.store.engine.connect() as c:
-            row = c.execute(sa.text("SELECT active, pg_wal_lsn_diff(pg_current_wal_lsn(), confirmed_flush_lsn) AS lag_bytes "
-                                    "FROM pg_replication_slots WHERE slot_name = :s"), {"s": cdc.SLOT}).first()
-            out["slot"] = {"active": row[0], "lag_bytes": int(row[1] or 0)} if row else None
+    st = _svc(db, "heuristic").store
+    out = {**st.db.describe(), "rows": {t: st.count(S.md.tables[t]) for t in ("documents", "entities", "assertions", "evidence", "versions", "oplog")}}
+    if st.is_graph:
+        out["links"] = {rel: st.cypher(f"MATCH (:`{src}`)-[r:`{rel}`]->() WHERE startNode(r)._ns = $ns RETURN count(r) AS c")[0]["c"]
+                        for (src, _), (rel, _) in LINKS.items()}
     typer.echo(json.dumps(out, indent=2, default=str))
 
 
-@cdc_app.command("config")
-def cdc_config(db: Optional[str] = None) -> None:
-    """Print the Debezium connector configuration (password masked), for registering it by other means."""
-    from .search import cdc
+@db_app.command("copy")
+def db_copy(source: str = typer.Argument(..., help="Store to read, e.g. sqlite:///ontosvc.db"),
+            target: str = typer.Argument(..., help="Store to write, e.g. neo4j://neo4j:password@localhost:7687")) -> None:
+    """Copy every row, version and log entry from one store to another (an embedded SQLite file into Neo4j). The target
+    must be empty; history comes along unchanged, so time travel works on the copy."""
+    from . import store as S
+    from .db.backends import open_backend
 
-    cfg = cdc.connector_config(_svc(db, "heuristic").store)
-    typer.echo(json.dumps({**cfg, "database.password": "***"}, indent=2))
+    src, dst = open_backend(source), open_backend(target)
+    dst.ensure(list(S.md.sorted_tables))
+    with dst.read() as t:
+        if t.count(S.versions):
+            typer.echo("the target already holds data; copy into an empty store", err=True)
+            raise typer.Exit(2)
+    for table in S.md.sorted_tables:
+        with src.read() as t:
+            rows = t.select(table)
+        for i in range(0, len(rows), 2000):
+            with dst.tx() as t:
+                t.insert(table, rows[i:i + 2000])
+        typer.echo(f"{table.name}: {len(rows)}")
+
+
+if __name__ == "__main__":
+    app()

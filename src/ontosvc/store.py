@@ -1,11 +1,15 @@
-"""Persistence. Postgres in production, SQLite for tests and the eval harness.
+"""Persistence. Neo4j for the service, an embedded SQLite file for tests and the offline evaluations.
+
+Rows are read and written through `db/backends.py`: in Neo4j every row is a node labelled with its table and
+the references between rows are relationships; in SQLite they are the tables below. The table definitions are
+the schema for both, and SQLAlchemy expressions over their columns are the one way to filter.
 
 Everything is bitemporal. `versions` is the system of record: one row per version of every row of
 every table, with a valid interval (true in the world) and a transaction interval (believed by us).
 A write never destroys anything: it closes the open version (sets `tx_to`) and appends a new one.
 The other tables are the *current-belief projection* (the versions with `tx_to` null), kept in the
-same database transaction, so existing code reads and writes them as before. `versions` is shaped as
-an outbox: change-data-capture of that one table is enough to rebuild every read model elsewhere.
+same database transaction, so existing code reads and writes them as before. The search index follows
+`versions` to stay current (search/core.py).
 
 The TBox is also event-sourced: `oplog` is append-only and the ontology at any version is the fold of
 its ops. Each op additionally writes a version of every class or property it changed.
@@ -153,11 +157,11 @@ def current_view() -> bt.Point | None:
 
 @contextlib.contextmanager
 def view(valid_at: str | None = None, tx_at: str | None = None, history: Any = None) -> Iterator[bt.Point | None]:
-    """Look at a point of the plane. `history` is an alternative reader of the version log (the Elasticsearch one,
-    search/history.py); with it, the state at the point is read from there and the write database is left alone."""
+    """Look at a point of the plane: every read of the store answers as of that point, and writes are refused.
+    (`history` is accepted for callers written against the earlier search layer and ignored.)"""
     p = bt.Point.of(valid_at, tx_at)
     p = None if (p.valid_at is None and p.tx_at is None) else p
-    tok, tok2 = _view.set(p), _memo.set({"history": history} if p is not None else None)
+    tok, tok2 = _view.set(p), _memo.set({} if p is not None else None)
     try:
         yield p
     finally:
@@ -168,17 +172,6 @@ def view(valid_at: str | None = None, tx_at: str | None = None, history: Any = N
 def view_memo() -> dict[str, Any] | None:
     """Per-view scratch space (None outside a view): what was worked out once for this look at the past."""
     return _memo.get()
-
-
-def view_history() -> Any:
-    """The alternative log reader of the current view when it can answer, else None (the versions table is read)."""
-    m = _memo.get()
-    if m is None:
-        return None
-    if "reader" not in m:
-        h = m.get("history")
-        m["reader"] = h if h is not None and h.ready() else None
-    return m["reader"]
 
 
 def holds(row: dict[str, Any], at: str | None = None) -> bool:
@@ -202,45 +195,60 @@ def _us(ts: str) -> int:
     return int(t.timestamp() * 1_000_000)
 
 
+def _w(where: tuple[Any, ...] | list[Any]) -> list[Any]:
+    return [w for w in where if w is not None]
+
+
 class Store:
     def __init__(self, url: str = "sqlite://"):
-        kw: dict[str, Any] = {}
-        if url.startswith("sqlite"):
-            kw = {"connect_args": {"check_same_thread": False}}
-            if url in ("sqlite://", "sqlite:///:memory:"):
-                kw["poolclass"] = sa.pool.StaticPool
-        self.raw_engine = sa.create_engine(url, **kw)
-        md.create_all(self.raw_engine)
-        with self.raw_engine.begin() as cx:  # databases created before a column existed
-            insp = sa.inspect(cx)
-            for table, col in (("evidence", "context TEXT"), ("entities", "valid_from VARCHAR(40)"), ("entities", "valid_to VARCHAR(40)"),
-                               ("assertions", "merged_into VARCHAR(40)")):
-                if col.split()[0] not in {c["name"] for c in insp.get_columns(table)}:
-                    cx.execute(sa.text(f"ALTER TABLE {table} ADD COLUMN {col}"))
+        from .db.backends import open_backend
+
+        self.url = url or "sqlite://"
+        self.db = open_backend(self.url)
+        self.db.ensure(list(md.sorted_tables))
+        self._ensured = set(md.tables)
         self._lock = threading.RLock()
         self._onto_cache: tuple[int, Ontology] | None = None
         self._doc_dates: dict[str, str | None] = {}
-        self._snaps: OrderedDict[Any, tuple[sa.Engine, set[str]]] = OrderedDict()
-        self._snap_dir: tempfile.TemporaryDirectory[str] | None = None
-        self._snap_n = 0
-        with self.raw_engine.connect() as c:
-            last = c.execute(sa.select(sa.func.max(versions.c.tx_from))).scalar()
+        self._snaps: OrderedDict[Any, tuple[Any, set[str]]] = OrderedDict()
+        with self.db.read() as t:
+            last = t.agg(versions, [("max", versions.c.tx_from)])[0]
         self._last_us = _us(last) if last else 0
         self.temporal = bt.Temporal(self)
         if not last:
             self.backfill()
 
-    # ---- the two axes ----------------------------------------------------------------------
+    # ---- the database ------------------------------------------------------------------------
     @property
-    def engine(self) -> sa.Engine:
-        """The database to read from: the live one, or a snapshot when a view is active."""
-        p = _view.get()
-        return self.raw_engine if p is None else self._snapshot(p, None)
+    def is_graph(self) -> bool:
+        """True when the rows live in Neo4j (the service store), False for the embedded SQLite file."""
+        return self.db.kind == "neo4j"
 
-    def _w(self) -> sa.Engine:
+    @property
+    def raw_engine(self) -> sa.Engine:
+        """The SQLAlchemy engine of the embedded store (tests and scripts that inspect SQLite directly)."""
+        eng = getattr(self.db, "engine", None)
+        if eng is None:
+            raise AttributeError("this store is not SQL; use Store.rows/count/agg or Store.cypher")
+        return eng
+
+    def create_all(self) -> None:
+        """Make tables defined after the store was opened (feature modules define their own) usable."""
+        new = [t for name, t in md.tables.items() if name not in self._ensured]
+        if new:
+            self.db.ensure(new)
+            self._ensured |= {t.name for t in new}
+
+    def cypher(self, q: str, params: dict[str, Any] | None = None, write: bool = False) -> list[dict[str, Any]]:
+        """A Cypher statement on the graph store (`$ns` is bound to the store's namespace)."""
+        if not self.is_graph:
+            raise RuntimeError("Cypher needs the Neo4j store (ONTOSVC_DATABASE_URL=neo4j://...)")
+        return self.db.cypher(q, params, write)  # type: ignore[attr-defined]
+
+    def _w(self) -> Any:
         if _view.get() is not None:
             raise ReadOnlyView("this request looks at a past or hypothetical point in time; writes are refused")
-        return self.raw_engine
+        return self.db
 
     def _tick(self) -> str:
         """A new transaction time: strictly later than every one before it in this store."""
@@ -284,7 +292,7 @@ class Store:
                 blobs_out[d[col + "_sha"]] = v
         return d
 
-    def _valid_of(self, c: sa.Connection, table: sa.Table, row: dict[str, Any], tx: str) -> tuple[str | None, str | None]:
+    def _valid_of(self, c: Any, table: sa.Table, row: dict[str, Any], tx: str) -> tuple[str | None, str | None]:
         """Valid interval of a row. Tables that state it carry valid_from / valid_to; the rest derive it:
         a source and what is cut from it are valid from the day the source was said or written, a run for as
         long as it ran, and anything else from the moment it was made."""
@@ -296,14 +304,14 @@ class Store:
         if "doc_id" in table.c and row.get("doc_id"):
             did = row["doc_id"]
             if did not in self._doc_dates:
-                m = c.execute(sa.select(documents.c.meta, documents.c.created_at).where(documents.c.id == did)).first()
-                self._doc_dates[did] = ((m[0] or {}).get("date") or m[1]) if m else None
+                m = c.select(documents, documents.c.id == did, cols=["meta", "created_at"])
+                self._doc_dates[did] = ((m[0]["meta"] or {}).get("date") or m[0]["created_at"]) if m else None
             return self._doc_dates[did] or tx, None
         if n == "runs":
             return row.get("started_at") or tx, row.get("finished_at") or None
         return row.get("at") or row.get("created_at") or tx, None
 
-    def _emit(self, c: sa.Connection, kind: str, items: list[tuple[str, dict[str, Any] | None, str | None, str | None]],
+    def _emit(self, c: Any, kind: str, items: list[tuple[str, dict[str, Any] | None, str | None, str | None]],
               fresh: bool = False, tx: str | None = None, actor: dict[str, Any] | None = None, effective: str | None = None) -> None:
         """Append versions. items are (id, state or None for a removal, valid_from, valid_to).
 
@@ -316,58 +324,59 @@ class Store:
             return
         tx = tx or self._tick()
         a = actor or _actor.get() or {}
-        opens: dict[str, list[Any]] = {}
+        V = versions
+        opens: dict[str, list[dict[str, Any]]] = {}
         if not fresh:
             ids = [i for i, *_ in items]
             for k in range(0, len(ids), 400):
-                for r in c.execute(sa.select(versions).where(versions.c.kind == kind, versions.c.id.in_(ids[k:k + 400]),
-                                                             versions.c.tx_to.is_(None))):
-                    opens.setdefault(r.id, []).append(r)
+                for r in c.select(V, [V.c.kind == kind, V.c.id.in_(ids[k:k + 400]), V.c.tx_to.is_(None)]):
+                    opens.setdefault(r["id"], []).append(r)
         close, add = [], []
 
         def new(id_: str, data: dict[str, Any], vf: str | None, vt: str | None, prev: Any) -> None:
             add.append({"vid": new_id("v"), "kind": kind, "id": id_, "valid_from": vf, "valid_to": vt, "tx_from": tx, "tx_to": None,
                         "data": data, "author_kind": a.get("author_kind") or data.get("origin") or "system",
                         "author": a.get("author") or "pipeline", "reason": (a.get("reason") or "")[:200] or None,
-                        "prev_vid": prev.vid if prev is not None else None})
+                        "prev_vid": prev["vid"] if prev is not None else None})
 
         at = effective or bt.today()
         for id_, data, vf, vt in items:
             mine = opens.get(id_, [])
             if data is None:
-                close += [o.vid for o in mine]
+                close += [o["vid"] for o in mine]
                 continue
-            o = next((x for x in mine if bt.contains(x.valid_from, x.valid_to, at)), None)
+            o = next((x for x in mine if bt.contains(x["valid_from"], x["valid_to"], at)), None)
             if o is None and mine:
-                o = max(mine, key=lambda x: bt.lo(x.valid_from))
-            if o is not None and o.data == data and ((o.valid_from, o.valid_to) == (vf, vt) or effective):
+                o = max(mine, key=lambda x: bt.lo(x["valid_from"]))
+            if o is not None and o["data"] == data and ((o["valid_from"], o["valid_to"]) == (vf, vt) or effective):
                 continue
-            if effective and o is not None and bt.lo(o.valid_from) < effective < bt.hi(o.valid_to):
-                close.append(o.vid)
-                new(id_, {**o.data, **({"valid_to": effective} if "valid_to" in o.data else {})}, o.valid_from, effective, o)
-                new(id_, data, effective, o.valid_to, o)
+            if effective and o is not None and bt.lo(o["valid_from"]) < effective < bt.hi(o["valid_to"]):
+                close.append(o["vid"])
+                new(id_, {**o["data"], **({"valid_to": effective} if "valid_to" in o["data"] else {})}, o["valid_from"], effective, o)
+                new(id_, data, effective, o["valid_to"], o)
                 continue
-            if o is not None and o.tx_from == tx:  # same transaction: one version, latest state
-                c.execute(versions.update().where(versions.c.vid == o.vid).values(data=data, valid_from=vf, valid_to=vt))
+            if o is not None and o["tx_from"] == tx:  # same transaction: one version, latest state
+                c.update(V, V.c.vid == o["vid"], {"data": data, "valid_from": vf, "valid_to": vt})
+                o.update(data=data, valid_from=vf, valid_to=vt)
                 continue
             if o is not None:
-                close.append(o.vid)
+                close.append(o["vid"])
             new(id_, data, vf, vt, o)
         for k in range(0, len(close), 400):
-            c.execute(versions.update().where(versions.c.vid.in_(close[k:k + 400])).values(tx_to=tx))
+            c.update(V, V.c.vid.in_(close[k:k + 400]), {"tx_to": tx})
         if add:
-            c.execute(versions.insert(), add)
+            c.insert(V, add)
 
-    def _record(self, c: sa.Connection, table: sa.Table, after: list[dict[str, Any]], gone: Iterable[str] = (),
+    def _record(self, c: Any, table: sa.Table, after: list[dict[str, Any]], gone: Iterable[str] = (),
                 fresh: bool = False, effective: str | None = None) -> None:
         tx, key = self._tick(), self.key_of(table)
         text: dict[str, str] = {}
         items = [(str(r[key]), self.clean(table, r, text), *self._valid_of(c, table, r, tx)) for r in after]
         if text:
-            have = {r[0] for r in c.execute(sa.select(blobs.c.sha).where(blobs.c.sha.in_(list(text))))}
+            have = {r["sha"] for r in c.select(blobs, blobs.c.sha.in_(list(text)), cols=["sha"])}
             new = [{"sha": k, "text": v} for k, v in text.items() if k not in have]
             if new:
-                c.execute(blobs.insert(), new)
+                c.insert(blobs, new)
         items += [(str(g), None, None, None) for g in gone]
         self._emit(c, table.name, items, fresh=fresh, tx=tx, effective=effective)
 
@@ -375,25 +384,25 @@ class Store:
         """Give a database from before the version log its first versions: each existing row becomes a version
         believed since the row was created, and the op log is replayed into class and property versions."""
         n = 0
-        with self.raw_engine.begin() as c:
-            if c.execute(sa.select(sa.func.count()).select_from(versions)).scalar():
+        with self.db.tx() as c:
+            if c.count(versions):
                 return 0
             for table in md.sorted_tables:
                 if not self.versioned(table):
                     continue
                 key = self.key_of(table)
-                for r in [dict(x._mapping) for x in c.execute(sa.select(table))]:
+                for r in c.select(table):
                     tx = r.get("created_at") or r.get("at") or r.get("started_at") or self._tick()
                     text: dict[str, str] = {}
                     self.clean(table, r, text)
                     for k, v in text.items():
-                        if not c.execute(sa.select(blobs.c.sha).where(blobs.c.sha == k)).first():
-                            c.execute(blobs.insert().values(sha=k, text=v))
+                        if not c.count(blobs, blobs.c.sha == k):
+                            c.insert(blobs, [{"sha": k, "text": v}])
                     self._emit(c, table.name, [(str(r[key]), self.clean(table, r), *self._valid_of(c, table, r, tx))], fresh=True, tx=tx,
                                actor={"author_kind": r.get("origin") or "system", "author": "backfill", "reason": "backfill"})
                     n += 1
             o = Ontology()
-            for r in [dict(x._mapping) for x in c.execute(sa.select(oplog).where(oplog.c.layer == "tbox").order_by(oplog.c.seq))]:
+            for r in c.select(oplog, oplog.c.layer == "tbox", order=oplog.c.seq):
                 before = o.copy()
                 apply_op(o, r["op"], r["author_kind"])
                 self._emit_schema(c, before, o, r["created_at"], {"author_kind": r["author_kind"], "author": r["author"], "reason": r["op"].get("op")},
@@ -401,64 +410,37 @@ class Store:
                 n += 1
         return n
 
-    def _emit_schema(self, c: sa.Connection, before: Ontology, after: Ontology, tx: str, actor: dict[str, Any] | None = None,
+    def _emit_schema(self, c: Any, before: Ontology, after: Ontology, tx: str, actor: dict[str, Any] | None = None,
                      effective: str | None = None) -> None:
         for kind, b, a in (("class", before.classes, after.classes), ("property", before.properties, after.properties)):
             items = [(i, asdict(el), el.valid_from, el.valid_to) for i, el in a.items() if i not in b or b[i] != el]
             items += [(i, None, None, None) for i in b if i not in a]
             self._emit(c, kind, items, tx=tx, actor=actor, effective=effective)
 
-    def _snapshot(self, p: bt.Point, table: sa.Table | None) -> sa.Engine:
-        """An in-memory database holding the tables as they were at point p. Tables are filled on first use;
-        a point in the past never changes, so its snapshot is kept."""
-        h = view_history()
-        if h is not None:  # the log is read from Elasticsearch: the snapshot lives as long as the log has not moved under it
-            m = view_memo() or {}
-            if "stamp" not in m:
-                m["stamp"] = h.stamp(p.tx_at)
-            key: Any = (p.valid_at, p.tx_at, "es", json.dumps(m["stamp"]))
-        else:
-            key = (p.valid_at, p.tx_at) if p.tx_at else (p.valid_at, None, self._last_us)
-        log = h or self.temporal
+    def _snapshot(self, p: bt.Point, table: sa.Table | None) -> Any:
+        """The rows as they were at point p, in memory (db/backends.MemBackend). Tables are filled on first use from
+        the version log; a point in the past never changes, so its snapshot is kept. "Now" on the transaction axis
+        moves with every write, so such a snapshot is keyed by the newest transaction time too."""
+        from .db.backends import MemBackend
+
+        key = (p.valid_at, p.tx_at) if p.tx_at else (p.valid_at, None, self._last_us)
         with self._lock:
             if key not in self._snaps:
-                # a file, not :memory:, so that every request thread gets its own connection to the snapshot
-                if self._snap_dir is None:
-                    self._snap_dir = tempfile.TemporaryDirectory(prefix="ontosvc-snap-")
-                self._snap_n += 1
-                path = os.path.join(self._snap_dir.name, f"{self._snap_n}.db")
-                eng = sa.create_engine(f"sqlite:///{path}", connect_args={"check_same_thread": False})
-                with eng.connect() as c:
-                    c.exec_driver_sql("PRAGMA journal_mode=WAL")
-                md.create_all(eng)
-                self._snaps[key] = (eng, set())
+                self._snaps[key] = (MemBackend(), set())
                 while len(self._snaps) > 8:
-                    old, _ = self._snaps.popitem(last=False)[1]
-                    old.dispose()
-                    for ext in ("", "-wal", "-shm"):
-                        with contextlib.suppress(OSError):
-                            os.remove(str(old.url.database) + ext)
+                    self._snaps.popitem(last=False)
             self._snaps.move_to_end(key)
-            eng, loaded = self._snaps[key]
+            mem, loaded = self._snaps[key]
             for t in ([table] if table is not None else md.sorted_tables):
                 if t.name in loaded or t.name in ("versions", "blobs"):
                     continue
-                if h is not None and table is None and not self.versioned(t) and t.name != "oplog":
-                    # Not in the log that Elasticsearch holds (the learner's tables): only the database has it. It is
-                    # read when a reader asks for that table by name, so a past read that never does stays off Postgres.
-                    t.create(eng, checkfirst=True)
-                    continue
                 loaded.add(t.name)
-                t.create(eng, checkfirst=True)  # a table a module defined after this snapshot was opened
                 if not self.versioned(t):
-                    if h is not None and t.name == "oplog":
-                        rows_ = h.log_rows(p.tx_at)
-                    else:
-                        w = [t.c.created_at <= p.tx_at] if p.tx_at else []
-                        rows_ = [dict(r) for r in self.raw_rows(t, *w)]
+                    w = [t.c.created_at <= p.tx_at] if p.tx_at and "created_at" in t.c else []
+                    rows_ = self.raw_rows(t, *w)
                 else:
                     world = t.name in WORLD_KINDS and p.valid_at is not None
-                    vs = log.snapshot(t.name, p.valid_at, p.tx_at, valid_filter=world)
+                    vs = self.temporal.snapshot(t.name, p.valid_at, p.tx_at, valid_filter=world)
                     if not world:  # a thing with several valid-time slices shows the one that holds now, else its latest
                         at, pick = bt.today(), {}
                         for v in sorted(vs, key=lambda v: bt.lo(v["valid_from"])):
@@ -472,8 +454,7 @@ class Store:
                         shas = list({r.get(col + "_sha") for r in rows_ for col in heavy} - {None})
                         text = {}
                         for k in range(0, len(shas), 400):
-                            text.update(h.blob_text(shas[k:k + 400]) if h is not None else
-                                        {b["sha"]: b["text"] for b in self.raw_rows(blobs, blobs.c.sha.in_(shas[k:k + 400]))})
+                            text.update({b["sha"]: b["text"] for b in self.raw_rows(blobs, blobs.c.sha.in_(shas[k:k + 400]))})
                         for r in rows_:
                             for col in heavy:
                                 r[col] = text.get(r.get(col + "_sha"))
@@ -484,21 +465,19 @@ class Store:
                 cols = set(t.c.keys())
                 rows_ = [{k: r.get(k) for k in cols} for r in rows_]
                 if rows_:
-                    with eng.begin() as c:
-                        for k in range(0, len(rows_), 500):
-                            c.execute(t.insert(), rows_[k:k + 500])
-            return eng
+                    with mem.tx() as c:
+                        c.insert(t, rows_)
+            return mem
 
-    def raw_rows(self, table: sa.Table, *where: Any) -> list[dict[str, Any]]:
-        q = sa.select(table)
-        for w in where:
-            q = q.where(w)
-        with self.raw_engine.connect() as c:
-            return [dict(r._mapping) for r in c.execute(q)]
+    def raw_rows(self, table: sa.Table, *where: Any, order: Any = None, limit: int | None = None,
+                 cols: list[str] | None = None) -> list[dict[str, Any]]:
+        """Rows of the live database, whatever point the current request looks at."""
+        with self.db.read() as t:
+            return t.select(table, _w(where), order, limit, cols)
 
-    def _r(self, table: sa.Table) -> sa.Engine:
+    def _r(self, table: sa.Table) -> Any:
         p = _view.get()
-        return self.raw_engine if p is None else self._snapshot(p, table)
+        return self.db if p is None else self._snapshot(p, table)
 
     # ---- generic helpers ---------------------------------------------------
     def insert(self, table: sa.Table, **row: Any) -> str:
@@ -507,11 +486,10 @@ class Store:
         if "created_at" in table.c and "created_at" not in row:
             row["created_at"] = now()
         key = self.key_of(table)
-        with self._w().begin() as c:
-            c.execute(table.insert().values(**row))
+        with self._w().tx() as c:
+            stored = c.insert(table, [row])
             if self.versioned(table) and key in row:
-                full = c.execute(sa.select(table).where(table.c[key] == row[key])).first()
-                self._record(c, table, [dict(full._mapping)], fresh=True)
+                self._record(c, table, stored, fresh=True)
         return row.get("id", "")
 
     def insert_many(self, table: sa.Table, rows: list[dict[str, Any]]) -> None:
@@ -523,24 +501,15 @@ class Store:
                 r.setdefault("created_at", now())
         keys = set().union(*rows)
         rows = [{k: r.get(k) for k in keys} for r in rows]
-        with self._w().begin() as c:
-            c.execute(table.insert(), rows)
+        with self._w().tx() as c:
+            stored = c.insert(table, rows)
             if self.versioned(table):
-                ids, full = [r["id"] for r in rows], []
-                for k in range(0, len(ids), 400):
-                    full += [dict(x._mapping) for x in c.execute(sa.select(table).where(table.c.id.in_(ids[k:k + 400])))]
-                self._record(c, table, full, fresh=True)
+                self._record(c, table, stored, fresh=True)
 
-    def rows(self, table: sa.Table, *where: Any, order: Any = None, limit: int | None = None) -> list[dict[str, Any]]:
-        q = sa.select(table)
-        for w in where:
-            q = q.where(w)
-        if order is not None:
-            q = q.order_by(*(order if isinstance(order, (list, tuple)) else [order]))
-        if limit:
-            q = q.limit(limit)
-        with self._r(table).connect() as c:
-            return [dict(r._mapping) for r in c.execute(q)]
+    def rows(self, table: sa.Table, *where: Any, order: Any = None, limit: int | None = None,
+             cols: list[str] | None = None) -> list[dict[str, Any]]:
+        with self._r(table).read() as t:
+            return t.select(table, _w(where), order, limit, cols)
 
     def get(self, table: sa.Table, id_: str) -> dict[str, Any] | None:
         r = self.rows(table, table.c.id == id_)
@@ -557,37 +526,43 @@ class Store:
                 raise ValueError("an effective date in the future is not supported for rows; state it as a fact with valid_from")
             if "valid_from" in table.c and "valid_from" not in vals:
                 vals["valid_from"] = _effective
-        with self._w().begin() as c:
+        with self._w().tx() as c:
             if not self.versioned(table):
-                return c.execute(table.update().where(where).values(**vals)).rowcount
-            key = self.key_of(table)
-            ids = [r[0] for r in c.execute(sa.select(table.c[key]).where(where))]
-            if not ids:
-                return 0
-            n = 0
-            for k in range(0, len(ids), 400):
-                part = table.c[key].in_(ids[k:k + 400])
-                n += c.execute(table.update().where(part).values(**vals)).rowcount
-                self._record(c, table, [dict(x._mapping) for x in c.execute(sa.select(table).where(part))], effective=_effective)
-            return n
+                return len(c.update(table, where, vals))
+            rows = c.update_rows(table, where, vals)
+            for k in range(0, len(rows), 400):
+                self._record(c, table, rows[k:k + 400], effective=_effective)
+            return len(rows)
 
     def delete(self, table: sa.Table, where: Any) -> int:
         """Remove rows from current belief. Their versions stay, closed on the transaction axis."""
-        with self._w().begin() as c:
-            key = self.key_of(table)
-            ids = [r[0] for r in c.execute(sa.select(table.c[key]).where(where))]
-            for k in range(0, len(ids), 400):
-                c.execute(table.delete().where(table.c[key].in_(ids[k:k + 400])))
-            if self.versioned(table):
+        with self._w().tx() as c:
+            ids = c.delete(table, where)
+            if self.versioned(table) and ids:
                 self._record(c, table, [], gone=ids)
             return len(ids)
 
     def count(self, table: sa.Table, *where: Any) -> int:
-        q = sa.select(sa.func.count()).select_from(table)
-        for w in where:
-            q = q.where(w)
-        with self._r(table).connect() as c:
-            return int(c.execute(q).scalar() or 0)
+        with self._r(table).read() as t:
+            return t.count(table, _w(where))
+
+    def agg(self, table: sa.Table, *exprs: tuple[str, Any], where: Any = None) -> tuple[Any, ...]:
+        """min / max / count over the matching rows: `st.agg(oplog, ("max", oplog.c.seq), where=...)`."""
+        with self._r(table).read() as t:
+            return t.agg(table, list(exprs), where)
+
+    def raw_agg(self, table: sa.Table, *exprs: tuple[str, Any], where: Any = None) -> tuple[Any, ...]:
+        """`agg` on the live database, whatever point the current request looks at."""
+        with self.db.read() as t:
+            return t.agg(table, list(exprs), where)
+
+    def group(self, table: sa.Table, *keys: Any, where: Any = None) -> list[dict[str, Any]]:
+        """Distinct values of the key expressions with their counts: [{"k0": .., "k1": .., "n": count}]."""
+        with self._r(table).read() as t:
+            return t.group(table, list(keys), where)
+
+    def distinct(self, table: sa.Table, col: Any, where: Any = None) -> set[Any]:
+        return {r["k0"] for r in self.group(table, col, where=where)}
 
     def kv_get(self, key: str, default: Any = None) -> Any:
         r = self.rows(kv, kv.c.key == key)
@@ -596,6 +571,7 @@ class Store:
     def kv_set(self, key: str, value: Any) -> None:
         if self.update(kv, kv.c.key == key, value=value) == 0:
             self.insert(kv, key=key, value=value)
+
 
     # ---- ontology (TBox) ---------------------------------------------------
     def ontology(self, version: str | None = None) -> Ontology:
@@ -643,8 +619,7 @@ class Store:
             return o
 
     def max_seq(self) -> int:
-        with self._r(oplog).connect() as c:
-            return int(c.execute(sa.select(sa.func.max(oplog.c.seq)).where(oplog.c.layer == "tbox")).scalar() or 0)
+        return int(self.agg(oplog, ("max", oplog.c.seq), where=oplog.c.layer == "tbox")[0] or 0)
 
     def versions(self) -> list[dict[str, Any]]:
         out: dict[str, dict[str, Any]] = {}
@@ -682,9 +657,8 @@ class Store:
                 return [], failed, o.version_str
             version = ".".join(map(str, bump(o.version, bump_level(applied))))
             ts = self._tick()
-            with self._w().begin() as c:
-                for r in rows_:
-                    c.execute(oplog.insert().values(**r, version=version, created_at=ts))
+            with self._w().tx() as c:
+                c.insert(oplog, [{**r, "version": version, "created_at": ts} for r in rows_])
                 who = {"author_kind": author_kind, "author": author, "reason": ", ".join(dict.fromkeys(a["op"] for a in applied))}
                 for b4, aft, eff in [*steps, (before, o, None)]:
                     self._emit_schema(c, b4, aft, ts, who, effective=eff)
@@ -692,9 +666,9 @@ class Store:
             return applied, failed, version
 
     def log_abox(self, op: dict[str, Any], author_kind: str, author: str, changeset_id: str | None = None) -> None:
-        with self._w().begin() as c:
-            c.execute(oplog.insert().values(layer="abox", changeset_id=changeset_id, op=op, inverse=None, author_kind=author_kind,
-                                            author=author, version="", created_at=self._tick()))
+        with self._w().tx() as c:
+            c.insert(oplog, [{"layer": "abox", "changeset_id": changeset_id, "op": op, "inverse": None, "author_kind": author_kind,
+                              "author": author, "version": "", "created_at": self._tick()}])
 
     # ---- review status tags ----------------------------------------------------------------
     def set_tag(self, kind: str, target_id: str, tag: str, by: str) -> None:

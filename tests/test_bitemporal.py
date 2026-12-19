@@ -259,8 +259,8 @@ def test_http_time_travel_history_diff_and_export(svc):
     assert r.status_code == 200 and svc.store.get(S.assertions, fid)["locked"]
     did = svc.store.rows(S.documents)[0]["id"]
     assert c.delete(f"/documents/{did}").json()["documents"] == [did]
-    es = c.get("/temporal/es").json()
-    assert es["mapping"]["properties"]["valid"]["type"] == "date_range" and es["example_document"]["tx"]["gte"]
+    cy = c.get("/temporal/cypher").json()
+    assert cy["query"].startswith("MATCH (n:versions)") and "tx_to" in cy["query"] and cy["example_version"]["tx_from"]
 
 
 def test_backfill_gives_an_old_database_its_first_versions(tmp_path):
@@ -268,8 +268,8 @@ def test_backfill_gives_an_old_database_its_first_versions(tmp_path):
     st = S.Store(url)
     st.apply_ops([{"op": "add_class", "id": "Account", "label": "account"}], "seed", "t", None)
     eid = st.add_entity("Account", "Acme")
-    with st.raw_engine.begin() as cx:
-        cx.execute(S.versions.delete())
+    with st.db.tx() as t:
+        t.delete(S.versions, None)
     st2 = S.Store(url)
     assert st2.temporal.get("entities", eid)["data"]["name"] == "Acme" and st2.temporal.get("class", "Account")
     assert not any(st2.temporal.check([S.entities]).values())

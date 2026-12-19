@@ -86,7 +86,7 @@ def name_evidence(a: str, b: str) -> tuple[float, str]:
 class Resolver:
     def __init__(self, store: Store, params: ResParams | None = None):
         self.st, self.p = store, params or ResParams()
-        S.md.create_all(store.engine)
+        store.create_all()
         self.stats: Counter = Counter()
 
     # ---- what is known about each entity -----------------------------------------------------
@@ -254,7 +254,7 @@ class Resolver:
 
 def merge(st: Store, src: str, dst: str, author_kind: str, author: str, evidence: dict[str, Any] | None = None) -> str | None:
     """Merge and remember exactly which rows were re-pointed, so that the merge can be taken back."""
-    S.md.create_all(st.engine)
+    st.create_all()
     s, d = st.get(S.entities, src), st.get(S.entities, dst)
     if not s or not d or src == dst:
         return None
@@ -269,7 +269,7 @@ def merge(st: Store, src: str, dst: str, author_kind: str, author: str, evidence
 
 def undo_merge(st: Store, merge_id: str, reviewer: str) -> dict[str, Any]:
     """Take a merge back: the source entity returns with its mentions and facts, and the pair is kept apart from now on."""
-    S.md.create_all(st.engine)
+    st.create_all()
     m = st.get(entity_merges, merge_id)
     if m is None:
         raise KeyError(merge_id)

@@ -1,15 +1,11 @@
-"""HTTP routes, the freshness middleware and the agent tools for search."""
+"""HTTP routes and agent tools for search."""
 from __future__ import annotations
 
 from typing import Any
 
-import anyio
 from fastapi import APIRouter, HTTPException
 
-from . import cdc
-from .core import WANT_SEQ, When
-
-COOKIE = "onto_sync"
+from .core import When
 
 
 def _when(valid_at: str | None, tx_at: str | None, valid_from: str | None, valid_to: str | None, tx_from: str | None, tx_to: str | None) -> When:
@@ -44,8 +40,6 @@ def run_search(svc: Any, q: str, kinds: list[str] | None, mode: str, limit: int,
     """One hybrid search per kind (filters differ by kind), merged into one ranked list."""
     kinds = kinds or ["entities", "facts", "chunks", "schema"]
     s = svc.search
-    if when.travels and s.enabled:
-        return s.search(q, ["versions"], mode, limit, None, when, budget_tokens, trace)
     parts = [s.search(q, [k], mode, limit, filters.get(k) or None, when, None, trace) for k in kinds]
     merged = sorted((r for p in parts for r in p["results"]), key=lambda r: (-r["score"], r["id"]))[:limit]
     out: dict[str, Any] = {"query": q.strip(), "results": merged, "by_kind": {k: v for p in parts for k, v in p["by_kind"].items()}}
@@ -67,13 +61,6 @@ def run_search(svc: Any, q: str, kinds: list[str] | None, mode: str, limit: int,
 def build_router(svc: Any, dep: list[Any]) -> APIRouter:
     r = APIRouter(prefix="/search", dependencies=dep, tags=["search"])
 
-    def views() -> Any:
-        if not svc.search.enabled:
-            raise HTTPException(409, "This needs Elasticsearch (set ONTOSVC_ES_URL).")
-        from .views import Views
-
-        return Views(svc)
-
     @r.get("")
     def search(q: str, kinds: str = "", mode: str = "hybrid", limit: int = 10, class_id: str | None = None, review: str | None = None,
                property_id: str | None = None, entity_id: str | None = None, doc_id: str | None = None, valid_at: str | None = None,
@@ -90,92 +77,24 @@ def build_router(svc: Any, dep: list[Any]) -> APIRouter:
 
     @r.get("/status")
     def status() -> dict[str, Any]:
-        """Which engine answers, index and row counts per read model, and how far the change stream has got."""
+        """Which engine answers, how many documents of each kind are indexed, and where the index is in the version log."""
         return svc.search.status()
 
     @r.post("/reindex")
     def reindex(kinds: str = "") -> dict[str, int]:
-        """Rebuild read models from the database into new indices and switch over."""
-        views()
+        """Rebuild the search documents from the rows."""
         return svc.search.reindex([k for k in kinds.split(",") if k] or None)
-
-    @r.get("/asof/{kind}")
-    def as_of(kind: str, q: str = "", valid_at: str | None = None, tx_at: str | None = None, valid_from: str | None = None,
-              valid_to: str | None = None, tx_from: str | None = None, tx_to: str | None = None, subject_id: str | None = None,
-              property_id: str | None = None, logical_id: str | None = None, offset: int = 0, limit: int = 50) -> dict[str, Any]:
-        """Beliefs of one kind (assertions, entities, evidence, review_tags) at a point or over a period of either time axis."""
-        f = {k: v for k, v in (("subject_id", subject_id), ("property_id", property_id), ("logical_id", logical_id)) if v}
-        return views().as_of(kind, _when(valid_at, tx_at, valid_from, valid_to, tx_from, tx_to), q, f, offset, limit)
 
     @r.get("/similar/{entity_id}")
     def similar(entity_id: str, limit: int = 10) -> list[dict[str, Any]]:
-        """Entities that may be the same thing as this one."""
-        v = views()
-        d = v._entity_doc(entity_id)
-        if d is None:
+        """Entities that may be the same thing as this one (by name and by vector)."""
+        e = svc.store.entity(entity_id)
+        if e is None:
             raise HTTPException(404, f"not found: {entity_id}")
-        return v.duplicates(d, svc.store.ontology(), limit)
+        r = svc.search.search(" ".join([e["name"], *(e.get("aliases") or [])]), ["entities"], "hybrid", limit + 1)
+        return [x for x in r["results"] if x["id"] != e["id"]][:limit]
 
     return r
-
-
-class SyncMarker:
-    """ASGI middleware for read-your-own-writes over an eventually consistent index.
-
-    After a successful write it commits a numbered marker row; the number goes back to the caller in a cookie and a header.
-    The marker flows through the change stream behind the write, so when the projector has applied marker n, the write is
-    in Elasticsearch. A later read that carries n waits (ONTOSVC_SYNC_WAIT_MS at most) for it. A read with the header
-    `x-onto-sync: now` waits for everything committed up to that moment. Nothing else ever waits."""
-
-    def __init__(self, app: Any, svc: Any):
-        self.app, self.svc = app, svc
-        self._active: bool | None = None
-
-    def active(self) -> bool:
-        if self._active is None:
-            st = self.svc.store
-            self._active = bool(self.svc.search.enabled and cdc.is_postgres(st) and "cdc_marks" in __import__("sqlalchemy").inspect(st.engine).get_table_names())
-        return self._active
-
-    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
-        if scope["type"] != "http" or not self.active():
-            return await self.app(scope, receive, send)
-        if scope["method"] in ("GET", "HEAD", "OPTIONS"):
-            want = ("", 0)
-            for k, v in scope["headers"]:
-                if k == b"x-onto-sync" and v == b"now":  # a script that wants to see everything committed so far
-                    want = await anyio.to_thread.run_sync(cdc.bump_marker, self.svc.store)
-                    break
-                if k == b"x-onto-sync":
-                    want = max(want, _mark(v.decode("latin-1")))
-                elif k == b"cookie":
-                    for part in v.decode("latin-1").split(";"):
-                        name, _, val = part.strip().partition("=")
-                        if name == COOKIE:
-                            want = max(want, _mark(val))
-            token = WANT_SEQ.set(want)
-            try:
-                return await self.app(scope, receive, send)
-            finally:
-                WANT_SEQ.reset(token)
-
-        async def marked(msg: dict[str, Any]) -> None:
-            if msg["type"] == "http.response.start" and msg["status"] < 400:
-                try:
-                    epoch, seq = await anyio.to_thread.run_sync(cdc.bump_marker, self.svc.store)
-                    mark = f"{epoch}.{seq}"
-                    msg = {**msg, "headers": [*msg.get("headers", []), (b"x-onto-sync", mark.encode()),
-                                              (b"set-cookie", f"{COOKIE}={mark}; Path=/; SameSite=Lax".encode())]}
-                except Exception:  # the marker is a courtesy; a write must not fail because of it
-                    pass
-            await send(msg)
-
-        await self.app(scope, receive, marked)
-
-
-def _mark(v: str) -> tuple[str, int]:
-    epoch, _, seq = v.partition(".")
-    return (epoch, int(seq)) if seq.isdigit() else ("", 0)
 
 
 def register_tools(server: Any, svc: Any) -> None:
@@ -213,10 +132,15 @@ def register_tools(server: Any, svc: Any) -> None:
     def facts_as_of(valid_at: str | None = None, tx_at: str | None = None, subject_id: str | None = None, property_id: str | None = None,
                     query: str = "", limit: int = 30) -> dict[str, Any]:
         """Time travel: the facts as the system believed them at tx_at (transaction time) that held in the world at valid_at (valid time).
-        Leave tx_at out for the current belief. Needs Elasticsearch."""
-        if not svc.search.enabled:
-            return {"error": "time travel over search needs Elasticsearch"}
-        from .views import Views
+        Leave tx_at out for the current belief. `query` narrows to facts whose wording matches."""
+        from .. import store as S
+        from ..explore import Explorer
 
-        f = {k: v for k, v in (("subject_id", subject_id), ("property_id", property_id)) if v}
-        return Views(svc).as_of("assertions", When(valid_at=valid_at, tx_at=tx_at), query, f, 0, max(1, min(limit, 200)))
+        with S.view(valid_at, tx_at):
+            ex = Explorer(svc)
+            r = ex.facts(q=query, property_id=property_id or "", entity_id=subject_id or "", limit=max(1, min(limit, 200)))
+        items = [f for f in r["items"] if not subject_id or (f.get("subject") or {}).get("id") == subject_id]
+        return {"total": len(items) if subject_id else r["total"], "valid_at": valid_at, "tx_at": tx_at,
+                "items": [{"id": f["id"], "subject": (f.get("subject") or {}).get("name"), "property": f["property"]["label"],
+                           "object": (f.get("object") or {}).get("name") if f.get("object") else f.get("value"), "confidence": f.get("confidence"),
+                           "review": f.get("review"), "valid_from": f.get("valid_from"), "valid_to": f.get("valid_to")} for f in items]}

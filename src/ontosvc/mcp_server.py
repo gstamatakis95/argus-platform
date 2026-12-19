@@ -34,7 +34,7 @@ def build_server(service: Service | None = None) -> Any:
         @functools.wraps(fn)
         def wrapped(*a: Any, valid_at: str | None = None, tx_at: str | None = None, **kw: Any) -> Any:
             try:
-                with S.view(valid_at, tx_at, history=svc.search.history if svc.search.enabled else None):
+                with S.view(valid_at, tx_at):
                     return fn(*a, **kw)
             except ValueError as e:
                 return {"error": str(e)}

@@ -7,16 +7,11 @@ jobs:
   test:
     runs-on: ubuntu-latest
     services:
-      postgres:
-        image: public.ecr.aws/docker/library/postgres:16  # same official image from the AWS public mirror; Docker Hub rate-limits anonymous pulls from shared runners
-        env: {POSTGRES_USER: onto, POSTGRES_PASSWORD: onto, POSTGRES_DB: ontotest}
-        ports: ["5432:5432"]
-        options: --health-cmd "pg_isready -U onto -d ontotest" --health-interval 5s --health-timeout 5s --health-retries 10
-      elasticsearch:
-        image: docker.elastic.co/elasticsearch/elasticsearch:9.5.8
-        env: {discovery.type: single-node, xpack.security.enabled: "false", ES_JAVA_OPTS: "-Xms512m -Xmx512m"}
-        ports: ["9200:9200"]
-        options: --health-cmd "curl -fs localhost:9200/_cluster/health" --health-interval 5s --health-timeout 5s --health-retries 40
+      neo4j:
+        image: mirror.gcr.io/library/neo4j:2026.11  # the official image through Google's Docker Hub mirror; Docker Hub rate-limits shared runners
+        env: {NEO4J_AUTH: neo4j/ontoonto1, NEO4J_server_memory_heap_max__size: 1G}
+        ports: ["7687:7687"]
+        options: --health-cmd "cypher-shell -u neo4j -p ontoonto1 'RETURN 1'" --health-interval 5s --health-timeout 10s --health-retries 40
     steps:
       # The repository uses SHA-256 object ids. actions/checkout@v4 initialises a SHA-1 repository and cannot
       # fetch from it ("mismatched algorithms"), so check out with git directly.
@@ -30,11 +25,11 @@ jobs:
           git checkout --detach FETCH_HEAD
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: pip install -e ".[dev,postgres,claude,mcp,report,cdc]"
+      - run: pip install -e ".[dev,neo4j,claude,mcp,report]"
+      # The whole suite on the embedded store, plus the Neo4j store's own tests (links, version log, search indexes, paths).
       - run: pytest -q
         env:
-          ONTOSVC_TEST_PG_URL: postgresql+psycopg://onto:onto@localhost:5432/ontotest
-          ONTOSVC_TEST_ES_URL: http://localhost:9200  # the read models, compared answer by answer with the database
+          ONTOSVC_TEST_NEO4J_URL: neo4j://neo4j:ontoonto1@localhost:7687
       # Offline release gates on the synthetic set: fails on any hard gate or on a regression against the committed results.
       - run: ontosvc eval --domain saas_support --split test --out /tmp/eval --baseline eval_results/saas_support-test-heuristic.json
       - run: ontosvc eval --domain insurance_claims --split test --out /tmp/eval --baseline eval_results/insurance_claims-test-heuristic.json
@@ -45,9 +40,18 @@ jobs:
       # Active review order against the fixed queue with a simulated reviewer on held-out synthetic corpora (no model call).
       - run: ontosvc eval-active --out /tmp/eval --strict
 
-  # The whole change stream on real services: Postgres WAL -> Debezium -> Kafka -> projector -> Elasticsearch.
-  cdc:
+  # Everything again with every store in Neo4j: the suite, and the temporal and knowledge gates.
+  neo4j:
     runs-on: ubuntu-latest
+    services:
+      neo4j:
+        image: mirror.gcr.io/library/neo4j:2026.11  # the official image through Google's Docker Hub mirror; Docker Hub rate-limits shared runners
+        env: {NEO4J_AUTH: neo4j/ontoonto1, NEO4J_server_memory_heap_max__size: 1G}
+        ports: ["7687:7687"]
+        options: --health-cmd "cypher-shell -u neo4j -p ontoonto1 'RETURN 1'" --health-interval 5s --health-timeout 10s --health-retries 40
+    env:
+      ONTOSVC_MEMORY_STORE_URL: neo4j://neo4j:ontoonto1@localhost:7687
+      ONTOSVC_TEST_NEO4J_URL: neo4j://neo4j:ontoonto1@localhost:7687
     steps:
       - name: Check out (SHA-256 repository)
         env:
@@ -59,14 +63,7 @@ jobs:
           git checkout --detach FETCH_HEAD
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: pip install -e ".[dev,postgres,cdc]"
-      - run: docker compose up -d --wait db es kafka connect
-        env: {ES_JAVA_OPTS: "-Xms512m -Xmx512m"}
-      - run: pytest -q -s tests/test_cdc_e2e.py
-        env:
-          ONTOSVC_TEST_CDC: "1"
-          ONTOSVC_TEST_PG_URL: postgresql+psycopg://onto:onto@localhost:5432/onto
-          ONTOSVC_TEST_ES_URL: http://localhost:9200
-          ONTOSVC_CDC_DB_HOST: db
-      - if: failure()
-        run: docker compose logs --tail 80 connect kafka
+      - run: pip install -e ".[dev,neo4j,mcp]"
+      - run: pytest -q
+      - run: ontosvc eval-temporal --out /tmp/eval --strict
+      - run: ontosvc eval-knowledge

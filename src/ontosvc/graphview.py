@@ -32,8 +32,6 @@ class GraphView:
 
     def graph(self, focus: str = "", depth: int = 1, class_id: str = "", property_id: str = "", review: str = "",
               min_conf: float = 0.0, flagged: bool = False, hide: str = "", limit: int = 150) -> dict[str, Any]:
-        if (v := self.ex._es()) is not None:
-            return v.graph(focus, depth, class_id, property_id, review, min_conf, flagged, hide, limit)
         st, ctx = self.st, self.ex._ctx()
         o, ents, tags = ctx["o"], ctx["ents"], ctx["tags"]
         limit = max(2, min(MAX_NODES, limit))
@@ -152,8 +150,6 @@ class GraphView:
 
     def facts(self, ids: str) -> list[dict[str, Any]]:
         want = _csv(ids)[:25]
-        if (v := self.ex._es()) is not None:
-            return v.facts_by_id(want)
         ctx = self.ex._ctx()
         ev = self.ex._evidence_index(want)
         out = []
@@ -163,6 +159,68 @@ class GraphView:
                 f = self.ex._fact(a, ctx, ev[fid])
                 out.append(f)
         return out
+
+    def paths(self, a: str, b: str, max_hops: int = 4, limit: int = 3) -> dict[str, Any]:
+        """How two entities are connected: the shortest chains of live facts between them (either direction).
+
+        On Neo4j this is one Cypher shortest-path query over the SUBJECT and OBJECT links of the fact nodes, so it
+        costs the same however large the graph is. On the embedded store it is a breadth-first search in process."""
+        st = self.st
+        ea, eb = st.entity(a), st.entity(b)
+        if ea is None or eb is None:
+            raise KeyError(a if ea is None else b)
+        hops = max(1, min(int(max_hops), 6))
+        chains: list[list[str]] = []  # each chain: the fact ids from a to b, in order
+        engine = "neo4j" if st.is_graph and S.current_view() is None else "in-process"
+        if engine == "neo4j":
+            rows = st.cypher(
+                f"MATCH (x:entities {{_ns: $ns, id: $a}}), (y:entities {{_ns: $ns, id: $b}}) "
+                f"MATCH p = ALL SHORTEST (x)-[:SUBJECT|OBJECT]-{{2,{2 * hops}}}(y) "
+                "WHERE all(n IN nodes(p) WHERE NOT n:assertions OR n.status IN $live) "
+                "RETURN [n IN nodes(p) WHERE n:assertions | n.id] AS facts LIMIT $limit",
+                {"a": ea["id"], "b": eb["id"], "live": list(LIVE_FACT_STATES), "limit": limit})
+            chains = [r["facts"] for r in rows]
+        else:
+            A = S.assertions
+            adj: dict[str, list[tuple[str, str]]] = defaultdict(list)
+            for f in st.rows(A, A.c.status.in_(list(LIVE_FACT_STATES)), A.c.object_id.isnot(None), cols=["id", "subject_id", "object_id"]):
+                adj[f["subject_id"]].append((f["id"], f["object_id"]))
+                adj[f["object_id"]].append((f["id"], f["subject_id"]))
+            frontier, seen = [(ea["id"], [])], {ea["id"]: 0}
+            for depth in range(hops):
+                nxt = []
+                for node, path in frontier:
+                    for fid, other in adj.get(node, ()):
+                        if other == eb["id"]:
+                            chains.append([*path, fid])
+                        elif seen.get(other, depth + 1) >= depth + 1 and other not in [ea["id"]]:
+                            seen[other] = depth + 1
+                            nxt.append((other, [*path, fid]))
+                if chains:
+                    break
+                frontier = nxt
+            chains = chains[:limit]
+        ctx = self.ex._ctx()
+        want = sorted({f for c in chains for f in c})
+        ev = self.ex._evidence_index(want)
+        facts = {fid: self.ex._fact(row, ctx, ev[fid]) for fid in want if (row := st.get(S.assertions, fid)) is not None}
+        out = []
+        for chain in chains:
+            steps, at = [], ea["id"]
+            for fid in chain:
+                f = facts.get(fid)
+                if f is None:
+                    break
+                s_id, o_id = (f.get("subject") or {}).get("id"), (f.get("object") or {}).get("id")
+                forward = s_id == at
+                at = o_id if forward else s_id
+                steps.append({"fact": fid, "subject": (f.get("subject") or {}).get("name"), "property": f["property"]["label"],
+                              "object": (f.get("object") or {}).get("name"), "forward": forward, "review": f["review"],
+                              "confidence": f.get("confidence"), "quote": ((f.get("evidence") or [{}])[0] or {}).get("quote")})
+            else:
+                out.append({"hops": len(steps), "steps": steps})
+        return {"from": {"id": ea["id"], "name": ea["name"]}, "to": {"id": eb["id"], "name": eb["name"]}, "max_hops": hops,
+                "engine": engine, "paths": out}
 
 
 def build_router(svc: Service, dep: list[Any]) -> APIRouter:
@@ -180,5 +238,13 @@ def build_router(svc: Service, dep: list[Any]) -> APIRouter:
     @r.get("/facts")
     def facts(ids: str = "") -> list[dict[str, Any]]:
         return gv.facts(ids)
+
+    @r.get("/paths")
+    def paths(a: str, b: str, max_hops: int = 4, limit: int = 3) -> dict[str, Any]:
+        """How two entities are connected: the shortest chains of facts between them, with a quote for each step."""
+        try:
+            return gv.paths(a, b, max_hops, max(1, min(limit, 10)))
+        except KeyError as e:
+            raise HTTPException(404, f"not found: {e}") from e
 
     return r

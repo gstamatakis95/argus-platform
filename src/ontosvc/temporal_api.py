@@ -32,11 +32,6 @@ class TimeTravel:
     def __init__(self, app: Any, svc: Any = None):
         self.app, self.svc = app, svc
 
-    def history(self) -> Any:
-        """With Elasticsearch configured, the past is read from its version index and the write database is left alone."""
-        search = getattr(self.svc, "search", None)
-        return search.history if search is not None and search.enabled else None
-
     async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
@@ -52,7 +47,7 @@ class TimeTravel:
             return await _reply(send, 400, {"detail": f"valid_at and tx_at must be ISO-8601 dates or instants: {e}"})
         if scope["method"] not in ("GET", "HEAD", "OPTIONS") and not path.startswith("/temporal/sparql"):
             return await _reply(send, 409, {"detail": "this request names a point in time (valid_at / tx_at); the past is read-only"})
-        with S.view(point.valid_at, point.tx_at, history=self.history()):
+        with S.view(point.valid_at, point.tx_at):
             await self.app(scope, receive, send)
 
 
@@ -207,7 +202,7 @@ def install(app: FastAPI, svc: Service, dep: list[Any]) -> None:
     st = svc.store
 
     class _Log:
-        """The version log as the read routes see it: from Elasticsearch when it serves it, else from the table."""
+        """The version log as the read routes see it."""
         def __getattr__(self, name: str) -> Any:
             return getattr(st.temporal if name == "check" else svc.history(), name)
 
@@ -349,12 +344,17 @@ def install(app: FastAPI, svc: Service, dep: list[Any]) -> None:
         instance_review(g, st)  # the review status of each fact, on its current version
         return Response(g.serialize(format="trig" if format == "trig" else "turtle"), media_type="text/turtle")
 
-    @r.get("/es")
-    def es() -> dict[str, Any]:
-        """Mapping and query shape for serving these reads from Elasticsearch (one document per version)."""
+    @r.get("/cypher")
+    def cypher_shape(valid_at: str = "2026-05-01", tx_at: str = "2026-06-05T00:00:00+00:00") -> dict[str, Any]:
+        """How a snapshot is asked of Neo4j: one node per version, two interval tests (the store runs exactly this)."""
+        from .db.expr import Cypher
+
+        V = S.versions
+        c = Cypher("n")
+        where = c.where([V.c.kind == "assertions", bt._tx_clause(V, bt.norm_time(tx_at)), bt._valid_clause(V, bt.norm_time(valid_at) or "")])
         sample = T.range("assertions", limit=1)
-        return {"mapping": bt.ES_MAPPING, "example_document": bt.es_doc(sample[0]) if sample else None,
-                "example_query": bt.es_query("assertions", "2026-05-01", "2026-06-05T00:00:00+00:00")}
+        return {"query": f"MATCH (n:versions) WHERE n._ns = $ns AND {where} RETURN n ORDER BY n.id, n.tx_from", "params": c.params,
+                "example_version": sample[0] if sample else None, "store": st.db.describe()}
 
     app.include_router(r)
 

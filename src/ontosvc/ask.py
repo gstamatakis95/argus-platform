@@ -4,8 +4,8 @@ The steps, all of them rules (no model call, no cost, the same answer every time
 
   1. understand  find the entities, properties and classes the question names, and the time it is about on each axis
                  (asktime.py): a day or period in the world, a moment of our own knowledge, or both;
-  2. retrieve    read the facts at that point through the same read side every screen uses (Elasticsearch read models
-                 or the in-process fallback), time travel included; with nothing to hold on to, fall back to hybrid search;
+  2. retrieve    read the facts at that point through the same read side every screen uses (the store, Neo4j
+                 or SQLite), time travel included; with nothing to hold on to, fall back to hybrid search;
   3. select      keep the facts that match, rank them, and number them as citations with their quotes;
   4. write       say it in sentences that each carry a citation number, compare the past with today, draw the timeline.
 
@@ -177,11 +177,8 @@ class Lexicon:
     def of(cls, svc: Any) -> "Lexicon":
         st = svc.store
         with S.view():
-            import sqlalchemy as sa
-
-            with st.engine.connect() as c:
-                stamp = (tuple(c.execute(sa.select(sa.func.count(), sa.func.max(S.entities.c.created_at))).one()), st.ontology().version_str,
-                         c.execute(sa.select(sa.func.max(S.oplog.c.seq))).scalar())
+            stamp = (st.agg(S.entities, ("count", None), ("max", S.entities.c.created_at)), st.ontology().version_str,
+                     st.agg(S.oplog, ("max", S.oplog.c.seq))[0])
             got = getattr(svc, "_ask_lexicon", None)
             if got is None or got[0] != stamp:
                 got = (stamp, cls(svc))
@@ -312,13 +309,9 @@ class Reader:
         self.svc, self.ex = svc, Explorer(svc)
         self.reads: list[dict[str, Any]] = []
 
-    def _history(self) -> Any:
-        s = self.svc.search
-        return s.history if s.enabled else None
-
     def facts(self, valid_at: str | None, tx_at: str | None, state: str = "live", limit: int = 400, **f: Any) -> list[dict[str, Any]]:
         t0 = time.time()
-        with S.view(valid_at, tx_at, history=self._history()):
+        with S.view(valid_at, tx_at):
             r = self.ex.facts(state=state, limit=limit, sort="recent", **f)
         self.reads.append({"step": "facts", "valid_at": valid_at, "tx_at": tx_at, "state": state, **f, "found": r["total"],
                            "ms": round((time.time() - t0) * 1000, 1)})
@@ -326,7 +319,7 @@ class Reader:
 
     def by_ids(self, ids: list[str], tx_at: str | None) -> list[dict[str, Any]]:
         out = []
-        with S.view(None, tx_at, history=self._history()):
+        with S.view(None, tx_at):
             for i in ids:
                 try:
                     out.append(self.ex.fact(i))
@@ -539,7 +532,7 @@ def ask(svc: Any, question: str, valid_at: str | None = None, tx_at: str | None 
                "context": {"entity_ids": [e["id"] for e in u["entities"]], "property_ids": [p["id"] for p in u["properties"]]},
                "stats": {"facts": sum(1 for c in cites.list if c["kind"] == "fact"), "quotes": quotes, "sources": len(docs),
                          "reviewed": sum(1 for c in cites.list if c.get("review") in ("ACCEPTED", "REVIEWED")),
-                         "engine": "elasticsearch" if svc.search.enabled else "in-process", "reads": rd.reads,
+                         "engine": svc.store.db.kind, "reads": rd.reads,
                          "took_ms": round((time.time() - t0) * 1000, 1)}, "cost_usd": 0.0}
         if mode == "claude" and cites.list and status in ("answered", "partial"):
             _rewrite(svc, out)
@@ -566,7 +559,7 @@ def ask(svc: Any, question: str, valid_at: str | None = None, tx_at: str | None 
 
     # -- a list of entities of a class, nothing else asked ---------------------------------------------------------
     if not ents and u["classes"] and not u["filter"] and (not props or u["listing"]) and not u["count"]:
-        with S.view(v_at, tx, history=rd._history()):
+        with S.view(v_at, tx):
             r = rd.ex.entities(class_id=u["classes"][0]["id"], limit=40)
         names = [e["name"] for e in r["items"] if e.get("status", "active") == "active"]
         label = u["classes"][0]["label"]

@@ -114,16 +114,14 @@ def _valid_clause(V: sa.Table, valid_at: str) -> Any:
     return (V.c.valid_from.is_(None) | (V.c.valid_from <= valid_at)) & (V.c.valid_to.is_(None) | (V.c.valid_to > valid_at))
 
 
-def _row(r: Any) -> dict[str, Any]:
-    d = dict(r._mapping)
+def _row(d: dict[str, Any]) -> dict[str, Any]:
     return {"vid": d["vid"], "kind": d["kind"], "id": d["id"], "valid_from": d["valid_from"], "valid_to": d["valid_to"],
             "tx_from": d["tx_from"], "tx_to": d["tx_to"], "author_kind": d["author_kind"], "author": d["author"],
             "reason": d["reason"], "prev_vid": d["prev_vid"], "data": d["data"]}
 
 
 class Temporal:
-    """Read side of the version store. `store` is a `Store`; all queries hit `versions` only, so the same
-    queries can be served from an Elasticsearch index of that table (see `es_query`)."""
+    """Read side of the version store. `store` is a `Store`; all queries hit `versions` only."""
 
     def __init__(self, store: Any):
         from . import store as S
@@ -131,14 +129,8 @@ class Temporal:
         self.store, self.V = store, S.versions
 
     def _q(self, *where: Any, order: Any = None, limit: int | None = None) -> list[dict[str, Any]]:
-        q = sa.select(self.V)
-        for w in where:
-            q = q.where(w)
-        q = q.order_by(*(order if isinstance(order, (list, tuple)) else [order if order is not None else self.V.c.tx_from]))
-        if limit:
-            q = q.limit(limit)
-        with self.store.raw_engine.connect() as c:
-            return [_row(r) for r in c.execute(q)]
+        order = order if isinstance(order, (list, tuple)) else [order if order is not None else self.V.c.tx_from]
+        return [_row(r) for r in self.store.raw_rows(self.V, *where, order=order, limit=limit)]
 
     # -- point ------------------------------------------------------------------------------------
     def snapshot(self, kind: str, valid_at: str | None = None, tx_at: str | None = None,
@@ -227,14 +219,11 @@ class Temporal:
     # -- axes -------------------------------------------------------------------------------------
     def axes(self) -> dict[str, Any]:
         """Extent of both axes and the moments at which belief changed, for sliders."""
-        V = self.V
-        with self.store.raw_engine.connect() as c:
-            tx_min, tx_max, n = c.execute(sa.select(sa.func.min(V.c.tx_from), sa.func.max(V.c.tx_from), sa.func.count())).one()
-            vmin, vmax = c.execute(sa.select(sa.func.min(V.c.valid_from), sa.func.max(sa.func.coalesce(V.c.valid_to, V.c.valid_from)))
-                                   .where(V.c.kind == "assertions")).one()
-            at = sa.func.substr(V.c.tx_from, 1, 19).label("at")  # one expression object: Postgres must see the grouped column as the selected one
-            marks = [dict(r._mapping) for r in c.execute(
-                sa.select(at, V.c.author_kind, sa.func.count().label("n")).group_by(at, V.c.author_kind).order_by(at))]
+        V, db = self.V, self.store.db
+        with db.read() as t:
+            tx_min, tx_max, n = t.agg(V, [("min", V.c.tx_from), ("max", V.c.tx_from), ("count", None)])
+            vmin, vmax = t.agg(V, [("min", V.c.valid_from), ("max", sa.func.coalesce(V.c.valid_to, V.c.valid_from))], V.c.kind == "assertions")
+            marks = [{"at": r["k0"], "author_kind": r["k1"], "n": r["n"]} for r in t.group(V, [sa.func.substr(V.c.tx_from, 1, 19), V.c.author_kind])]
         return {"tx": {"min": tx_min, "max": tx_max}, "valid": {"min": vmin, "max": vmax}, "versions": int(n or 0),
                 "tx_marks": marks[-400:]}
 
@@ -249,9 +238,7 @@ class Temporal:
         """
         V = self.V
         bad: dict[str, list[str]] = {"well_formed": [], "tx_chain": [], "projection": []}
-        with self.store.raw_engine.connect() as c:
-            rows = [dict(r._mapping) for r in c.execute(sa.select(
-                V.c.vid, V.c.kind, V.c.id, V.c.valid_from, V.c.valid_to, V.c.tx_from, V.c.tx_to).order_by(V.c.kind, V.c.id, V.c.tx_from))]
+        rows = self.store.raw_rows(V, order=[V.c.kind, V.c.id, V.c.tx_from], cols=["vid", "kind", "id", "valid_from", "valid_to", "tx_from", "tx_to"])
         live: dict[tuple[str, str], list[dict[str, Any]]] = {}
         for r in rows:
             if r["tx_to"] is not None and not r["tx_from"] <= r["tx_to"]:
@@ -290,31 +277,3 @@ def coalesce(intervals: Iterable[tuple[str | None, str | None]]) -> list[tuple[s
         else:
             out.append([f, t])
     return [(f or None, None if t == OPEN_HI else t) for f, t in out]
-
-
-# ---- Elasticsearch shape ---------------------------------------------------------------------------
-
-ES_MAPPING = {"dynamic": True, "properties": {
-    "vid": {"type": "keyword"}, "kind": {"type": "keyword"}, "id": {"type": "keyword"},
-    "valid_from": {"type": "date"}, "valid_to": {"type": "date"}, "tx_from": {"type": "date"}, "tx_to": {"type": "date"},
-    "valid": {"type": "date_range"}, "tx": {"type": "date_range"}, "current": {"type": "boolean"},
-    "author_kind": {"type": "keyword"}, "author": {"type": "keyword"}, "reason": {"type": "keyword"}, "prev_vid": {"type": "keyword"}}}
-
-
-def es_doc(v: dict[str, Any]) -> dict[str, Any]:
-    """One version row as an Elasticsearch document (doc id = vid). The row state is flattened beside the axes."""
-    rng = lambda f, t: {k: x for k, x in (("gte", f), ("lt", t)) if x}  # noqa: E731
-    d = {k: x for k, x in (v.get("data") or {}).items() if k not in ("valid_from", "valid_to", "id")}
-    return {**d, "vid": v["vid"], "kind": v["kind"], "id": v["id"], "valid_from": v["valid_from"], "valid_to": v["valid_to"],
-            "tx_from": v["tx_from"], "tx_to": v["tx_to"], "valid": rng(v["valid_from"], v["valid_to"]),
-            "tx": rng(v["tx_from"], v["tx_to"]), "current": v["tx_to"] is None, "author_kind": v["author_kind"],
-            "author": v["author"], "reason": v["reason"], "prev_vid": v["prev_vid"]}
-
-
-def es_query(kind: str, valid_at: str | None = None, tx_at: str | None = None) -> dict[str, Any]:
-    """The Elasticsearch filter equivalent to `Temporal.snapshot`."""
-    f: list[dict[str, Any]] = [{"term": {"kind": kind}}]
-    f.append({"term": {"current": True}} if tx_at is None else {"range": {"tx": {"gte": tx_at, "lte": tx_at, "relation": "contains"}}})
-    if valid_at is not None:
-        f.append({"range": {"valid": {"gte": valid_at, "lte": valid_at, "relation": "contains"}}})
-    return {"query": {"bool": {"filter": f}}}

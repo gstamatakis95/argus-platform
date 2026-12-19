@@ -8,12 +8,11 @@ from typing import Any
 
 @dataclass
 class Settings:
-    database_url: str = "sqlite:///ontosvc.db"
+    database_url: str = "sqlite:///ontosvc.db"  # neo4j://user:password@host:7687 for the service; a SQLite file for one person
     backend: str = "heuristic"  # heuristic | claude
     api_token: str | None = None  # optional bearer token for the HTTP API
     commit_threshold: float = 0.75  # below this a fact is flagged for a look (incremental) or held (gated)
     review_mode: str = "incremental"  # incremental: apply at once, people correct afterwards | gated: hold for review
-    es_url: str | None = None  # Elasticsearch for reads and search; unset means in-process reads from the database
     upload_max_mb: int = 50  # the largest file the workbench accepts by drag and drop
     upload_dir: str = ""  # where a dropped file waits until it is read; default <ONTOSVC_STATE_DIR>/uploads
     upload_discovery: bool = True  # look for new classes and properties in a dropped file before extracting from it
@@ -25,7 +24,6 @@ class Settings:
                    api_token=os.environ.get("ONTOSVC_API_TOKEN") or None,
                    commit_threshold=float(os.environ.get("ONTOSVC_COMMIT_THRESHOLD", "0.75")),
                    review_mode=os.environ.get("ONTOSVC_REVIEW_MODE", "incremental"),
-                   es_url=os.environ.get("ONTOSVC_ES_URL") or None,
                    upload_max_mb=int(os.environ.get("ONTOSVC_UPLOAD_MAX_MB", "50")),
                    upload_dir=os.environ.get("ONTOSVC_UPLOAD_DIR", ""),
                    upload_discovery=os.environ.get("ONTOSVC_UPLOAD_DISCOVERY", "1").lower() not in ("0", "false", "no", "off"))

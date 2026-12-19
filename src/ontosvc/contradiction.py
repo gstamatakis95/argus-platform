@@ -77,7 +77,7 @@ class Contradictions:
     def __init__(self, store: Store, backend: Any = None, mode: str = "rules"):
         """mode: rules (no model call) | model (ask the backend about pairs whose wording signals a change) | off."""
         self.st, self.backend, self.mode = store, backend, mode
-        S.md.create_all(store.engine)
+        store.create_all()
         self.stats: Counter = Counter()
 
     def _judge(self, new: dict[str, Any], old: dict[str, Any]) -> tuple[str, float, str]:
@@ -195,7 +195,7 @@ class Contradictions:
 
 
 def links(st: Store, assertion_id: str | None = None, status: str | None = "applied") -> list[dict[str, Any]]:
-    S.md.create_all(st.engine)
+    st.create_all()
     w = [fact_links.c.kind == "contradicts"]
     if status:
         w.append(fact_links.c.status == status)
@@ -206,7 +206,7 @@ def links(st: Store, assertion_id: str | None = None, status: str | None = "appl
 
 def undo(st: Store, link_id: str, reviewer: str) -> dict[str, Any]:
     """Take a retirement back: the fact is current again and the pair is never retired by the agent again."""
-    S.md.create_all(st.engine)
+    st.create_all()
     l = st.get(fact_links, link_id)
     if l is None:
         raise KeyError(link_id)
@@ -225,7 +225,7 @@ def undo(st: Store, link_id: str, reviewer: str) -> dict[str, Any]:
 def decide(st: Store, item: dict[str, Any], action: str, reviewer: str, edit: dict[str, Any] | None = None) -> dict[str, Any]:
     """A reviewer's answer to a `contradiction` item: accept retires the older fact (at the proposed date, or the one
     given in `edit.valid_to`), reject keeps both current for good."""
-    S.md.create_all(st.engine)
+    st.create_all()
     new_id, old_id = item["payload"]["pair"]
     if action == "reject":
         st.add_rule("not_contradiction", {"a": new_id, "b": old_id}, reviewer, "review")
@@ -242,7 +242,7 @@ def decide(st: Store, item: dict[str, Any], action: str, reviewer: str, edit: di
 
 def on_facts_removed(st: Store, assertion_ids: list[str], author: str = "cascade") -> int:
     """When the fact that ended another one goes away (its source document was deleted), the other one is current again."""
-    S.md.create_all(st.engine)
+    st.create_all()
     n = 0
     for l in st.rows(fact_links, fact_links.c.a_id.in_(assertion_ids), fact_links.c.status == "applied"):
         a = st.get(S.assertions, l["b_id"])

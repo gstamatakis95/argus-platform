@@ -5,7 +5,7 @@ stores it as a source revision, lets discovery look for new classes and properti
 What it produces is live immediately and carries the UNREVIEWED tag like everything else the agents write.
 
 The state of an upload is a row in `runs` (kind `upload`), written through the store like every other row, so it has
-history on both time axes and reaches Elasticsearch with the change stream. The stage of the work is in `stats.stage`:
+history on both time axes and reaches search with the next refresh. The stage of the work is in `stats.stage`:
 
     queued -> reading -> schema -> facts -> done        (or failed, with a reason a person can act on)
 """

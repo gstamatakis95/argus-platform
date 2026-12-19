@@ -33,7 +33,7 @@ RELATION_HELP = {"exactMatch": "the same thing", "closeMatch": "nearly the same 
 class Aligner:
     def __init__(self, store: S.Store):
         self.st = store
-        alignments.create(store.raw_engine, checkfirst=True)
+        store.create_all()
 
     # ---- matching -------------------------------------------------------------------
     def refresh(self, by: str = "aligner", embedder: str | None = None) -> dict[str, Any]:

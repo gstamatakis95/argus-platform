@@ -234,10 +234,9 @@ class Run:
                       for a in rows if a["status"] in S.LIVE_STATES and a["assertion_status"] == "asserted")
 
     def log_state(self) -> dict[str, str]:
-        with self.st.raw_engine.connect() as c:
-            return {r.vid: hashlib.sha256(json.dumps([r.kind, r.id, r.valid_from, r.valid_to, r.tx_from, r.data], sort_keys=True,
-                                                     default=str).encode()).hexdigest()[:16] + ("|" + (r.tx_to or ""))
-                    for r in c.execute(S.versions.select())}
+        return {r["vid"]: hashlib.sha256(json.dumps([r["kind"], r["id"], r["valid_from"], r["valid_to"], r["tx_from"], r["data"]], sort_keys=True,
+                                                    default=str).encode()).hexdigest()[:16] + ("|" + (r["tx_to"] or ""))
+                for r in self.st.raw_rows(S.versions)}
 
 
 def _append_only(before: dict[str, str], after: dict[str, str]) -> int:

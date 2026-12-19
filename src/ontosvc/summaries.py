@@ -83,7 +83,7 @@ class Summaries:
     def __init__(self, store: Store, backend: Any = None, mode: str = "template"):
         """mode: template (no model call) | model (the backend writes the sentences, when it can) | off."""
         self.st, self.backend, self.mode = store, backend, mode
-        S.md.create_all(store.engine)
+        store.create_all()
         self.stats: Counter = Counter()
         self._titles: dict[str, str] = {}
 
