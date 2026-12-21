@@ -1,0 +1,177 @@
+// Writes that keep grants, their compiled policies and the policy outbox in step, and the invite queries.
+
+package store
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// NewID returns a short random id.
+func NewID() string {
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+// PutGrant creates or replaces the grant of a subject on a scope and queues its policy for Verified Permissions.
+func PutGrant(ctx context.Context, tx pgx.Tx, tenant string, g Grant) (Grant, error) {
+	if g.ID == "" {
+		g.ID = NewID()
+	}
+	err := tx.QueryRow(ctx, `INSERT INTO grants
+		(tenant, id, subject_kind, subject_id, role, namespace, cedar, created_by)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		ON CONFLICT (tenant, subject_kind, subject_id, namespace) DO UPDATE
+		SET role = EXCLUDED.role, cedar = EXCLUDED.cedar, created_by = EXCLUDED.created_by, created_at = now()
+		RETURNING id, created_at`, tenant, g.ID, g.SubjectKind, g.SubjectID, g.Role, g.Namespace, g.Cedar,
+		g.CreatedBy).Scan(&g.ID, &g.CreatedAt)
+	if err != nil {
+		return g, err
+	}
+	op := "put"
+	if g.Cedar == "" {
+		op = "delete"
+	}
+	return g, enqueue(ctx, tx, tenant, g.ID, op, g.Cedar)
+}
+
+// DeleteGrants deletes the grants a where clause picks (with tenant as $1) and queues their policies' removal.
+func DeleteGrants(ctx context.Context, tx pgx.Tx, tenant, where string, args ...any) (int, error) {
+	rows, err := tx.Query(ctx, `DELETE FROM grants WHERE tenant = $1 AND `+where+` RETURNING id`,
+		append([]any{tenant}, args...)...)
+	if err != nil {
+		return 0, err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return 0, err
+	}
+	for _, id := range ids {
+		if err := enqueue(ctx, tx, tenant, id, "delete", ""); err != nil {
+			return 0, err
+		}
+	}
+	return len(ids), nil
+}
+
+// enqueue records a policy change for the relay and bumps the workspace's policy version.
+func enqueue(ctx context.Context, tx pgx.Tx, tenant, grantID, op, cedar string) error {
+	_, err := tx.Exec(ctx, `INSERT INTO policy_outbox (tenant, grant_id, op, cedar) VALUES ($1, $2, $3, $4)`,
+		tenant, grantID, op, cedar)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `UPDATE workspaces SET policy_version = policy_version + 1 WHERE tenant = $1`, tenant)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `SELECT pg_notify('argus_access_policies', $1)`, tenant)
+	return err
+}
+
+// inviteCols are the columns scanInvite reads, with the workspace name.
+const inviteCols = `i.tenant, i.id, i.email, i.role, i.message, i.state, i.invited_by, i.decided_by, w.name,
+	i.team_ids, i.grants, i.created_at, i.expires_at, i.decided_at, i.role_name, i.team_names`
+
+// scanInvite reads one invite row; a pending invite past its expiry reads as expired.
+func scanInvite(row pgx.Row) (Invite, error) {
+	var in Invite
+	var grants []byte
+	err := row.Scan(&in.Tenant, &in.ID, &in.Email, &in.Role, &in.Message, &in.State, &in.InvitedBy, &in.DecidedBy,
+		&in.WorkspaceName, &in.Teams, &grants, &in.CreatedAt, &in.ExpiresAt, &in.DecidedAt, &in.RoleName,
+		&in.TeamNames)
+	if err != nil {
+		return in, err
+	}
+	if in.State == "pending" && time.Now().After(in.ExpiresAt) {
+		in.State = "expired"
+	}
+	return in, json.Unmarshal(grants, &in.Grants)
+}
+
+// invites runs an invite query.
+func invites(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]Invite, error) {
+	rows, err := tx.Query(ctx, `SELECT `+inviteCols+` FROM invites i JOIN workspaces w USING (tenant) WHERE `+where+
+		` ORDER BY i.created_at DESC LIMIT 500`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Invite
+	for rows.Next() {
+		in, err := scanInvite(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, in)
+	}
+	return out, rows.Err()
+}
+
+// SentInvites lists a workspace's invites.
+func SentInvites(ctx context.Context, tx pgx.Tx, tenant string) ([]Invite, error) {
+	return invites(ctx, tx, `i.tenant = $1`, tenant)
+}
+
+// InboxInvites lists the invites addressed to an address, over every workspace.
+func InboxInvites(ctx context.Context, tx pgx.Tx, email string) ([]Invite, error) {
+	return invites(ctx, tx, `i.email = $1`, email)
+}
+
+// InviteByID reads one invite, locking it.
+func InviteByID(ctx context.Context, tx pgx.Tx, tenant, id string) (Invite, error) {
+	in, err := scanInvite(tx.QueryRow(ctx, `SELECT `+inviteCols+` FROM invites i JOIN workspaces w USING (tenant)
+		WHERE i.tenant = $1 AND i.id = $2 FOR UPDATE OF i`, tenant, id))
+	return in, one(err)
+}
+
+// ExpirePending marks a workspace's pending invites to an address that have run out as expired.
+func ExpirePending(ctx context.Context, tx pgx.Tx, tenant, email string) error {
+	_, err := tx.Exec(ctx, `UPDATE invites SET state = 'expired', decided_at = expires_at
+		WHERE tenant = $1 AND email = $2 AND state = 'pending' AND expires_at < now()`, tenant, email)
+	return err
+}
+
+// InsertInvite stores a new pending invite.
+func InsertInvite(ctx context.Context, tx pgx.Tx, in Invite) error {
+	if in.Grants == nil {
+		in.Grants = []NamespaceGrant{}
+	}
+	grants, err := json.Marshal(in.Grants)
+	if err != nil {
+		return err
+	}
+	if in.Teams == nil {
+		in.Teams, in.TeamNames = []string{}, []string{}
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO invites (tenant, id, email, role, team_ids, grants, message, invited_by,
+		created_at, expires_at, role_name, team_names) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+		in.Tenant, in.ID, in.Email, in.Role, in.Teams, grants, in.Message, in.InvitedBy, in.CreatedAt, in.ExpiresAt,
+		in.RoleName, in.TeamNames)
+	return err
+}
+
+// DecideInvite moves an invite out of pending.
+func DecideInvite(ctx context.Context, tx pgx.Tx, tenant, id, state, by string) error {
+	_, err := tx.Exec(ctx, `UPDATE invites SET state = $3, decided_at = now(), decided_by = $4
+		WHERE tenant = $1 AND id = $2`, tenant, id, state, by)
+	return err
+}
+
+// MemberByEmail returns the id of the workspace member with an address, or "".
+func MemberByEmail(ctx context.Context, tx pgx.Tx, tenant, email string) (string, error) {
+	var id string
+	err := tx.QueryRow(ctx, `SELECT m.user_id FROM members m JOIN users u ON u.id = m.user_id
+		WHERE m.tenant = $1 AND lower(u.email) = $2`, tenant, email).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return id, err
+}

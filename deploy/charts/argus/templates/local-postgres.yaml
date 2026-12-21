@@ -85,14 +85,14 @@ data:
     SELECT format('GRANT CONNECT, CREATE ON DATABASE %I TO %I', current_database(), :'app') \gexec
     SELECT format('GRANT ALL ON SCHEMA public TO %I', :'app') \gexec
     SELECT format('ALTER SCHEMA %I OWNER TO %I', nspname, :'app') FROM pg_namespace
-     WHERE nspname = 'argus_ops' AND nspowner <> (SELECT oid FROM pg_roles WHERE rolname = :'app') \gexec
+     WHERE nspname IN ('argus_ops', 'argus_access') AND nspowner <> (SELECT oid FROM pg_roles WHERE rolname = :'app') \gexec
     SELECT format('ALTER TABLE %I.%I OWNER TO %I', schemaname, tablename, :'app') FROM pg_tables
-     WHERE schemaname IN ('public', 'argus_ops') AND tableowner <> :'app' \gexec
+     WHERE schemaname IN ('public', 'argus_ops', 'argus_access') AND tableowner <> :'app' \gexec
     SELECT format('ALTER VIEW %I.%I OWNER TO %I', schemaname, viewname, :'app') FROM pg_views
-     WHERE schemaname IN ('public', 'argus_ops') AND viewowner <> :'app' \gexec
+     WHERE schemaname IN ('public', 'argus_ops', 'argus_access') AND viewowner <> :'app' \gexec
     SELECT format('ALTER FUNCTION %I.%I(%s) OWNER TO %I', n.nspname, p.proname, pg_get_function_identity_arguments(p.oid), :'app')
       FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-     WHERE n.nspname IN ('public', 'argus_ops') AND p.proowner <> (SELECT oid FROM pg_roles WHERE rolname = :'app')
+     WHERE n.nspname IN ('public', 'argus_ops', 'argus_access') AND p.proowner <> (SELECT oid FROM pg_roles WHERE rolname = :'app')
        AND NOT EXISTS (SELECT FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e') \gexec
     SELECT rolname, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = :'app';
 {{- end }}

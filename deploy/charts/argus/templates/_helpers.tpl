@@ -31,6 +31,16 @@ tags.datadoghq.com/version: {{ .ctx.Chart.AppVersion | quote }}
 {{- required "images.app.repository is required" $i.repository }}:{{ required "images.app.tag is required" $i.tag }}
 {{- end -}}
 
+{{- define "argus.accessImage" -}}
+{{- $i := .Values.images.access -}}
+{{- required "images.access.repository is required" $i.repository }}:{{ required "images.access.tag is required" $i.tag }}
+{{- end -}}
+
+{{/* The access Service URL the app's AccessGate calls (ARGUS_ACCESS_URL), or "" when access is off. */}}
+{{- define "argus.accessUrl" -}}
+{{- if .Values.access.enabled -}}http://{{ .Release.Name }}-access:{{ .Values.access.port }}{{- end -}}
+{{- end -}}
+
 {{- define "argus.edgeImage" -}}
 {{- $i := .Values.images.edge -}}
 {{ $i.repository }}:{{ $i.tag }}
@@ -70,6 +80,10 @@ tags.datadoghq.com/version: {{ .ctx.Chart.AppVersion | quote }}
 {{- end }}
 - name: ARGUS_UPLOADS_BUCKET
   value: {{ include "argus.uploadsBucket" $ctx | quote }}
+{{- with include "argus.accessUrl" $ctx }}
+- name: ARGUS_ACCESS_URL
+  value: {{ . | quote }}
+{{- end }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_ORIGIN_SHARED_SECRET") }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_API_TOKEN" "optional" true) }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_WIKI_CONTACT" "optional" true) }}

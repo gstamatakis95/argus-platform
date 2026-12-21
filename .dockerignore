@@ -1,5 +1,6 @@
 # Build context for deploy/images/*.Dockerfile (both build from the repository root).
-# Only pyproject.toml, src/, edge/ and the image helpers are needed; everything else stays out of the context.
+# Only pyproject.toml, src/, edge/, the Go module (go.mod, go.sum, cmd/, internal/, gen/) and the image helpers are
+# needed; everything else stays out of the context.
 **/.git
 .github
 .venv

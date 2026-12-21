@@ -45,7 +45,18 @@ export function originHeaders(request: Request, env: Env, pc: Pick<ProxyContext,
 /** One origin request, through the ORIGIN binding when bound, else a plain fetch to ORIGIN_URL. */
 async function sendToOrigin(request: Request, env: Env, pc: ProxyContext): Promise<Response> {
 	if (!env.ORIGIN_URL) throw new EdgeError(503, "misconfigured", "ORIGIN_URL is not set");
-	const target = originTarget(new URL(request.url), env.ORIGIN_URL);
+	return sendTo(request, env, pc, env.ORIGIN_URL, env.ORIGIN);
+}
+
+/** One upstream request to baseUrl (through binding when given), with the origin headers. */
+export async function sendTo(
+	request: Request,
+	env: Env,
+	pc: ProxyContext,
+	baseUrl: string,
+	binding: Fetcher | undefined,
+): Promise<Response> {
+	const target = originTarget(new URL(request.url), baseUrl);
 	const hasBody = request.method !== "GET" && request.method !== "HEAD";
 	const init: RequestInit = {
 		method: request.method,
@@ -54,16 +65,14 @@ async function sendToOrigin(request: Request, env: Env, pc: ProxyContext): Promi
 		...(hasBody ? { body: request.body } : {}),
 	};
 	try {
-		return env.ORIGIN !== undefined
-			? await env.ORIGIN.fetch(target.toString(), init)
-			: await fetch(target.toString(), init);
+		return binding !== undefined ? await binding.fetch(target.toString(), init) : await fetch(target.toString(), init);
 	} catch (error) {
 		pc.log.error("origin.unreachable", errorFields(error));
 		throw new EdgeError(502, "origin_unreachable", "the origin did not answer");
 	}
 }
 
-function withEdgeHeaders(response: Response, pc: ProxyContext, cache?: "HIT" | "MISS"): Response {
+export function withEdgeHeaders(response: Response, pc: ProxyContext, cache?: "HIT" | "MISS"): Response {
 	const out = new Response(response.body, response);
 	out.headers.set("x-request-id", pc.requestId);
 	out.headers.set("x-trace-id", pc.trace.traceId);

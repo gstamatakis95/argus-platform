@@ -11,6 +11,8 @@
 #  7. GET /search?q=...         through the edge: the API finds it, engine opensearch
 #  8. SeaweedFS                 an S3 put/get with the local keys, from the app pod (boto3)
 #  9. the jobs table            `ontoplatform jobs stats` from the app pod (the queue is Postgres, docs/28)
+# 10. the access service        GET /access/config.json through the edge (the stub issuer is on), the access screens
+#                               at /access/, and an unauthenticated Me call answering 401 (docs/29)
 # Exits non-zero at the first failed check.
 # shellcheck source=deploy/local/lib.sh source-path=SCRIPTDIR
 . "$(dirname "$0")/lib.sh"
@@ -101,7 +103,19 @@ pass "SeaweedFS S3 put/get/delete in bucket argus-raw-local"
 jobs="$(kc exec deployment/"$RELEASE"-app -c app -- ontoplatform jobs stats 2>&1)" || fail "jobs stats failed: $jobs"
 case "$jobs" in *'"ready"'*) pass "jobs table answers (ontoplatform jobs stats)" ;; *) fail "jobs stats: $jobs" ;; esac
 
-# 10. the app's Postgres role is subject to row-level security (no SUPERUSER, no BYPASSRLS)
+# 10. the access service through the edge (sign-in, workspaces, teams, invites; docs/29)
+cfg="$(http "$EDGE_URL/access/config.json")" || fail "GET /access/config.json failed"
+case "$cfg" in *'"stub":true'*) pass "GET /access/config.json (edge -> access, stub issuer on)" ;;
+  *) fail "GET /access/config.json: $cfg" ;; esac
+code="$(http -o /dev/null -w '%{http_code}' "$EDGE_URL/access/")" || fail "GET /access/ failed"
+[ "$code" = 200 ] || fail "GET /access/ through the edge: HTTP $code"
+pass "GET /access/ (the access screens)"
+code="$(http -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' -d '{}' \
+  "$EDGE_URL/argus.access.v1.AccessService/Me")" || fail "POST AccessService/Me failed"
+[ "$code" = 401 ] || fail "AccessService/Me without a token: HTTP $code (want 401)"
+pass "AccessService/Me without a sign-in answers 401"
+
+# 11. the app's Postgres role is subject to row-level security (no SUPERUSER, no BYPASSRLS)
 rls="$(kc exec deployment/"$RELEASE"-app -c app -- python -c "
 import os, sqlalchemy as sa
 e = sa.create_engine(os.environ['ONTOSVC_DATABASE_URL'].replace('postgresql://', 'postgresql+psycopg://', 1))

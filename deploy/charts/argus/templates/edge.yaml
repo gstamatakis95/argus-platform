@@ -36,8 +36,12 @@ spec:
               value: {{ .Values.edge.port | quote }}
             - name: ORIGIN_URL
               value: {{ .Values.edge.vars.ORIGIN_URL | default (printf "http://%s-app:%v" .Release.Name .Values.app.port) | quote }}
+            {{- with (.Values.edge.vars.ACCESS_URL | default (include "argus.accessUrl" .)) }}
+            - name: ACCESS_URL
+              value: {{ . | quote }}
+            {{- end }}
             {{- range $k, $v := .Values.edge.vars }}
-            {{- if and $v (ne $k "ORIGIN_URL") }}
+            {{- if and $v (ne $k "ORIGIN_URL") (ne $k "ACCESS_URL") }}
             - name: {{ $k }}
               value: {{ $v | quote }}
             {{- end }}
