@@ -47,7 +47,7 @@ locals {
   catalog_services = {
     (local.services.edge) = {
       display     = "Argus edge"
-      description = "Cloudflare Worker: UI assets, auth, rate limits, change tap and queue buffer; proxies to the API."
+      description = "Cloudflare Worker: UI assets, auth, rate limits, change tap (files jobs on the API); proxies to the API."
       tier        = "1"
       type        = "web"
       languages   = ["js"]
@@ -69,7 +69,7 @@ locals {
     }
     (local.services.worker) = {
       display     = "Argus worker"
-      description = "Pulls change events from the edge queue and runs extraction (Claude) into Postgres."
+      description = "Claims jobs from the Postgres jobs table (uploads from S3, tap events) and runs extraction."
       tier        = "2"
       type        = "custom"
       languages   = ["python"]

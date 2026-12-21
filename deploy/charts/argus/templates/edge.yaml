@@ -1,4 +1,4 @@
-{{- /* The edge Worker under workerd (local only): UI assets, gateway to the app, the tap and the local queue buffer. */}}
+{{- /* The edge Worker under workerd (local only): UI assets, gateway to the app, the tap (files jobs on the app). */}}
 {{- if .Values.edge.enabled }}
 {{- $name := printf "%s-edge" .Release.Name }}
 apiVersion: apps/v1
@@ -8,7 +8,7 @@ metadata:
   labels: {{- include "argus.labels" . | nindent 4 }}
     {{- include "argus.selector" (dict "ctx" . "component" "edge") | nindent 4 }}
 spec:
-  # One replica: the Durable Objects (tap, debouncers, queue buffer) live in this pod's workerd.
+  # One replica: the Durable Objects (tap, debouncers) live in this pod's workerd.
   replicas: 1
   strategy: { type: Recreate }
   selector:
@@ -73,7 +73,7 @@ spec:
             readOnlyRootFilesystem: true
         {{- end }}
       volumes:
-        # Durable Object, R2 and queue state of workerd (--persist-to). Lost with the pod: local only.
+        # Durable Object and R2 state of workerd (--persist-to). Lost with the pod: local only.
         - { name: data, emptyDir: {} }
         - { name: wrangler, emptyDir: {} }
         - { name: tmp, emptyDir: {} }

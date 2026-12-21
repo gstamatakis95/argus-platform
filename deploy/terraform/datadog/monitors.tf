@@ -63,6 +63,36 @@ locals {
       EOT
     }
 
+    "jobs-backlog" = {
+      name     = "Jobs waiting too long"
+      type     = "query alert"
+      query    = "max(last_15m):max:argus.jobs.oldest_age_seconds{env:${var.env},state:ready} > ${var.jobs_ready_age_critical_s}"
+      service  = local.services.worker
+      priority = 2
+      critical = var.jobs_ready_age_critical_s
+      warning  = var.jobs_ready_age_critical_s / 3
+      message  = <<-EOT
+        {{#is_alert}}The oldest ready job has waited {{value}} s (alert above ${var.jobs_ready_age_critical_s} s).{{/is_alert}}
+        {{#is_recovery}}The jobs backlog is draining again.{{/is_recovery}}
+        Workers are down, all busy, or one tenant is at its cap. `ontoplatform jobs stats`; the worker's logs.
+      EOT
+    }
+
+    "jobs-dead" = {
+      name     = "Jobs parked as dead"
+      type     = "query alert"
+      query    = "max(last_15m):max:argus.jobs.depth{env:${var.env},state:dead} > ${var.jobs_dead_critical}"
+      service  = local.services.worker
+      priority = 3
+      critical = var.jobs_dead_critical
+      message  = <<-EOT
+        {{#is_alert}}{{value}} jobs are parked as dead (out of attempts, no handler, or an upload never
+        completed).{{/is_alert}}
+        {{#is_recovery}}No more dead jobs than the threshold.{{/is_recovery}}
+        Read last_error in the jobs table; fix, then `ontoplatform jobs requeue --id ...`.
+      EOT
+    }
+
     "tap-freshness" = {
       name     = "Wikipedia stream freshness (W5, W6)"
       type     = "query alert"

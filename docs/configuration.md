@@ -12,9 +12,19 @@ Every setting is an environment variable. This page lists the platform's (`ARGUS
 | `ARGUS_API_TOKEN` | none | A bearer token for callers that do not come through the edge (scripts, the worker's own checks). |
 | `ARGUS_LOG_LEVEL` | `INFO` | Log level of the platform processes (JSON lines on stdout). |
 | `ARGUS_RELAY_INTERVAL_S` | `1.0` | How often the relay follows the version log into OpenSearch. |
-| `ARGUS_QUEUE_URL` | `http://127.0.0.1:8787/internal/queue` | Where the worker pulls changes: the edge Worker's local buffer, or `https://api.cloudflare.com/client/v4/accounts/<id>/queues/<id>` in the cloud. |
-| `ARGUS_QUEUE_TOKEN` | none | Bearer token for the queue: the edge's `ORIGIN_SHARED_SECRET` locally, a Queues API token in the cloud. |
-| `ARGUS_QUEUE_BATCH` | `20` | Messages per pull. |
+| `ARGUS_JOBS_DATABASE_URL` | `ONTOSVC_DATABASE_URL` | Postgres database of the jobs table, the platform's queue ([docs/28](28-jobs-queue.md)). |
+| `ARGUS_JOBS_SCHEMA` | `argus_ops` | Schema of the jobs table (`contracts/jobs.sql`; `ontoplatform migrate` creates it). |
+| `ARGUS_JOBS_BATCH` | `4` | Jobs a worker claims at once (at most one per tenant). |
+| `ARGUS_JOBS_LEASE_S` | `300` | Lease of a claimed job; the worker's heartbeat renews it every third of it. |
+| `ARGUS_JOBS_MAX_ATTEMPTS` | `5` | Claims before a failing job is parked as dead. |
+| `ARGUS_JOBS_TENANT_CAP` | `2` | Jobs of one tenant running at once, over all workers (exact: claims are serialised). |
+| `ARGUS_JOBS_KEEP_DONE_DAYS` | `7` | Finished jobs are deleted after this many days. |
+| `ARGUS_UPLOADS_BUCKET` | none | S3 bucket the browser uploads to with a presigned POST (`memory` in tests). Locally `AWS_ENDPOINT_URL_S3` points boto3 at SeaweedFS. |
+| `ARGUS_UPLOAD_MAX_BYTES` | `52428800` | Largest upload; signed into each presigned POST and checked again on complete. |
+| `ARGUS_UPLOAD_URL_TTL_S` | `900` | Lifetime of a presigned POST. A job still waiting an hour after that is parked as dead. |
+| `ARGUS_DEFAULT_TENANT` | `default` | Tenant of callers the edge did not vouch for (`x-argus-tenant` counts only with the edge's shared secret). |
+| `ARGUS_TAP_TENANT` | `default` | Tenant the live change tap's jobs are filed in. |
+| `ARGUS_TAP_NAMESPACE` | `wikipedia` | Namespace the live change tap's jobs are filed in. |
 | `ARGUS_WIKI_USER_AGENT` | `argus/0.1 (...)` | User-Agent for Wikimedia APIs; the contact is appended. |
 | `ARGUS_WIKI_CONTACT` | none | Contact for the User-Agent (an e-mail or URL), never committed. |
 | `ARGUS_TEST_PG_URL` | none | Tests: a Postgres server for the adapter tests. |

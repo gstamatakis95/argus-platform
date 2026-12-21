@@ -1,4 +1,3 @@
-import type { QueueBuffer } from "./queue/buffer.ts";
 import type { PageDebouncer } from "./tap/page.ts";
 import type { WikiTap } from "./tap/tap.ts";
 
@@ -25,8 +24,6 @@ export interface Env {
 	RATE_LIMIT_PER_MINUTE?: string;
 	/** A `tx_at` must be at least this far in the past for the read to be cached. Default 60. */
 	PAST_READ_MARGIN_SECONDS?: string;
-	/** Local buffer: deliveries before a message is dropped (Cloudflare's max_retries). Default 3. */
-	QUEUE_MAX_RETRIES?: string;
 
 	/** Secret: bearer token for writes and /mcp. */
 	EDGE_API_TOKEN?: string;
@@ -41,10 +38,7 @@ export interface Env {
 	RL?: RateLimit | undefined;
 	TAP: DurableObjectNamespace<WikiTap>;
 	PAGE: DurableObjectNamespace<PageDebouncer>;
-	/** Local queue buffer (env local only). */
-	BUFFER?: DurableObjectNamespace<QueueBuffer> | undefined;
 	RAW: R2Bucket;
-	CHANGES: Queue<string>;
 }
 
 export function isLocal(env: Env): boolean {

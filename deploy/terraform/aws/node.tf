@@ -73,6 +73,12 @@ data "aws_iam_policy_document" "node" {
   }
 
   statement {
+    sid       = "Uploads"
+    actions   = ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"]
+    resources = ["${aws_s3_bucket.uploads.arn}/tenants/*"]
+  }
+
+  statement {
     sid       = "RegisterSnapshotRepository"
     actions   = ["iam:PassRole"]
     resources = [aws_iam_role.snapshot.arn]

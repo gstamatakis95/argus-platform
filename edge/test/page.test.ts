@@ -27,7 +27,7 @@ function ev(rev: number): TapEvent {
 	return e;
 }
 
-/** A fresh debouncer whose queue sends are captured. */
+/** A fresh debouncer whose job filings are captured. */
 async function debouncer(name: string): Promise<{ stub: DurableObjectStub<PageDebouncer>; sent: SourceEvent[] }> {
 	const stub = env.PAGE.get(env.PAGE.idFromName(`${name}:${crypto.randomUUID()}`));
 	const sent: SourceEvent[] = [];
@@ -115,32 +115,12 @@ describe("page debouncer", () => {
 	it("keeps the burst when the send fails, so the alarm retry sends it", async () => {
 		const stub = env.PAGE.get(env.PAGE.idFromName(`fail:${crypto.randomUUID()}`));
 		await runInDurableObject(stub, (instance: PageDebouncer) => {
-			vi.spyOn(instance, "publish").mockRejectedValueOnce(new Error("queue down"));
+			vi.spyOn(instance, "publish").mockRejectedValueOnce(new Error("origin down"));
 		});
 		await stub.add(ev(1300000201));
 		await runInDurableObject(stub, async (instance: PageDebouncer) => {
-			await expect(instance.alarm()).rejects.toThrow("queue down");
+			await expect(instance.alarm()).rejects.toThrow("origin down");
 		});
 		expect((await stub.state()).pending?.revs_in_burst).toBe(1);
-	});
-
-	it("puts the message on CHANGES as text JSON, which the local consumer buffers for pull", async () => {
-		const stub = env.PAGE.get(env.PAGE.idFromName(`e2e:${crypto.randomUUID()}`));
-		await stub.add({ ...ev(2400000003), event_id: `e2e-${crypto.randomUUID()}` });
-		await runDurableObjectAlarm(stub);
-		const buffer = env.BUFFER?.get(env.BUFFER.idFromName("changes"));
-		expect(buffer).toBeDefined();
-		if (buffer === undefined) return;
-		let found: SourceEvent | undefined;
-		for (let i = 0; i < 50 && found === undefined; i++) {
-			const pulled = await buffer.pull({ batch_size: 100, visibility_timeout_ms: 1 });
-			for (const m of pulled.result?.messages ?? []) {
-				const body = JSON.parse(m.body) as SourceEvent;
-				if (body.rev_id === 2400000003) found = body;
-			}
-			if (found === undefined) await new Promise((r) => setTimeout(r, 100));
-		}
-		expect(found).toMatchObject({ source: "wikidata", title: "Q182477", revs_in_burst: 1 });
-		expect(validate(found)).toEqual([]);
 	});
 });

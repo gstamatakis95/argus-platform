@@ -1,4 +1,5 @@
-"""The Datadog sink and the Terraform that reads its metrics stay in step with core's telemetry catalogue."""
+"""The Datadog sink and the Terraform that reads its metrics stay in step with the telemetry catalogue (core's plus the
+platform's own, which importing ontoplatform adds)."""
 import json
 import logging
 import os
@@ -11,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from ontosvc import telemetry as T
+from ontoplatform.telemetry import PLATFORM_METRICS
 
 ROOT = Path(__file__).resolve().parents[1]
 TF = ROOT / "deploy" / "terraform" / "datadog"
@@ -25,6 +27,11 @@ def test_every_argus_metric_terraform_reads_is_in_the_catalogue():
     assert used, "no argus.* queries found"
     missing = sorted(used - set(T.METRICS))
     assert not missing, f"Terraform reads metrics core never sends: {missing}"
+
+
+def test_platform_metrics_are_in_the_catalogue_and_do_not_shadow_core():
+    assert all(T.METRICS[n] is m for n, m in PLATFORM_METRICS.items())
+    assert all(n.startswith(("argus.jobs.", "argus.uploads.completions")) for n in PLATFORM_METRICS)
 
 
 def test_every_histogram_has_percentiles_configured():

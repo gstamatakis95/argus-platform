@@ -1,4 +1,4 @@
-{{- /* ontoplatform worker: pulls the queue (the local edge buffer, or Cloudflare Queues), acks after commit. */}}
+{{- /* ontoplatform worker: claims jobs from the Postgres jobs table (docs/28) and runs their handlers. */}}
 {{- if .Values.worker.enabled }}
 apiVersion: apps/v1
 kind: Deployment

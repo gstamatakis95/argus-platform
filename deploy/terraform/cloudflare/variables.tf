@@ -62,30 +62,6 @@ variable "r2_jurisdiction" {
   default     = "default"
 }
 
-variable "queue_retention_seconds" {
-  description = "How long an unconsumed message is kept, in seconds (Queues allow up to 14 days on Workers Paid)."
-  type        = number
-  default     = 345600
-}
-
-variable "queue_batch_size" {
-  description = "Messages per pull."
-  type        = number
-  default     = 50
-}
-
-variable "queue_max_retries" {
-  description = "Deliveries before a message goes to the dead-letter queue."
-  type        = number
-  default     = 5
-}
-
-variable "queue_visibility_timeout_ms" {
-  description = "How long a pulled message stays leased to the worker before it can be pulled again, in ms."
-  type        = number
-  default     = 120000
-}
-
 variable "origin_service" {
   description = "Service of the tunnel's catch-all ingress rule, as cloudflared on the node sees it (k3s Traefik)."
   type        = string

@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { type Env, intVar } from "../env.ts";
+import { fileJob } from "../jobs.ts";
 import { createLogger, type Logger } from "../log.ts";
 import type { SourceEvent, TapEvent } from "../source-event.ts";
 
@@ -14,7 +15,7 @@ import type { SourceEvent, TapEvent } from "../source-event.ts";
  *  - if the head is an edit whose sha1 equals the base sha1 (the parent of the burst's first revision when the
  *    stream carries it, else the last sha1 this page emitted), the burst undid itself (vandalism and its revert,
  *    or a self-revert): it is dropped and nothing is sent;
- *  - otherwise one message goes to the CHANGES queue: the head as a SourceEvent, with `first_rev_id`,
+ *  - otherwise one job is filed with the origin (POST /internal/jobs, src/jobs.ts): the head as a SourceEvent, with `first_rev_id`,
  *    `revs_in_burst`, and `parent_rev_id` set to the revision before the burst, so the consumer diffs
  *    parent_rev_id..rev_id once.
  *
@@ -47,8 +48,6 @@ export interface PageState {
 }
 
 const RECENT_EVENT_IDS = 64;
-/** Queue messages are capped at 128 KB; past this the raw payload is replaced by a stub. */
-const MAX_MESSAGE_BYTES = 120_000;
 
 export class PageDebouncer extends DurableObject<Env> {
 	private readonly log: Logger;
@@ -127,13 +126,9 @@ export class PageDebouncer extends DurableObject<Env> {
 		});
 	}
 
-	/** Sends one SourceEvent to CHANGES as `text` (JSON), the content type an HTTP pull consumer reads verbatim. */
+	/** Files one SourceEvent as a job in the origin's jobs table (src/jobs.ts). */
 	async publish(message: SourceEvent): Promise<void> {
-		let body = JSON.stringify(message);
-		if (new TextEncoder().encode(body).byteLength > MAX_MESSAGE_BYTES) {
-			body = JSON.stringify({ ...message, raw: { truncated: true, event_id: message.event_id } });
-		}
-		await this.env.CHANGES.send(body, { contentType: "text" });
+		await fileJob(this.env, message);
 	}
 
 	async state(): Promise<PageState> {

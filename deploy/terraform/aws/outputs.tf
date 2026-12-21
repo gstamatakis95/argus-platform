@@ -64,3 +64,8 @@ output "secret_arns" {
   description = "ARNs of the (empty) Secrets Manager entries, by name."
   value       = { for k, s in aws_secretsmanager_secret.app : k => s.arn }
 }
+
+output "uploads_bucket" {
+  description = "The uploads bucket (ARGUS_UPLOADS_BUCKET)."
+  value       = aws_s3_bucket.uploads.bucket
+}

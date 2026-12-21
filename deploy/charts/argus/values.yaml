@@ -24,7 +24,6 @@ imagePullSecrets: []
 #   ONTOSVC_SEARCH_URL           required unless local.enabled (then opensearch+http://<release>-opensearch:9200)
 #   ARGUS_ORIGIN_SHARED_SECRET   required: the edge's x-argus-edge-auth secret (also the edge's ORIGIN_SHARED_SECRET)
 #   ARGUS_API_TOKEN              bearer token for direct callers
-#   ARGUS_QUEUE_TOKEN            worker: bearer for the queue (locally the shared secret; a Queues API token on AWS)
 #   ARGUS_WIKI_CONTACT           contact appended to the Wikimedia User-Agent (worker and edge)
 #   EDGE_API_TOKEN               edge: bearer token for write routes and /mcp
 #   POSTGRES_PASSWORD            local.enabled only
@@ -38,15 +37,15 @@ config:
   ARGUS_REQUIRE_AUTH: "1"
   ARGUS_LOG_LEVEL: INFO
   ARGUS_RELAY_INTERVAL_S: "1.0"
-  ARGUS_QUEUE_BATCH: "20"
+  ARGUS_JOBS_BATCH: "4"
   ONTOSVC_BACKEND: heuristic
   ONTOSVC_EMBEDDER: hash
 # Extra env entries (list of {name, value} or valueFrom) for every Python pod.
 extraEnv: []
 
-# The queue the worker pulls. Empty: the local edge buffer http://<release>-edge:8787/internal/queue (edge.enabled).
-# On AWS: https://api.cloudflare.com/client/v4/accounts/<account id>/queues/<queue id>
-queueUrl: ""
+# The S3 bucket uploads go to (presigned POST from the browser; the worker reads them back). The queue itself is the
+# jobs table in Postgres (docs/28). Empty: argus-uploads-local in SeaweedFS (local.enabled).
+uploadsBucket: ""
 
 app:
   replicas: 1
@@ -137,7 +136,7 @@ local:
   seaweedfs:
     image: mirror.gcr.io/chrislusf/seaweedfs:4.59
     # Buckets created after install (the R2 buckets of wrangler.jsonc env local and the raw archive).
-    buckets: ["argus-raw-local"]
+    buckets: ["argus-raw-local", "argus-uploads-local"]
     storage: 2Gi
     resources:
       requests: { cpu: 50m, memory: 128Mi }

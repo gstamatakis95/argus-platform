@@ -4,7 +4,8 @@
 
 Composition root of the platform (docs/24 section 3a): the store and search adapters are chosen by core from
 ONTOSVC_DATABASE_URL and ONTOSVC_SEARCH_URL (postgresql://..., opensearch+http://...), which load the adapters in
-ontoplatform.adapters through entry points. Nothing here reimplements a route: the UI and its API are core's.
+ontoplatform.adapters through entry points. Nothing here reimplements a route: the UI and its API are core's. The
+platform adds uploads straight to S3 and the jobs table behind them (api/uploads.py, docs/28).
 """
 from __future__ import annotations
 
@@ -27,6 +28,9 @@ from ontosvc.service import Service
 from .. import __version__
 from ..settings import PlatformSettings
 from .mcp import build_mcp
+from .uploads import build_router as build_uploads
+from ..jobs.objects import Objects
+from ..jobs.store import JobStore
 
 log = logging.getLogger("argus.api")
 OPEN = ("/health", "/healthz", "/readyz")
@@ -73,10 +77,24 @@ class AccessLog(BaseHTTPMiddleware):
                                  "duration_ms": round((time.perf_counter() - t0) * 1000, 1)}))
 
 
-def build_app(service: Service | None = None, settings: PlatformSettings | None = None) -> FastAPI:
+class _Unset:
+    """Marks an argument left out (None means "not configured")."""
+
+
+_UNSET = _Unset()
+
+
+def build_app(service: Service | None = None, settings: PlatformSettings | None = None,
+              jobs: JobStore | None | _Unset = _UNSET, objects: Objects | None | _Unset = _UNSET) -> FastAPI:
     s = settings or PlatformSettings()
     s.check()
     svc = service or Service()
+    if isinstance(jobs, _Unset):
+        jobs = s.job_store() if s.jobs_database_url else None
+    if isinstance(objects, _Unset):
+        from ..jobs.objects import from_settings
+
+        objects = from_settings(s.uploads_bucket) if s.uploads_bucket else None
     mcp_server = build_mcp(svc)
     mcp_app = mcp_server.streamable_http_app(streamable_http_path="/mcp", stateless_http=True, json_response=True, host="0.0.0.0")
 
@@ -88,6 +106,7 @@ def build_app(service: Service | None = None, settings: PlatformSettings | None 
     app = create_app(svc)
     app.router.lifespan_context = lifespan
     app.title, app.version = "Argus", __version__
+    app.include_router(build_uploads(s, jobs, objects))  # presigned uploads to S3, the jobs table
     for r in mcp_app.routes:  # /mcp: the agent tools over MCP (streamable HTTP, stateless)
         app.router.routes.append(r)
 
