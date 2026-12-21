@@ -1,0 +1,155 @@
+# Default values of the argus chart. No secret values ever go here: they live in the Kubernetes Secret named by
+# secrets.name (created by platform/deploy/local/up.sh locally, from Secrets Manager on AWS).
+#
+# Local (kind):  helm upgrade --install argus . -f values-local.yaml   (what `make up` does)
+# AWS (k3s):     helm upgrade --install argus . -f values-aws.yaml     (local.enabled=false, edge.enabled=false)
+
+# ARGUS_ENV of every Python pod; also DD_ENV. Auth may be off only for local/dev/test (we keep it on everywhere).
+env: local
+
+images:
+  app:
+    repository: argus/app
+    tag: dev
+    pullPolicy: IfNotPresent
+  edge:
+    repository: argus/edge
+    tag: dev
+    pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# The Secret every pod reads. Keys (all optional unless marked; each becomes the env var of the same name):
+#   ONTOSVC_DATABASE_URL         required unless local.enabled (then built from POSTGRES_PASSWORD)
+#   ONTOSVC_SEARCH_URL           required unless local.enabled (then opensearch+http://<release>-opensearch:9200)
+#   ARGUS_ORIGIN_SHARED_SECRET   required: the edge's x-argus-edge-auth secret (also the edge's ORIGIN_SHARED_SECRET)
+#   ARGUS_API_TOKEN              bearer token for direct callers
+#   ARGUS_QUEUE_TOKEN            worker: bearer for the queue (locally the shared secret; a Queues API token on AWS)
+#   ARGUS_WIKI_CONTACT           contact appended to the Wikimedia User-Agent (worker and edge)
+#   EDGE_API_TOKEN               edge: bearer token for write routes and /mcp
+#   POSTGRES_PASSWORD            local.enabled only
+#   S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY   local.enabled only (SeaweedFS)
+#   ANTHROPIC_API_KEY            optional, for ONTOSVC_BACKEND=claude with the Anthropic API
+secrets:
+  name: argus-secrets
+
+# Plain (non-secret) configuration given to every Python pod. See docs/configuration.md.
+config:
+  ARGUS_REQUIRE_AUTH: "1"
+  ARGUS_LOG_LEVEL: INFO
+  ARGUS_RELAY_INTERVAL_S: "1.0"
+  ARGUS_QUEUE_BATCH: "20"
+  ONTOSVC_BACKEND: heuristic
+  ONTOSVC_EMBEDDER: hash
+# Extra env entries (list of {name, value} or valueFrom) for every Python pod.
+extraEnv: []
+
+# The queue the worker pulls. Empty: the local edge buffer http://<release>-edge:8787/internal/queue (edge.enabled).
+# On AWS: https://api.cloudflare.com/client/v4/accounts/<account id>/queues/<queue id>
+queueUrl: ""
+
+app:
+  replicas: 1
+  port: 8000
+  service:
+    type: ClusterIP
+    # NodePort, used only with type NodePort (kind maps no host port to it by default).
+    nodePort: null
+  resources:
+    requests: { cpu: 200m, memory: 512Mi }
+    limits: { memory: 2Gi }
+
+relay:
+  enabled: true
+  replicas: 1
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+    limits: { memory: 1Gi }
+
+worker:
+  enabled: true
+  # The Wikipedia worker (ontoplatform worker). 0 stops it without removing the Deployment.
+  replicas: 1
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+    limits: { memory: 1Gi }
+
+migrate:
+  # A Helm post-install/post-upgrade hook: helm waits for it, and the app, relay and worker wait for its tables.
+  enabled: true
+  args: ["migrate"]
+  backoffLimit: 6
+  activeDeadlineSeconds: 900
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 1Gi }
+
+# The edge Worker under workerd (wrangler dev --env local --local). Local only: on AWS the Worker runs on Cloudflare.
+edge:
+  enabled: false
+  port: 8787
+  service:
+    type: NodePort
+    # kind-config.yaml maps host port 8787 to this node port.
+    nodePort: 30787
+  vars:
+    # Overrides of the env "local" vars in platform/edge/wrangler.jsonc. ORIGIN_URL defaults to the app Service.
+    ORIGIN_URL: ""
+    WIKI_STREAM_URL: ""
+    DEBOUNCE_SECONDS: ""
+    TAP_AUTOSTART: ""
+  # The mock EventStreams server (platform/edge/scripts/mock-stream.mjs) as a sidecar on 127.0.0.1:8099, which is the
+  # env "local" default of WIKI_STREAM_URL. Off: set edge.vars.WIKI_STREAM_URL to the real stream and WIKI contact.
+  mockStream:
+    enabled: true
+    args: ["--port", "8099", "--interval-ms", "1000", "--loop"]
+    resources:
+      requests: { cpu: 10m, memory: 64Mi }
+      limits: { memory: 256Mi }
+  resources:
+    requests: { cpu: 100m, memory: 384Mi }
+    limits: { memory: 1536Mi }
+
+# Datadog: the Agent is installed separately (its official chart; up.sh does it when DD_API_KEY is set). This only
+# points the Python pods at it: ARGUS_TELEMETRY=datadog, DD_AGENT_HOST = the node IP (the Agent's hostPorts 8125/8126).
+datadog:
+  enabled: false
+
+# Local-only dependencies, for kind. Off on AWS (RDS and OpenSearch Service, URLs in the Secret).
+local:
+  enabled: false
+  storageClassName: ""   # empty: the cluster default (kind: standard, local-path)
+  postgres:
+    image: mirror.gcr.io/library/postgres:17.12
+    database: argus
+    user: argus
+    storage: 2Gi
+    resources:
+      requests: { cpu: 100m, memory: 256Mi }
+      limits: { memory: 1Gi }
+  opensearch:
+    image: mirror.gcr.io/opensearchproject/opensearch:3.10.1
+    heap: 512m
+    storage: 4Gi
+    resources:
+      requests: { cpu: 250m, memory: 1Gi }
+      limits: { memory: 2Gi }
+  seaweedfs:
+    image: mirror.gcr.io/chrislusf/seaweedfs:4.59
+    # Buckets created after install (the R2 buckets of wrangler.jsonc env local and the raw archive).
+    buckets: ["argus-raw-local"]
+    storage: 2Gi
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits: { memory: 512Mi }
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile: { type: RuntimeDefault }
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  capabilities: { drop: ["ALL"] }
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

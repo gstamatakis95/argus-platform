@@ -1,0 +1,174 @@
+{{/* Names, labels and the shared environment of the Python pods. */}}
+
+{{- define "argus.name" -}}{{ .Release.Name }}{{- end -}}
+
+{{- define "argus.labels" -}}
+app.kubernetes.io/part-of: argus
+app.kubernetes.io/instance: {{ .Release.Name }}
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
+{{- end -}}
+
+{{/* selector labels: (dict "ctx" . "component" "app") */}}
+{{- define "argus.selector" -}}
+app.kubernetes.io/name: argus
+app.kubernetes.io/instance: {{ .ctx.Release.Name }}
+app.kubernetes.io/component: {{ .component }}
+{{- end -}}
+
+{{/* Datadog unified service tags on pod labels: (dict "ctx" . "service" "argus-api") */}}
+{{- define "argus.ddLabels" -}}
+{{- if .ctx.Values.datadog.enabled }}
+tags.datadoghq.com/env: {{ .ctx.Values.env | quote }}
+tags.datadoghq.com/service: {{ .service | quote }}
+tags.datadoghq.com/version: {{ .ctx.Chart.AppVersion | quote }}
+{{- end }}
+{{- end -}}
+
+{{- define "argus.appImage" -}}
+{{- $i := .Values.images.app -}}
+{{- required "images.app.repository is required" $i.repository }}:{{ required "images.app.tag is required" $i.tag }}
+{{- end -}}
+
+{{- define "argus.edgeImage" -}}
+{{- $i := .Values.images.edge -}}
+{{ $i.repository }}:{{ $i.tag }}
+{{- end -}}
+
+{{- define "argus.queueUrl" -}}
+{{- if .Values.queueUrl -}}{{ .Values.queueUrl }}
+{{- else if .Values.edge.enabled -}}http://{{ .Release.Name }}-edge:{{ .Values.edge.port }}/internal/queue
+{{- else -}}{{ fail "queueUrl is required when edge.enabled is false" }}
+{{- end -}}
+{{- end -}}
+
+{{/* One optional key of the Secret as an env var of the same name: (dict "ctx" . "key" "ARGUS_API_TOKEN") */}}
+{{- define "argus.secretEnv" -}}
+- name: {{ .name | default .key }}
+  valueFrom:
+    secretKeyRef:
+      name: {{ .ctx.Values.secrets.name }}
+      key: {{ .key }}
+      optional: {{ .optional | default false }}
+{{- end -}}
+
+{{/* The environment of every Python pod (app, relay, worker, migrate): (dict "ctx" . "service" "argus-api") */}}
+{{- define "argus.pythonEnv" -}}
+{{- $ctx := .ctx -}}
+- name: ARGUS_ENV
+  value: {{ $ctx.Values.env | quote }}
+- name: DD_ENV
+  value: {{ $ctx.Values.env | quote }}
+- name: DD_SERVICE
+  value: {{ .service | quote }}
+- name: DD_VERSION
+  value: {{ $ctx.Chart.AppVersion | quote }}
+{{- range $k, $v := $ctx.Values.config }}
+- name: {{ $k }}
+  value: {{ $v | quote }}
+{{- end }}
+- name: ARGUS_QUEUE_URL
+  value: {{ include "argus.queueUrl" $ctx | quote }}
+{{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_ORIGIN_SHARED_SECRET") }}
+{{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_API_TOKEN" "optional" true) }}
+{{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_QUEUE_TOKEN" "optional" true) }}
+{{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_WIKI_CONTACT" "optional" true) }}
+{{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ANTHROPIC_API_KEY" "optional" true) }}
+{{- if $ctx.Values.local.enabled }}
+{{ include "argus.secretEnv" (dict "ctx" $ctx "key" "POSTGRES_PASSWORD") }}
+- name: ONTOSVC_DATABASE_URL
+  value: "postgresql://{{ $ctx.Values.local.postgres.user }}:$(POSTGRES_PASSWORD)@{{ $ctx.Release.Name }}-postgres:5432/{{ $ctx.Values.local.postgres.database }}"
+- name: ONTOSVC_SEARCH_URL
+  value: "opensearch+http://{{ $ctx.Release.Name }}-opensearch:9200"
+# SeaweedFS stands in for R2/S3: the standard AWS SDK variables, so boto3 needs no Argus-specific setting.
+- name: AWS_ENDPOINT_URL_S3
+  value: "http://{{ $ctx.Release.Name }}-seaweedfs:8333"
+- name: AWS_REGION
+  value: us-east-1
+{{ include "argus.secretEnv" (dict "ctx" $ctx "key" "S3_ACCESS_KEY_ID" "name" "AWS_ACCESS_KEY_ID") }}
+{{ include "argus.secretEnv" (dict "ctx" $ctx "key" "S3_SECRET_ACCESS_KEY" "name" "AWS_SECRET_ACCESS_KEY") }}
+{{- else }}
+{{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ONTOSVC_DATABASE_URL") }}
+{{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ONTOSVC_SEARCH_URL") }}
+{{- end }}
+{{- if $ctx.Values.datadog.enabled }}
+- name: ARGUS_TELEMETRY
+  value: datadog
+- name: DD_AGENT_HOST
+  valueFrom:
+    fieldRef:
+      fieldPath: status.hostIP
+- name: DD_DOGSTATSD_PORT
+  value: "8125"
+- name: DD_TRACE_AGENT_PORT
+  value: "8126"
+- name: DD_LOGS_INJECTION
+  value: "true"
+{{- end }}
+{{- with $ctx.Values.extraEnv }}
+{{ toYaml . }}
+{{- end }}
+{{- end -}}
+
+{{/* Volumes for the Python pods: a writable state dir and /tmp on a read-only root filesystem. */}}
+{{- define "argus.pythonVolumeMounts" -}}
+- name: state
+  mountPath: /var/lib/argus
+- name: tmp
+  mountPath: /tmp
+{{- end -}}
+{{- define "argus.pythonVolumes" -}}
+- name: state
+  emptyDir: {}
+- name: tmp
+  emptyDir: {}
+{{- end -}}
+
+{{/* With the local dependencies: wait until Postgres and OpenSearch accept connections. */}}
+{{- define "argus.waitForDeps" -}}
+{{- if .Values.local.enabled }}
+- name: wait-for-deps
+  image: {{ include "argus.appImage" . }}
+  imagePullPolicy: {{ .Values.images.app.pullPolicy }}
+  securityContext: {{- toYaml .Values.containerSecurityContext | nindent 4 }}
+  command: ["python", "-c"]
+  args:
+    - |
+      import socket, sys, time, urllib.request
+      def postgres():
+          socket.create_connection(("{{ .Release.Name }}-postgres", 5432), timeout=2).close()
+      def opensearch():
+          url = "http://{{ .Release.Name }}-opensearch:9200/_cluster/health?wait_for_status=yellow&timeout=2s"
+          with urllib.request.urlopen(url, timeout=5) as r:
+              assert r.status == 200
+      for check in (postgres, opensearch):
+          for _ in range(300):
+              try:
+                  check()
+                  print(check.__name__, "is up", flush=True)
+                  break
+              except Exception:
+                  time.sleep(2)
+          else:
+              sys.exit(f"{check.__name__} did not come up")
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }
+{{- end }}
+{{- end -}}
+
+{{- define "argus.scheduling" -}}
+{{- with .Values.nodeSelector }}
+nodeSelector: {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with .Values.tolerations }}
+tolerations: {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with .Values.affinity }}
+affinity: {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with .Values.imagePullSecrets }}
+imagePullSecrets: {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end -}}

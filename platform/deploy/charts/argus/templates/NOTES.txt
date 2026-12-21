@@ -1,0 +1,6 @@
+Argus {{ .Chart.AppVersion }} in namespace {{ .Release.Namespace }} (env {{ .Values.env }}).
+{{- if .Values.edge.enabled }}
+Edge Worker: http://localhost:{{ .Values.edge.port }} (kind maps host port {{ .Values.edge.port }} to NodePort {{ .Values.edge.service.nodePort }}).
+{{- end }}
+App: http://{{ .Release.Name }}-app.{{ .Release.Namespace }}.svc:{{ .Values.app.port }} (in the cluster).
+Migration log: kubectl -n {{ .Release.Namespace }} logs job/{{ .Release.Name }}-migrate

@@ -1,0 +1,66 @@
+{{- $name := printf "%s-app" .Release.Name }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- include "argus.labels" . | nindent 4 }}
+    {{- include "argus.selector" (dict "ctx" . "component" "app") | nindent 4 }}
+spec:
+  replicas: {{ .Values.app.replicas }}
+  selector:
+    matchLabels: {{- include "argus.selector" (dict "ctx" . "component" "app") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "argus.selector" (dict "ctx" . "component" "app") | nindent 8 }}
+        {{- include "argus.ddLabels" (dict "ctx" . "service" "argus-api") | nindent 8 }}
+      {{- if .Values.datadog.enabled }}
+      annotations:
+        ad.datadoghq.com/app.logs: '[{"source":"python","service":"argus-api"}]'
+      {{- end }}
+    spec:
+      securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      enableServiceLinks: false
+      {{- include "argus.scheduling" . | nindent 6 }}
+      initContainers: {{- include "argus.waitForDeps" . | nindent 8 }}
+      containers:
+        - name: app
+          image: {{ include "argus.appImage" . }}
+          imagePullPolicy: {{ .Values.images.app.pullPolicy }}
+          args: ["api", "--host", "0.0.0.0", "--port", "{{ .Values.app.port }}"]
+          ports:
+            - name: http
+              containerPort: {{ .Values.app.port }}
+          env: {{- include "argus.pythonEnv" (dict "ctx" . "service" "argus-api") | nindent 12 }}
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 3
+            failureThreshold: 100
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources: {{- toYaml .Values.app.resources | nindent 12 }}
+          securityContext: {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+            readOnlyRootFilesystem: true
+          volumeMounts: {{- include "argus.pythonVolumeMounts" . | nindent 12 }}
+      volumes: {{- include "argus.pythonVolumes" . | nindent 8 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "argus.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.app.service.type }}
+  selector: {{- include "argus.selector" (dict "ctx" . "component" "app") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.app.port }}
+      targetPort: http
+      {{- if and (eq .Values.app.service.type "NodePort") .Values.app.service.nodePort }}
+      nodePort: {{ .Values.app.service.nodePort }}
+      {{- end }}

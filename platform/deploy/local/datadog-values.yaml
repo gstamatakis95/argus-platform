@@ -1,0 +1,46 @@
+# Values for the official Datadog Helm chart (helm.datadoghq.com, chart datadog, version in versions.env), installed
+# by up.sh only when DD_API_KEY is set. The key comes from the Secret datadog-secret (created by up.sh), never a file.
+datadog:
+  site: datadoghq.eu
+  apiKeyExistingSecret: datadog-secret
+  clusterName: argus-local
+  tags:
+    - env:local
+  env:
+    - name: DD_ENV
+      value: local
+  # kind's kubelet serves a self-signed certificate.
+  kubelet:
+    tlsVerify: false
+  apm:
+    portEnabled: true      # hostPort 8126 on the node: DD_AGENT_HOST=status.hostIP in the argus pods
+  dogstatsd:
+    port: 8125
+    useHostPort: true
+    nonLocalTraffic: true
+  logs:
+    enabled: true
+    containerCollectAll: true
+  processAgent:
+    enabled: false
+  networkMonitoring:
+    enabled: false
+  # The chart enables the Datadog Operator sub-chart by default (3.2xx); plain Agent DaemonSet is enough locally.
+  operator:
+    enabled: false
+clusterAgent:
+  enabled: true
+  replicas: 1
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 512Mi }
+agents:
+  containers:
+    agent:
+      resources:
+        requests: { cpu: 100m, memory: 256Mi }
+        limits: { memory: 768Mi }
+    traceAgent:
+      resources:
+        requests: { cpu: 20m, memory: 64Mi }
+        limits: { memory: 256Mi }

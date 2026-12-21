@@ -1,0 +1,36 @@
+# Build context for platform/deploy/images/*.Dockerfile (both build from the repository root).
+# Only core/, platform/ and the image helpers are needed; everything else stays out of the context.
+**/.git
+.github
+.venv
+**/__pycache__
+**/*.pyc
+**/*.egg-info
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+*.db
+**/*.db
+.ontosvc*
+.cache
+.argus
+runs
+data
+eval_results
+docs
+scripts
+tools
+contracts
+core/tests
+platform/tests
+platform/deploy/terraform
+platform/deploy/charts
+platform/deploy/local
+**/node_modules
+platform/edge/public
+platform/edge/dist
+platform/edge/.wrangler
+**/.dev.vars
+**/.env
+**/*.tfvars
+**/*.tfstate*

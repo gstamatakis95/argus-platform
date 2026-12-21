@@ -1,0 +1,6 @@
+# kind on a laptop (`make up`): everything in the cluster, the edge on http://localhost:8787 via NodePort 30787.
+env: local
+local:
+  enabled: true
+edge:
+  enabled: true

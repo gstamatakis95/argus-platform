@@ -1,0 +1,34 @@
+{{- /* ontoplatform relay: follows the version log (outbox) in Postgres into OpenSearch. */}}
+{{- if .Values.relay.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-relay
+  labels: {{- include "argus.labels" . | nindent 4 }}
+    {{- include "argus.selector" (dict "ctx" . "component" "relay") | nindent 4 }}
+spec:
+  replicas: {{ .Values.relay.replicas }}
+  selector:
+    matchLabels: {{- include "argus.selector" (dict "ctx" . "component" "relay") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "argus.selector" (dict "ctx" . "component" "relay") | nindent 8 }}
+        {{- include "argus.ddLabels" (dict "ctx" . "service" "argus-relay") | nindent 8 }}
+    spec:
+      securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      {{- include "argus.scheduling" . | nindent 6 }}
+      initContainers: {{- include "argus.waitForDeps" . | nindent 8 }}
+      containers:
+        - name: relay
+          image: {{ include "argus.appImage" . }}
+          imagePullPolicy: {{ .Values.images.app.pullPolicy }}
+          args: ["relay"]
+          env: {{- include "argus.pythonEnv" (dict "ctx" . "service" "argus-relay") | nindent 12 }}
+          resources: {{- toYaml .Values.relay.resources | nindent 12 }}
+          securityContext: {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+            readOnlyRootFilesystem: true
+          volumeMounts: {{- include "argus.pythonVolumeMounts" . | nindent 12 }}
+      volumes: {{- include "argus.pythonVolumes" . | nindent 8 }}
+{{- end }}

@@ -3,6 +3,7 @@
 #   core      installs core/ ALONE (no platform package), checks the core/platform boundary, runs the suite, the contract
 #             snapshots (contracts/) and the offline release gates. Proves the lab runs without the platform.
 #   ui        the 11 workbench browser suites, each against a fresh `ontosvc demo` (Playwright, Chromium).
+#   platform  the adapters (Postgres, OpenSearch), API and MCP against real services, then the core suite on them.
 #   edge      the Cloudflare Worker in platform/edge: typecheck, lint, tests in workerd, dry-run bundle.
 #   docs      D2 diagrams and charts are current (tools/diagrams.py).
 #
@@ -69,6 +70,43 @@ jobs:
           npx playwright install --with-deps chromium
       - run: tools/ui-suites.sh
         env: {NODE_PATH: /tmp/node-tools/node_modules, UI_SHOTS: /tmp/ui-shots}
+
+  platform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      postgres:
+        image: mirror.gcr.io/library/postgres:17.12
+        env: {POSTGRES_USER: argus, POSTGRES_PASSWORD: argus, POSTGRES_DB: argus}
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U argus" --health-interval 5s --health-retries 20
+      opensearch:
+        image: mirror.gcr.io/opensearchproject/opensearch:3.10.1
+        env: {discovery.type: single-node, DISABLE_SECURITY_PLUGIN: "true", OPENSEARCH_JAVA_OPTS: "-Xms1g -Xmx1g"}
+        ports: ["9200:9200"]
+        options: --health-cmd "curl -fs http://localhost:9200" --health-interval 10s --health-retries 30
+    env:
+      ARGUS_TEST_PG_URL: postgresql://argus:argus@localhost:5432/argus
+      ARGUS_TEST_OS_URL: opensearch+http://localhost:9200
+    steps:
+      - name: Check out (SHA-256 repository)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}.git"
+          git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" fetch --depth 1 origin "${{ github.ref }}"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with: {python-version: "3.12"}
+      - run: pip install -e "core[dev,claude,report]" -e "platform[dev]"
+      - name: Platform tests (adapters against Postgres and OpenSearch, API, MCP)
+        run: pytest -q platform/tests
+      - name: Conformance (the whole core suite with every store in Postgres and every index in OpenSearch)
+        env:
+          ONTOSVC_MEMORY_STORE_URL: postgresql://argus:argus@localhost:5432/argus
+          ONTOSVC_SEARCH_URL: opensearch+http://localhost:9200
+        run: pytest -q core/tests
 
   edge:
     runs-on: ubuntu-latest

@@ -1,0 +1,38 @@
+{{- /* ontoplatform migrate: the tables and the search indexes. A hook, so helm upgrade --install returns after it. */}}
+{{- if .Values.migrate.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-migrate
+  labels: {{- include "argus.labels" . | nindent 4 }}
+    {{- include "argus.selector" (dict "ctx" . "component" "migrate") | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: "0"
+    # Keep the last run (for `kubectl logs job/<release>-migrate`); replace it on the next upgrade.
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: {{ .Values.migrate.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.migrate.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels: {{- include "argus.selector" (dict "ctx" . "component" "migrate") | nindent 8 }}
+        {{- include "argus.ddLabels" (dict "ctx" . "service" "argus-migrate") | nindent 8 }}
+    spec:
+      restartPolicy: OnFailure
+      securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      enableServiceLinks: false
+      {{- include "argus.scheduling" . | nindent 6 }}
+      initContainers: {{- include "argus.waitForDeps" . | nindent 8 }}
+      containers:
+        - name: migrate
+          image: {{ include "argus.appImage" . }}
+          imagePullPolicy: {{ .Values.images.app.pullPolicy }}
+          args: {{- toYaml .Values.migrate.args | nindent 12 }}
+          env: {{- include "argus.pythonEnv" (dict "ctx" . "service" "argus-migrate") | nindent 12 }}
+          resources: {{- toYaml .Values.migrate.resources | nindent 12 }}
+          securityContext: {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+            readOnlyRootFilesystem: true
+          volumeMounts: {{- include "argus.pythonVolumeMounts" . | nindent 12 }}
+      volumes: {{- include "argus.pythonVolumes" . | nindent 8 }}
+{{- end }}

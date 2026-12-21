@@ -1,0 +1,75 @@
+{{- /* Local only: OpenSearch 3, one node, security plugin off (on AWS: OpenSearch Service, URL in the Secret). */}}
+{{- if .Values.local.enabled }}
+{{- $l := .Values.local }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Release.Name }}-opensearch
+  labels: {{- include "argus.labels" . | nindent 4 }}
+    {{- include "argus.selector" (dict "ctx" . "component" "opensearch") | nindent 4 }}
+spec:
+  serviceName: {{ .Release.Name }}-opensearch
+  replicas: 1
+  selector:
+    matchLabels: {{- include "argus.selector" (dict "ctx" . "component" "opensearch") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "argus.selector" (dict "ctx" . "component" "opensearch") | nindent 8 }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      enableServiceLinks: false
+      containers:
+        - name: opensearch
+          image: {{ $l.opensearch.image }}
+          ports:
+            - { name: http, containerPort: 9200 }
+          env:
+            - { name: discovery.type, value: single-node }
+            - { name: bootstrap.memory_lock, value: "false" }
+            # The image entrypoint turns this into -Eplugins.security.disabled=true (setting both is an error).
+            - { name: DISABLE_SECURITY_PLUGIN, value: "true" }
+            - { name: DISABLE_INSTALL_DEMO_CONFIG, value: "true" }
+            - { name: DISABLE_PERFORMANCE_ANALYZER_AGENT_CLI, value: "true" }
+            - { name: OPENSEARCH_JAVA_OPTS, value: "-Xms{{ $l.opensearch.heap }} -Xmx{{ $l.opensearch.heap }}" }
+          readinessProbe:
+            httpGet: { path: "/_cluster/health?local=true", port: http }
+            periodSeconds: 5
+            failureThreshold: 3
+          startupProbe:
+            httpGet: { path: "/_cluster/health?local=true", port: http }
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 20
+          resources: {{- toYaml $l.opensearch.resources | nindent 12 }}
+          securityContext: {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          volumeMounts:
+            - { name: data, mountPath: /usr/share/opensearch/data }
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- with $l.storageClassName }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ $l.opensearch.storage }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-opensearch
+  labels: {{- include "argus.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "argus.selector" (dict "ctx" . "component" "opensearch") | nindent 4 }}
+  ports:
+    - { name: http, port: 9200, targetPort: http }
+{{- end }}
