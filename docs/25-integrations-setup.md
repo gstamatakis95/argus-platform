@@ -185,6 +185,7 @@ George's goal: delete the old argus repository and give this project its name. I
 | 4 | George, or Claude with his go-ahead | rename `gstamatakis95/ontology-1` to `gstamatakis95/argus` | GitHub redirects the old URL, clones and API calls, as long as no new repository takes the name `ontology-1`; done 2026-12-21 |
 | 5 | Claude | rename in code: packages `ontosvc` to `argus` and `ontoplatform` to `argus_platform`, the CLI `ontosvc` to `argus`, environment variables `ONTOSVC_*` to `ARGUS_*` (the old names read for one release, with a warning), Datadog `service` and `system` tags, Terraform resource names | one PR; breaking changes are acceptable (George) |
 | 6 | Claude | update the GitHub OIDC trust (`repo:gstamatakis95/argus:environment:prod`) and the Datadog Source Code Integration | the OIDC subject contains the repository name, so CI deploys fail until this is changed |
+| 7 | Claude | split into `gstamatakis95/argus-core` and `gstamatakis95/argus-platform`; the platform is recreated with SHA-1 objects (history converted) so Datadog Code Security can read it; the OIDC roles trust both `argus` and `argus-platform` until the old repository is retired | done 2026-12-21 |
 
 The renames in step 5 come after the platform exists (step M3 of [24](24-core-and-platform.md)), so the code moves only once. Steps 1 to 4 are done: this repository is now `gstamatakis95/argus`, and the old name redirects. Step 6 is done for the OIDC trust (the AWS org thread created the deploy role for `repo:gstamatakis95/argus:environment:prod`).
 

@@ -16,8 +16,7 @@
 # Environment prod: variable AWS_DEPLOY_ROLE_ARN; secrets CLOUDFLARE_API_TOKEN (edit), DD_API_KEY, DD_APP_KEY,
 #   CLOUDFLARE_DATADOG_TOKEN, and optionally TFVARS_<STACK>.
 #
-# Every action is pinned to a full commit SHA (tools/check-action-pins.sh). The repository uses SHA-256 git
-# objects, which actions/checkout cannot fetch, so each job checks out with git (as .github/workflows/ci.yml does).
+# Every action is pinned to a full commit SHA (tools/check-action-pins.sh).
 name: terraform
 
 on:
@@ -68,14 +67,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - name: Check out (SHA-256 repository)
-        env:
-          TOKEN: ${{ github.token }}
-        run: |
-          git init --object-format=sha256 .
-          git remote add origin "https://github.com/${{ github.repository }}.git"
-          git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" fetch --depth 1 origin "${{ github.ref }}"
-          git checkout --detach FETCH_HEAD
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Install Terraform and tflint (pinned, checksummed)
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
@@ -115,14 +107,7 @@ jobs:
       TF_STATE_REGION: ${{ vars.TF_STATE_REGION }}
       TF_LOCK: "false"
     steps:
-      - name: Check out (SHA-256 repository)
-        env:
-          TOKEN: ${{ github.token }}
-        run: |
-          git init --object-format=sha256 .
-          git remote add origin "https://github.com/${{ github.repository }}.git"
-          git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" fetch --depth 1 origin "${{ github.ref }}"
-          git checkout --detach FETCH_HEAD
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Install Terraform (pinned, checksummed)
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
@@ -169,14 +154,7 @@ jobs:
       TF_STATE_REGION: ${{ vars.TF_STATE_REGION }}
       TF_LOCK: "false"
     steps:
-      - name: Check out (SHA-256 repository)
-        env:
-          TOKEN: ${{ github.token }}
-        run: |
-          git init --object-format=sha256 .
-          git remote add origin "https://github.com/${{ github.repository }}.git"
-          git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" fetch --depth 1 origin "${{ github.ref }}"
-          git checkout --detach FETCH_HEAD
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Install Terraform (pinned, checksummed)
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
@@ -227,14 +205,7 @@ jobs:
       ARGUS_DEPLOY_ENVIRONMENT: prod
       TF_ALLOW_DESTROY: ${{ inputs.allow_destroy && '1' || '0' }}
     steps:
-      - name: Check out (SHA-256 repository)
-        env:
-          TOKEN: ${{ github.token }}
-        run: |
-          git init --object-format=sha256 .
-          git remote add origin "https://github.com/${{ github.repository }}.git"
-          git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" fetch --depth 1 origin "${{ github.ref }}"
-          git checkout --detach FETCH_HEAD
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Install Terraform (pinned, checksummed)
         run: |
           mkdir -p "$RUNNER_TEMP/bin"

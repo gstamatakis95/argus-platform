@@ -13,4 +13,4 @@ How to change argus-platform without breaking it. [README.md](README.md) says wh
 - **No secrets, account ids or personal e-mail addresses in the repository.** Inputs are rendered from the 1Password vault `argus` (`op inject`, `tools/tf.sh`); GitHub secrets hold only the copies CI needs.
 - **Production is applied and deployed only from GitHub Actions**, and only on a person's instruction.
 - **Diagrams are D2, never Mermaid.** `python tools/diagrams.py --write` renders with d2 0.9.0, `python tools/diagrams.py` checks.
-- Actions are pinned to commit SHAs (`tools/check-action-pins.sh`). The repository uses SHA-256 objects, so jobs check out with git directly.
+- Actions are pinned to commit SHAs (`tools/check-action-pins.sh`). The repository uses SHA-1 objects (recreated from the SHA-256 gstamatakis95/argus on 21 December 2026) so that Datadog Code Security can read it.
