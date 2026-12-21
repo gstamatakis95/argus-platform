@@ -27,8 +27,32 @@ Every setting is an environment variable. This page lists the platform's (`ARGUS
 | `ARGUS_TAP_NAMESPACE` | `wikipedia` | Namespace the live change tap's jobs are filed in. |
 | `ARGUS_WIKI_USER_AGENT` | `argus/0.1 (...)` | User-Agent for Wikimedia APIs; the contact is appended. |
 | `ARGUS_WIKI_CONTACT` | none | Contact for the User-Agent (an e-mail or URL), never committed. |
+| `ARGUS_ACCESS_URL` | none | Base URL of the access service (`argus-access`). Set: a person's requests (`x-argus-user-token`) are checked with `AccessService.Check` before core's routes run ([docs/29](29-access.md)). |
+| `ARGUS_ACCESS_CACHE_S` | `5` | Seconds the app keeps one answer of the access service per token, scope and action. |
 | `ARGUS_TEST_PG_URL` | none | Tests: a Postgres server for the adapter tests. |
 | `ARGUS_TEST_OS_URL` | none | Tests: an OpenSearch server for the adapter tests. |
+
+## Access service (`argus-access`, Go)
+
+The in-platform workspaces, members, teams, roles, grants, invites and audit log ([docs/29](29-access.md)). One binary: `argus-access serve` (default), `argus-access migrate`, `argus-access schema`. In the cloud the values marked *Terraform* come from the `access_env` output of the aws stack.
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `ARGUS_ACCESS_ADDR` | `:8790` | Listen address (HTTP/1.1 and cleartext HTTP/2, so gRPC and Connect JSON share it). |
+| `ARGUS_ACCESS_PUBLIC_URL` | `http://localhost` + the port | The address browsers use; the sign-in redirect is this plus `/access/`. |
+| `ARGUS_ACCESS_DATABASE_URL` | `ARGUS_JOBS_DATABASE_URL`, then `ONTOSVC_DATABASE_URL` | Postgres of the access schema. The role must not be a superuser or have `BYPASSRLS`. |
+| `ARGUS_ACCESS_SCHEMA` | `argus_access` | Schema of the access tables; migrations run at start. |
+| `ARGUS_ACCESS_ISSUER` | none (*Terraform*) | OIDC issuer of the sign-in tokens: `https://cognito-idp.<region>.amazonaws.com/<pool id>`. Unset in `local`, `dev` or `test`: the stub issuer. |
+| `ARGUS_ACCESS_CLIENT_ID` | `argus-local` (*Terraform*) | The app client the ID tokens are for (their audience). |
+| `ARGUS_ACCESS_AUTHORIZE_URL`, `ARGUS_ACCESS_TOKEN_URL`, `ARGUS_ACCESS_LOGOUT_URL` | none (*Terraform*) | Cognito managed login endpoints the browser uses (authorization code with PKCE, Google only). |
+| `ARGUS_ACCESS_STUB_ISSUER` | `1` when no issuer is set in `local`, `dev`, `test` | The local stand-in for Cognito at `/stub-idp`: any address signs in as a verified Google account. Refused in any other environment. |
+| `ARGUS_ACCESS_ENGINE` | `cedar-go` (*Terraform*: `verified-permissions`) | `cedar-go` evaluates in-process; `verified-permissions` asks Amazon Verified Permissions for tenants whose policies are synced and cedar-go otherwise, and runs the policy relay. |
+| `ARGUS_ACCESS_POLICY_STORE_ID` | none (*Terraform*) | The Verified Permissions policy store. |
+| `ARGUS_ACCESS_SERVICE_TOKEN` | none | A bearer token other services present to `Check` on behalf of a person (from Secrets Manager; copy in 1Password `argus-access/service-token`). |
+| `ARGUS_ACCESS_BOOTSTRAP_OWNERS` | none | Addresses (comma separated) that own the `default` workspace, made on their first sign-in. |
+| `ARGUS_ACCESS_WORKSPACE_CREATORS` | `*` | Who may create workspaces: `*`, addresses, or `@domain` entries. |
+| `ARGUS_TEST_DATABASE_URL` | none | Tests: a Postgres server for the Go tests (a plain role, so row-level security applies). |
+| `ACCESS_URL` | `http://localhost:8790` | Tests: the access service `tests/ui/access.mjs` drives. |
 
 ## Telemetry (on by default here)
 

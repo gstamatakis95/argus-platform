@@ -1,0 +1,28 @@
+# docs/29-access.md: what a choice in the screens becomes. People never see Cedar unless they ask for it.
+...@../style
+**: {&leaf: true; style.border-radius: 6}
+**: {&leaf: false; label.near: top-left; style.font-size: 14; style.bold: true}
+direction: right
+ui: "Screens" {
+  pick: "Team Sales: Editor on namespace calls"
+}
+row: "grants row" {
+  g: "subject team/sales\nrole editor\nnamespace calls"
+}
+cedar: "Compiled policy (grant-<id>)" {
+  p: |`cedar
+permit (
+  principal in Argus::Team::"acme/sales",
+  action in [Argus::Action::"ontology.edit", ...],
+  resource in Argus::Namespace::"acme/calls"
+);
+`|
+}
+engines: "Decided by" {
+  local: "cedar-go (in-process)" {class: accent-1}
+  avp: "Verified Permissions\n(copy via the outbox relay)" {class: accent-2}
+}
+ui.pick -> row.g: "Grant"
+row.g -> cedar.p: "policy.Compile\n(role's actions, scoped)"
+cedar.p -> engines.local
+cedar.p -> engines.avp

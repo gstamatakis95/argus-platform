@@ -1,6 +1,7 @@
 import { requireApiToken, requireInternal } from "./auth.ts";
 import { type Env, isLocal } from "./env.ts";
 import { EdgeError, toEdgeError } from "./errors.ts";
+import { isAccessPath, proxyAccess } from "./gateway/access.ts";
 import { passThrough, proxyRead } from "./gateway/proxy.ts";
 import { clientIp, isReadMethod, jsonResponse, readJsonBody } from "./http.ts";
 import { enforceRateLimit } from "./limits.ts";
@@ -19,6 +20,8 @@ export { WikiTap } from "./tap/tap.ts";
  *   PUT  /internal/tap/pages              replace tracked set (JSON list)   shared secret or API token
  *   POST /internal/tap/start|stop         run or stop the tap               shared secret or API token
  *   *    /mcp, /mcp/*                     pass-through to origin, streaming API token
+ *   *    /access/*, /argus.access.v1.AccessService/*   pass-through to ACCESS_URL  the person's sign-in token
+ *   *    /stub-idp/*                      pass-through to ACCESS_URL (env local only, the stub sign-in issuer)
  *   GET  everything else                  proxied; immutable past reads cached
  *   *    everything else (writes)         proxied                           API token
  */
@@ -76,7 +79,10 @@ export async function handle(request: Request, env: Env, ctx: ExecutionContext):
 		} else {
 			await enforceRateLimit(env, clientIp(request), log);
 			const pc = { requestId, trace, log, waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p) };
-			if (path === "/mcp" || path.startsWith("/mcp/")) {
+			if (isAccessPath(path)) {
+				route = "access";
+				response = await proxyAccess(request, env, pc);
+			} else if (path === "/mcp" || path.startsWith("/mcp/")) {
 				route = "mcp";
 				await requireApiToken(request, env);
 				response = await passThrough(request, env, pc);

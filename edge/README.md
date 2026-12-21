@@ -46,6 +46,8 @@ env `local`, the mock stream started by `vitest.config.ts`) and `wrangler deploy
 | GET, PUT | `/internal/tap/pages` | read or replace the tracked set: JSON list of `{wiki, title, page_id?}` or `"Q123"` | shared secret or API token |
 | POST | `/internal/tap/start`, `/internal/tap/stop` | start or stop the tap's alarm chain | shared secret or API token |
 | any | `/mcp`, `/mcp/*` | pass-through to the origin, body and response streamed unchanged, never cached | API token |
+| any | `/access/*`, `/argus.access.v1.AccessService/*` | pass-through to the access service (`ACCESS_URL`, docs/29): the access screens and their Connect/gRPC API; 404 while `ACCESS_URL` is unset | the person's sign-in token, checked by the access service |
+| any | `/stub-idp/*` | pass-through to the access service's stub sign-in issuer; env `local` only (404 elsewhere) | none (local only) |
 | GET, HEAD | anything else | proxied; cached at the edge when `tx_at`/`as_of` is past (see below) | none at the edge |
 | other | anything else | proxied | API token |
 
@@ -96,7 +98,7 @@ origin stores it as the job's payload, deduplicated by `event_id`. A `raw` that 
 
 ## Configuration
 
-Vars (wrangler.jsonc): `EDGE_ENV`, `ORIGIN_URL`, `WIKI_STREAM_URL`, `WIKI_USER_AGENT`, `DEBOUNCE_SECONDS`,
+Vars (wrangler.jsonc): `EDGE_ENV`, `ORIGIN_URL`, `ACCESS_URL` (the access service; local default `http://127.0.0.1:8790`, `make access`), `WIKI_STREAM_URL`, `WIKI_USER_AGENT`, `DEBOUNCE_SECONDS`,
 `TAP_INCLUDE_BOTS`, `TAP_AUTOSTART`, `TAP_SESSION_SECONDS`, `RATE_LIMIT_PER_MINUTE`, `PAST_READ_MARGIN_SECONDS`.
 Secrets: `EDGE_API_TOKEN`, `ORIGIN_SHARED_SECRET`, `WIKI_CONTACT`. Bindings: `ASSETS`,
 `TAP`, `PAGE`, `RAW` (R2), `RL` (rate limiting), and optionally

@@ -140,3 +140,44 @@ variable "cloudtrail_retention_days" {
   type        = number
   default     = 365
 }
+
+variable "cognito_domain_prefix" {
+  description = "Prefix of the Cognito hosted domain, <prefix>-<env>.auth.<region>.amazoncognito.com (globally unique)."
+  type        = string
+  default     = "argus-signin"
+
+  validation {
+    condition     = can(regex("^[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])?$", var.cognito_domain_prefix))
+    error_message = "cognito_domain_prefix: lowercase letters, digits and inner hyphens only."
+  }
+}
+
+variable "google_client_id" {
+  description = "Client id of the Google OAuth client (1Password google/oauth-argus). Empty: no Google, no sign-in."
+  type        = string
+  default     = ""
+}
+
+variable "google_client_secret" {
+  description = "Client secret of the Google OAuth client (1Password google/oauth-argus; CI: secret TFVARS_AWS)."
+  type        = string
+  default     = ""
+  sensitive   = true
+
+  validation {
+    condition     = var.google_client_id == "" || var.google_client_secret != ""
+    error_message = "google_client_secret is required when google_client_id is set."
+  }
+}
+
+variable "access_callback_urls" {
+  description = "Where Cognito may send people back after Google sign-in: https://<edge host>/access/."
+  type        = list(string)
+  default     = []
+}
+
+variable "access_logout_urls" {
+  description = "Where Cognito may send people after signing out: https://<edge host>/access/."
+  type        = list(string)
+  default     = []
+}

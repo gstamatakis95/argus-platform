@@ -1,0 +1,220 @@
+{
+  "Argus": {
+    "actions": {
+      "ask.query": {
+        "appliesTo": {
+          "context": {
+            "attributes": {},
+            "type": "Record"
+          },
+          "principalTypes": [
+            "User"
+          ],
+          "resourceTypes": [
+            "Workspace",
+            "Namespace"
+          ]
+        }
+      },
+      "audit.read": {
+        "appliesTo": {
+          "context": {
+            "attributes": {},
+            "type": "Record"
+          },
+          "principalTypes": [
+            "User"
+          ],
+          "resourceTypes": [
+            "Workspace"
+          ]
+        }
+      },
+      "export.run": {
+        "appliesTo": {
+          "context": {
+            "attributes": {},
+            "type": "Record"
+          },
+          "principalTypes": [
+            "User"
+          ],
+          "resourceTypes": [
+            "Workspace",
+            "Namespace"
+          ]
+        }
+      },
+      "members.manage": {
+        "appliesTo": {
+          "context": {
+            "attributes": {},
+            "type": "Record"
+          },
+          "principalTypes": [
+            "User"
+          ],
+          "resourceTypes": [
+            "Workspace"
+          ]
+        }
+      },
+      "ontology.edit": {
+        "appliesTo": {
+          "context": {
+            "attributes": {},
+            "type": "Record"
+          },
+          "principalTypes": [
+            "User"
+          ],
+          "resourceTypes": [
+            "Workspace",
+            "Namespace"
+          ]
+        }
+      },
+      "ontology.read": {
+        "appliesTo": {
+          "context": {
+            "attributes": {},
+            "type": "Record"
+          },
+          "principalTypes": [
+            "User"
+          ],
+          "resourceTypes": [
+            "Workspace",
+            "Namespace"
+          ]
+        }
+      },
+      "review.decide": {
+        "appliesTo": {
+          "context": {
+            "attributes": {},
+            "type": "Record"
+          },
+          "principalTypes": [
+            "User"
+          ],
+          "resourceTypes": [
+            "Workspace",
+            "Namespace"
+          ]
+        }
+      },
+      "roles.manage": {
+        "appliesTo": {
+          "context": {
+            "attributes": {},
+            "type": "Record"
+          },
+          "principalTypes": [
+            "User"
+          ],
+          "resourceTypes": [
+            "Workspace"
+          ]
+        }
+      },
+      "settings.manage": {
+        "appliesTo": {
+          "context": {
+            "attributes": {},
+            "type": "Record"
+          },
+          "principalTypes": [
+            "User"
+          ],
+          "resourceTypes": [
+            "Workspace",
+            "Namespace"
+          ]
+        }
+      },
+      "sources.delete": {
+        "appliesTo": {
+          "context": {
+            "attributes": {},
+            "type": "Record"
+          },
+          "principalTypes": [
+            "User"
+          ],
+          "resourceTypes": [
+            "Workspace",
+            "Namespace"
+          ]
+        }
+      },
+      "sources.upload": {
+        "appliesTo": {
+          "context": {
+            "attributes": {},
+            "type": "Record"
+          },
+          "principalTypes": [
+            "User"
+          ],
+          "resourceTypes": [
+            "Workspace",
+            "Namespace"
+          ]
+        }
+      },
+      "workspace.delete": {
+        "appliesTo": {
+          "context": {
+            "attributes": {},
+            "type": "Record"
+          },
+          "principalTypes": [
+            "User"
+          ],
+          "resourceTypes": [
+            "Workspace"
+          ]
+        }
+      },
+      "workspace.read": {
+        "appliesTo": {
+          "context": {
+            "attributes": {},
+            "type": "Record"
+          },
+          "principalTypes": [
+            "User"
+          ],
+          "resourceTypes": [
+            "Workspace",
+            "Namespace"
+          ]
+        }
+      }
+    },
+    "entityTypes": {
+      "Namespace": {
+        "memberOfTypes": [
+          "Workspace"
+        ]
+      },
+      "Team": {},
+      "User": {
+        "memberOfTypes": [
+          "Team"
+        ],
+        "shape": {
+          "attributes": {
+            "email": {
+              "required": false,
+              "type": "String"
+            }
+          },
+          "type": "Record"
+        }
+      },
+      "Workspace": {}
+    }
+  }
+}

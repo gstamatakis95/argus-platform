@@ -3,8 +3,9 @@
 # reach the instance role through the node. The root volume is encrypted.
 #
 # Instance role: SSM, the named Secrets Manager entries (plus the RDS-managed master secret), Bedrock InvokeModel on
-# var.bedrock_model_ids only, OpenSearch HTTP on this domain (the role is the domain's master user), and PassRole on
-# the snapshot role (to register the snapshot repository).
+# var.bedrock_model_ids only, OpenSearch HTTP on this domain (the role is the domain's master user), decisions and
+# per-grant policies on the access policy store (verified_permissions.tf), and PassRole on the snapshot role (to
+# register the snapshot repository).
 
 data "aws_ssm_parameter" "al2023_arm64" {
   name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64"
@@ -22,7 +23,7 @@ data "aws_iam_policy_document" "node_trust" {
 
 resource "aws_iam_role" "node" {
   name                 = "${local.name}-node"
-  description          = "The k3s node: SSM, named secrets, Bedrock on configured models, OpenSearch."
+  description          = "The k3s node: SSM, named secrets, Bedrock on configured models, OpenSearch, access."
   assume_role_policy   = data.aws_iam_policy_document.node_trust.json
   permissions_boundary = local.boundary_arn
 }
@@ -76,6 +77,21 @@ data "aws_iam_policy_document" "node" {
     sid       = "Uploads"
     actions   = ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"]
     resources = ["${aws_s3_bucket.uploads.arn}/tenants/*"]
+  }
+
+  statement {
+    sid = "AccessDecisionsAndGrants"
+    actions = [
+      "verifiedpermissions:IsAuthorized",
+      "verifiedpermissions:IsAuthorizedWithToken",
+      "verifiedpermissions:BatchIsAuthorized",
+      "verifiedpermissions:CreatePolicy",
+      "verifiedpermissions:UpdatePolicy",
+      "verifiedpermissions:DeletePolicy",
+      "verifiedpermissions:GetPolicy",
+      "verifiedpermissions:ListPolicies",
+    ]
+    resources = [aws_verifiedpermissions_policy_store.access.arn]
   }
 
   statement {

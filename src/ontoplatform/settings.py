@@ -44,6 +44,9 @@ class PlatformSettings:
     tap_tenant: str = field(default_factory=lambda: os.environ.get("ARGUS_TAP_TENANT", "default"))
     tap_namespace: str = field(default_factory=lambda: os.environ.get("ARGUS_TAP_NAMESPACE", "wikipedia"))
     wiki_user_agent: str = field(default_factory=lambda: os.environ.get("ARGUS_WIKI_USER_AGENT", "argus/0.1 (https://github.com/gstamatakis95/argus)"))
+    # The access service (argus-access, docs/29). Set: a person's requests (x-argus-user-token) are checked there.
+    access_url: str = field(default_factory=lambda: os.environ.get("ARGUS_ACCESS_URL", ""))
+    access_cache_s: float = field(default_factory=lambda: float(os.environ.get("ARGUS_ACCESS_CACHE_S", "5")))
     wiki_contact: str = field(default_factory=lambda: os.environ.get("ARGUS_WIKI_CONTACT", ""))
 
     def check(self) -> None:

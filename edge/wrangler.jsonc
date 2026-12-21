@@ -46,6 +46,8 @@
 			"vars": {
 				"EDGE_ENV": "local",
 				"ORIGIN_URL": "http://127.0.0.1:8000",
+				// The access service (argus-access): `make access` runs it on 8790; in kind the chart sets the Service.
+				"ACCESS_URL": "http://127.0.0.1:8790",
 				// Override with --var WIKI_STREAM_URL:https://stream.wikimedia.org/v2/stream/recentchange to read the
 				// real stream from a laptop.
 				"WIKI_STREAM_URL": "http://127.0.0.1:8099/v2/stream/recentchange",
@@ -75,6 +77,8 @@
 				// `"vpc_services": [{ "binding": "ORIGIN", "service_id": "<from Terraform>" }]`), requests go through the
 				// Tunnel and this URL only supplies the path base and Host. Override per deploy with --var.
 				"ORIGIN_URL": "https://origin.argus.invalid",
+				// The access service on AWS; set per deploy with --var like ORIGIN_URL.
+				"ACCESS_URL": "https://access.argus.invalid",
 				"WIKI_STREAM_URL": "https://stream.wikimedia.org/v2/stream/recentchange",
 				"WIKI_USER_AGENT": "ArgusEdge/0.1 (Argus live Wikipedia demo)",
 				"DEBOUNCE_SECONDS": "900",

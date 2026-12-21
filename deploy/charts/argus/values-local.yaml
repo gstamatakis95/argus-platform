@@ -4,3 +4,7 @@ local:
   enabled: true
 edge:
   enabled: true
+access:
+  # Through the edge Worker on the host (kind maps 8787); the stub issuer signs anyone in (ARGUS_ENV local).
+  publicUrl: http://localhost:8787
+  bootstrapOwners: owner@example.org
