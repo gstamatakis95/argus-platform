@@ -1,5 +1,5 @@
-# Build context for platform/deploy/images/*.Dockerfile (both build from the repository root).
-# Only core/, platform/ and the image helpers are needed; everything else stays out of the context.
+# Build context for deploy/images/*.Dockerfile (both build from the repository root).
+# Only pyproject.toml, src/, edge/ and the image helpers are needed; everything else stays out of the context.
 **/.git
 .github
 .venv
@@ -15,21 +15,17 @@
 .cache
 .argus
 runs
-data
-eval_results
 docs
-scripts
 tools
 contracts
-core/tests
-platform/tests
-platform/deploy/terraform
-platform/deploy/charts
-platform/deploy/local
+tests
+deploy/terraform
+deploy/charts
+deploy/local
 **/node_modules
-platform/edge/public
-platform/edge/dist
-platform/edge/.wrangler
+edge/public
+edge/dist
+edge/.wrangler
 **/.dev.vars
 **/.env
 **/*.tfvars

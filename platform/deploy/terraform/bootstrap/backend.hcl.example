@@ -1,7 +1,0 @@
-# Copy to backend.hcl (git-ignored) after the first apply, then run `platform/tools/tf.sh bootstrap migrate`: the
-# bootstrap state moves into the bucket it created. Values from `terraform output`.
-bucket       = "argus-tfstate-123456789012-eu-central-1"
-key          = "bootstrap.tfstate"
-region       = "eu-central-1"
-encrypt      = true
-use_lockfile = true

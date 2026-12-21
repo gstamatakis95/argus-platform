@@ -1,4 +1,4 @@
-# Terraform for the stacks in platform/deploy/terraform (docs/24 section 6b, docs/25 section 2).
+# Terraform for the stacks in deploy/terraform (docs/24 section 6b, docs/25 section 2).
 #
 #   pull_request       fmt, validate and tflint of every stack, and the action-pin check. Plans of aws, cloudflare and
 #                      datadog run too once the repository variable ARGUS_CLOUD_READY is 'true', and only for pull
@@ -7,7 +7,7 @@
 #   workflow_dispatch  stack + action. plan runs with the read-only role argus-plan; apply runs in the environment prod
 #                      (required reviewer, deployments from main only) with argus-deploy, the only role that can write.
 #
-# The bootstrap stack is never run here: the owner applies it once from their machine (platform/tools/tf.sh).
+# The bootstrap stack is never run here: the owner applies it once from their machine (tools/tf.sh).
 #
 # Repository variables: ARGUS_CLOUD_READY, AWS_REGION, AWS_PLAN_ROLE_ARN, TF_STATE_BUCKET, TF_STATE_REGION,
 #   CLOUDFLARE_ACCOUNT_ID, and optionally TFVARS_AWS / TFVARS_CLOUDFLARE / TFVARS_DATADOG (non-personal tfvars text).
@@ -16,17 +16,17 @@
 # Environment prod: variable AWS_DEPLOY_ROLE_ARN; secrets CLOUDFLARE_API_TOKEN (edit), DD_API_KEY, DD_APP_KEY,
 #   CLOUDFLARE_DATADOG_TOKEN, and optionally TFVARS_<STACK>.
 #
-# Every action is pinned to a full commit SHA (platform/tools/check-action-pins.sh). The repository uses SHA-256 git
+# Every action is pinned to a full commit SHA (tools/check-action-pins.sh). The repository uses SHA-256 git
 # objects, which actions/checkout cannot fetch, so each job checks out with git (as .github/workflows/ci.yml does).
 name: terraform
 
 on:
   pull_request:
     paths:
-      - "platform/deploy/terraform/**"
-      - "platform/tools/check-terraform.sh"
-      - "platform/tools/check-action-pins.sh"
-      - "platform/tools/tf.sh"
+      - "deploy/terraform/**"
+      - "tools/check-terraform.sh"
+      - "tools/check-action-pins.sh"
+      - "tools/tf.sh"
       - ".github/workflows/terraform.yml"
   workflow_dispatch:
     inputs:
@@ -90,9 +90,9 @@ jobs:
         env:
           # tflint --init fetches its AWS ruleset from GitHub releases.
           GITHUB_TOKEN: ${{ github.token }}
-        run: platform/tools/check-terraform.sh --require
+        run: tools/check-terraform.sh --require
       - name: Every action pinned to a commit SHA
-        run: platform/tools/check-action-pins.sh
+        run: tools/check-action-pins.sh
 
   pr-plan:
     name: plan ${{ matrix.stack }}
@@ -151,7 +151,7 @@ jobs:
           DD_API_KEY: ${{ secrets.DD_API_KEY }}
           DD_APP_KEY: ${{ secrets.DD_APP_KEY_READ }}
         run: |
-          platform/tools/tf.sh "$STACK" plan \
+          tools/tf.sh "$STACK" plan \
             -var-file="$RUNNER_TEMP/public.tfvars" -var-file="$RUNNER_TEMP/private.tfvars" >> "$GITHUB_STEP_SUMMARY"
 
   dispatch-plan:
@@ -205,7 +205,7 @@ jobs:
           DD_API_KEY: ${{ secrets.DD_API_KEY }}
           DD_APP_KEY: ${{ secrets.DD_APP_KEY_READ }}
         run: |
-          platform/tools/tf.sh "$STACK" plan \
+          tools/tf.sh "$STACK" plan \
             -var-file="$RUNNER_TEMP/public.tfvars" -var-file="$RUNNER_TEMP/private.tfvars" >> "$GITHUB_STEP_SUMMARY"
 
   apply:
@@ -223,7 +223,7 @@ jobs:
       STACK: ${{ inputs.stack }}
       TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
       TF_STATE_REGION: ${{ vars.TF_STATE_REGION }}
-      # platform/tools/tf.sh refuses apply outside a job that declares this (with `environment: prod` above).
+      # tools/tf.sh refuses apply outside a job that declares this (with `environment: prod` above).
       ARGUS_DEPLOY_ENVIRONMENT: prod
       TF_ALLOW_DESTROY: ${{ inputs.allow_destroy && '1' || '0' }}
     steps:
@@ -264,7 +264,7 @@ jobs:
           DD_API_KEY: ${{ secrets.DD_API_KEY }}
           DD_APP_KEY: ${{ secrets.DD_APP_KEY }}
         run: |
-          platform/tools/tf.sh "$STACK" plan \
+          tools/tf.sh "$STACK" plan \
             -var-file="$RUNNER_TEMP/public.tfvars" -var-file="$RUNNER_TEMP/private.tfvars" >> "$GITHUB_STEP_SUMMARY"
-          platform/tools/tf.sh "$STACK" guard
-          platform/tools/tf.sh "$STACK" apply
+          tools/tf.sh "$STACK" guard
+          tools/tf.sh "$STACK" apply

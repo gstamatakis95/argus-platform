@@ -2,19 +2,19 @@
 #
 # The local stack (docs/24 section 6b, "Local parity") runs on kind with no cloud account: Postgres, OpenSearch,
 # SeaweedFS, the platform app, relay, worker, the migrate Job and the edge Worker under workerd, at
-# http://localhost:8787. Scripts and pinned tool versions: platform/deploy/local/ (versions.env).
+# http://localhost:8787. Scripts and pinned tool versions: deploy/local/ (versions.env).
 
 SHELL := /usr/bin/env bash
 .SHELLFLAGS := -eu -o pipefail -c
 .DEFAULT_GOAL := help
 
-LOCAL := platform/deploy/local
+LOCAL := deploy/local
 # The repository's virtualenv when there is one (uv sync --all-packages), else whatever python3 is on PATH.
 PY := $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 export PATH := $(CURDIR)/.argus/bin:$(PATH)
 export KUBECONFIG := $(CURDIR)/.argus/kubeconfig
 
-.PHONY: help up down smoke logs images kind-load deploy test-core test-platform ui-suites lint
+.PHONY: help up down smoke logs images kind-load deploy core-checkout test conformance lint
 
 help: ## List the targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z][a-z-]+:.*## / {printf "  \033[1m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -38,7 +38,7 @@ logs: ## Follow the logs of the app, relay, worker and edge (COMPONENT=app|relay
 	    -l 'app.kubernetes.io/component in (app,relay,worker,edge)'; \
 	fi
 
-images: ## Build argus/app and argus/edge (platform/deploy/images) from the repository root
+images: ## Build argus/app and argus/edge (deploy/images) from the repository root
 	$(LOCAL)/up.sh images
 
 kind-load: ## Load the built images and the pinned dependency images into the kind node
@@ -47,27 +47,33 @@ kind-load: ## Load the built images and the pinned dependency images into the ki
 deploy: ## helm upgrade --install into the existing kind cluster (no build), then wait
 	$(LOCAL)/up.sh deploy
 
-test-core: ## Core's test suite (pytest core/tests)
-	$(PY) -m pytest -q core/tests
+CORE_DIR := .argus/argus-core
+CORE_REF = $(shell $(PY) -c "import tomllib,re; d=tomllib.load(open('pyproject.toml','rb'))['project']['dependencies']; print(re.search(r'argus-core.*/archive/(?:refs/tags/)?([^/]+)\.tar\.gz', ' '.join(d)).group(1))")
 
-test-platform: ## The platform's tests (pytest platform/tests; ARGUS_TEST_PG_URL / ARGUS_TEST_OS_URL for the adapters)
-	$(PY) -m pytest -q platform/tests
+core-checkout: ## Check out argus-core at the release pyproject.toml pins into .argus/argus-core (its tests and boundary check)
+	@git init -q $(CORE_DIR)
+	@git -C $(CORE_DIR) fetch -q --depth 1 https://github.com/gstamatakis95/argus-core.git $(CORE_REF)
+	@git -C $(CORE_DIR) checkout -q --force --detach FETCH_HEAD
 
-ui-suites: ## The 11 workbench browser suites (tools/ui-suites.sh; needs Node and Playwright, see the script)
-	tools/ui-suites.sh
+test: ## The platform's tests (ARGUS_TEST_PG_URL / ARGUS_TEST_OS_URL for the adapters)
+	$(PY) -m pytest -q tests
+
+conformance: core-checkout ## The pinned argus-core suite on Postgres and OpenSearch (ONTOSVC_MEMORY_STORE_URL, ONTOSVC_SEARCH_URL)
+	cd $(CORE_DIR) && $(abspath $(PY)) -m pytest -q tests
 
 lint: ## Boundary check, ruff, the Helm chart, the shell scripts and the edge Worker (Biome)
-	$(PY) tools/check_boundary.py
+	$(MAKE) -s core-checkout
+	$(PY) $(CORE_DIR)/tools/check_boundary.py src/ontoplatform
 	@# ruff: syntax errors and undefined names only (the repository has no ruff configuration of its own yet)
-	@if command -v ruff >/dev/null 2>&1; then ruff check --select E9,F63,F7,F82 core/src platform/src; \
-	  elif [ -x .venv/bin/ruff ]; then .venv/bin/ruff check --select E9,F63,F7,F82 core/src platform/src; \
+	@if command -v ruff >/dev/null 2>&1; then ruff check --select E9,F63,F7,F82 src; \
+	  elif [ -x .venv/bin/ruff ]; then .venv/bin/ruff check --select E9,F63,F7,F82 src; \
 	  else echo "ruff not installed: skipped"; fi
 	$(LOCAL)/up.sh tools
-	helm lint platform/deploy/charts/argus -f platform/deploy/charts/argus/values-local.yaml --set images.app.tag=lint
-	helm template argus platform/deploy/charts/argus -f platform/deploy/charts/argus/values-aws.yaml \
+	helm lint deploy/charts/argus -f deploy/charts/argus/values-local.yaml --set images.app.tag=lint
+	helm template argus deploy/charts/argus -f deploy/charts/argus/values-aws.yaml \
 	  --set images.app.repository=registry.invalid/argus-app --set images.app.tag=lint \
 	  --set queueUrl=https://queue.invalid >/dev/null
-	bash -n $(LOCAL)/*.sh platform/deploy/images/edge-entrypoint.sh
-	@if command -v shellcheck >/dev/null 2>&1; then shellcheck -x -P SCRIPTDIR $(LOCAL)/*.sh platform/deploy/images/edge-entrypoint.sh; \
+	bash -n $(LOCAL)/*.sh deploy/images/edge-entrypoint.sh
+	@if command -v shellcheck >/dev/null 2>&1; then shellcheck -x -P SCRIPTDIR $(LOCAL)/*.sh deploy/images/edge-entrypoint.sh; \
 	  else echo "shellcheck not installed: skipped"; fi
-	@if [ -d platform/edge/node_modules ]; then cd platform/edge && pnpm run lint; else echo "platform/edge: pnpm install first (skipped)"; fi
+	@if [ -d edge/node_modules ]; then cd edge && pnpm run lint; else echo "edge: pnpm install first (skipped)"; fi

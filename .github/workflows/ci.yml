@@ -1,10 +1,8 @@
-# CI for the two areas of the repository (docs/24 section 3).
+# CI for argus-platform.
 #
-#   core      installs core/ ALONE (no platform package), checks the core/platform boundary, runs the suite, the contract
-#             snapshots (contracts/) and the offline release gates. Proves the lab runs without the platform.
-#   ui        the 11 workbench browser suites, each against a fresh `ontosvc demo` (Playwright, Chromium).
-#   platform  the adapters (Postgres, OpenSearch), API and MCP against real services, then the core suite on them.
-#   edge      the Cloudflare Worker in platform/edge: typecheck, lint, tests in workerd, dry-run bundle.
+#   platform  boundary check, the adapters (Postgres, OpenSearch), API, MCP and configuration tests against real
+#             services, then the test suite of the argus-core release pyproject.toml pins, on those services.
+#   edge      the Cloudflare Worker in edge/: typecheck, lint, tests in workerd, dry-run bundle.
 #   docs      D2 diagrams and charts are current (tools/diagrams.py).
 #
 # The repository uses SHA-256 object ids. actions/checkout initialises a SHA-1 repository and cannot fetch from it
@@ -17,60 +15,6 @@ on:
 permissions:
   contents: read
 jobs:
-  core:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out (SHA-256 repository)
-        env:
-          TOKEN: ${{ github.token }}
-        run: |
-          git init --object-format=sha256 .
-          git remote add origin "https://github.com/${{ github.repository }}.git"
-          git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" fetch --depth 1 origin "${{ github.ref }}"
-          git checkout --detach FETCH_HEAD
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
-        with: {python-version: "3.12"}
-      - name: Boundary (core never imports platform; routes only in the lab router; platform uses public modules)
-        run: python tools/check_boundary.py
-      - run: pip install -e "core[dev,claude,report]"
-      - name: Core alone (the platform package must not be installed here)
-        run: "! python -c 'import ontoplatform'"
-      - run: pytest -q core/tests
-      # Offline release gates on the synthetic set: fails on any hard gate or on a regression against the committed results.
-      - run: ontosvc eval --domain saas_support --split test --out /tmp/eval --baseline eval_results/saas_support-test-heuristic.json
-      - run: ontosvc eval --domain insurance_claims --split test --out /tmp/eval --baseline eval_results/insurance_claims-test-heuristic.json
-      # Entity resolution, contradiction handling and summaries on the planted scenario (no model call).
-      - run: ontosvc eval-knowledge
-      # Two time axes: history is never lost, the past is reproducible, arrival order does not matter (no model call).
-      - run: ontosvc eval-temporal --out /tmp/eval --strict
-      # Active review order against the fixed queue with a simulated reviewer on held-out synthetic corpora (no model call).
-      # A4 (calibration of what is left unchecked, noisy worlds) is a known failure: 0.060 against <= 0.05 now that runs
-      # are reproducible (it used to pass or fail with thread timing). Reported in the output; see docs/21 "Known gaps".
-      - run: ontosvc eval-active --out /tmp/eval --strict --known-fail A4
-
-  ui:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out (SHA-256 repository)
-        env:
-          TOKEN: ${{ github.token }}
-        run: |
-          git init --object-format=sha256 .
-          git remote add origin "https://github.com/${{ github.repository }}.git"
-          git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" fetch --depth 1 origin "${{ github.ref }}"
-          git checkout --detach FETCH_HEAD
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
-        with: {python-version: "3.12"}
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
-        with: {node-version: "22"}
-      - run: pip install -e "core[dev]"
-      - name: Playwright with Chromium
-        run: |
-          mkdir -p /tmp/node-tools && cd /tmp/node-tools && npm init -y >/dev/null && npm install --no-audit --no-fund playwright@1
-          npx playwright install --with-deps chromium
-      - run: tools/ui-suites.sh
-        env: {NODE_PATH: /tmp/node-tools/node_modules, UI_SHOTS: /tmp/ui-shots}
-
   platform:
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -100,22 +44,33 @@ jobs:
           git checkout --detach FETCH_HEAD
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with: {python-version: "3.12"}
-      - run: pip install -e "core[dev,claude,report]" -e "platform[dev]"
+      - name: argus-core at the pinned release (its tests and boundary check)
+        run: |
+          ref=$(python -c "import tomllib,re; d=tomllib.load(open('pyproject.toml','rb'))['project']['dependencies']; print(re.search(r'argus-core.*/archive/(?:refs/tags/)?([^/]+)\.tar\.gz', ' '.join(d)).group(1))")
+          git init -q /tmp/argus-core
+          git -C /tmp/argus-core fetch -q --depth 1 https://github.com/gstamatakis95/argus-core.git "$ref"
+          git -C /tmp/argus-core checkout -q --detach FETCH_HEAD
+          echo "ARGUS_CORE_REF=$ref" >> "$GITHUB_ENV"
+      - name: Boundary (the platform imports only argus-core's public modules)
+        run: python /tmp/argus-core/tools/check_boundary.py src/ontoplatform
+      - run: pip install -e ".[dev,aws]"
       - name: A plain Postgres role for the app (superusers skip row-level security)
         run: |
           psql postgresql://argus:argus@localhost:5432/argus -v ON_ERROR_STOP=1 \
             -c "CREATE ROLE argus_app LOGIN PASSWORD 'argus_app' NOSUPERUSER NOBYPASSRLS" \
             -c "GRANT CREATE, CONNECT ON DATABASE argus TO argus_app" -c "GRANT ALL ON SCHEMA public TO argus_app"
-      - name: Platform tests (adapters against Postgres and OpenSearch, API, MCP)
-        run: pytest -q platform/tests
-        # the platform turns Datadog on by default; tests run without it (test_observability.py checks the sink)
-        env: {ARGUS_TELEMETRY: none}
-      - name: Conformance (the whole core suite with every store in Postgres and every index in OpenSearch)
+      - name: Platform tests (adapters against Postgres and OpenSearch, API, MCP, configuration)
+        run: pytest
+      - name: Source event schema is argus-core's
+        run: diff -u /tmp/argus-core/contracts/source-event.schema.json contracts/source-event.schema.json
+      - name: Conformance (the pinned argus-core suite with every store in Postgres and every index in OpenSearch)
+        working-directory: /tmp/argus-core
         env:
           ONTOSVC_MEMORY_STORE_URL: postgresql://argus_app:argus_app@localhost:5432/argus
           ONTOSVC_SEARCH_URL: opensearch+http://localhost:9200
-          ARGUS_TELEMETRY: none
-        run: pytest -q core/tests
+        run: |
+          python -c "import ontosvc, sys; assert '/tmp/argus-core' not in ontosvc.__file__, ontosvc.__file__"
+          pytest -q tests
 
   edge:
     runs-on: ubuntu-latest
@@ -129,13 +84,13 @@ jobs:
           git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" fetch --depth 1 origin "${{ github.ref }}"
           git checkout --detach FETCH_HEAD
       - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d  # v6.1.1
-        with: {package_json_file: platform/edge/package.json}
+        with: {package_json_file: edge/package.json}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with: {node-version: "22"}
       - run: pnpm install --frozen-lockfile
-        working-directory: platform/edge
+        working-directory: edge
       - run: pnpm run check
-        working-directory: platform/edge
+        working-directory: edge
 
   docs:
     runs-on: ubuntu-latest

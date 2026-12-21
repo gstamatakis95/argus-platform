@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# Smoke test of the local stack through the edge Worker on http://localhost:8787 (run by `make up`; `make smoke`).
+#
+#  1. GET /healthz              the edge itself (does not call the origin)
+#  2. GET /health               through the edge to the app (core's health: store and search engine)
+#  3. GET /                     the workbench HTML, served by the edge's static assets
+#  4. the migrate Job completed (ontoplatform migrate)
+#  5. POST /documents           a small document through the edge with the local EDGE_API_TOKEN
+#  6. OpenSearch has it         queried directly in the OpenSearch pod, without the API (so the relay put it there:
+#                               Postgres -> outbox -> relay -> OpenSearch); then the relay's log shows the apply
+#  7. GET /search?q=...         through the edge: the API finds it, engine opensearch
+#  8. SeaweedFS                 an S3 put/get with the local keys, from the app pod (boto3)
+#  9. the local queue            POST {ARGUS_QUEUE_URL}/messages/pull with ARGUS_QUEUE_TOKEN, as the worker does
+# Exits non-zero at the first failed check.
+# shellcheck source=deploy/local/lib.sh source-path=SCRIPTDIR
+. "$(dirname "$0")/lib.sh"
+
+pass() { printf '  \033[1;32mok\033[0m  %s\n' "$*"; }
+fail() { printf '  \033[1;31mFAIL\033[0m %s\n' "$*"; exit 1; }
+http() { curl -sS --noproxy '*' --max-time 30 "$@"; }
+
+log "smoke test against $EDGE_URL (namespace $NAMESPACE)"
+token="$(secret_value EDGE_API_TOKEN)"
+[ -n "$token" ] || fail "no EDGE_API_TOKEN in secret $SECRET_NAME"
+
+# 1. the edge
+body="$(http "$EDGE_URL/healthz")" || fail "GET /healthz: edge not reachable"
+case "$body" in *ok*) pass "GET /healthz (edge): $body" ;; *) fail "GET /healthz: $body" ;; esac
+
+# 2. through the edge to the app
+code="$(http -o /tmp/argus-smoke-health.json -w '%{http_code}' "$EDGE_URL/health")" || fail "GET /health failed"
+[ "$code" = 200 ] || fail "GET /health through the edge: HTTP $code $(cat /tmp/argus-smoke-health.json)"
+pass "GET /health (edge -> app): $(head -c 300 /tmp/argus-smoke-health.json)"
+
+# 3. the workbench UI
+html="$(http "$EDGE_URL/")" || fail "GET / failed"
+if grep -qi '<html' <<<"$html" && ! grep -q 'Workbench UI not synced' <<<"$html"; then
+  pass "GET / (workbench HTML, $(printf '%s' "$html" | wc -c | tr -d ' ') bytes: $(printf '%s' "$html" | grep -o '<title>[^<]*</title>' | head -1))"
+else
+  fail "GET / did not return the workbench HTML"
+fi
+
+# 4. the migration
+succeeded="$(kc get job "$RELEASE-migrate" -o jsonpath='{.status.succeeded}' 2>/dev/null || true)"
+[ "${succeeded:-0}" -ge 1 ] || fail "job/$RELEASE-migrate has not completed"
+pass "job/$RELEASE-migrate completed: $(kc logs job/"$RELEASE-migrate" -c migrate 2>/dev/null | tr -d '\n ' | head -c 200)"
+
+# 5. a document through the edge
+word="smokeword$(LC_ALL=C tr -dc '[:lower:]' < /dev/urandom | head -c 10 || true)"
+ref="smoke-$word"
+doc="$(printf '{"format":"transcript_text","ref":"%s","title":"Smoke %s","content":"Alice: The %s project ships on Friday.\\nBob: Then the %s review is on Thursday."}' "$ref" "$word" "$word" "$word")"
+t0="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+code="$(http -o /tmp/argus-smoke-post.json -w '%{http_code}' -X POST "$EDGE_URL/documents" \
+  -H "authorization: Bearer $token" -H 'content-type: application/json' --data "$doc")" || fail "POST /documents failed"
+[ "$code" = 201 ] || fail "POST /documents through the edge: HTTP $code $(cat /tmp/argus-smoke-post.json)"
+pass "POST /documents (edge -> app -> Postgres): $(cat /tmp/argus-smoke-post.json)"
+code="$(http -o /dev/null -w '%{http_code}' -X POST "$EDGE_URL/documents" -H 'content-type: application/json' --data "$doc")"
+[ "$code" = 401 ] || fail "POST /documents without the token answered $code, not 401"
+pass "POST /documents without the token is refused (401)"
+
+# 6. the relay carried it into OpenSearch (asked directly, so no search-time refresh by the API is involved)
+found=""
+for _ in $(seq 1 30); do
+  n="$(kc exec statefulset/"$RELEASE"-opensearch -- curl -s "http://127.0.0.1:9200/argus-*/_search?q=$word&size=0" \
+       | python3 -c 'import json, sys; print(json.load(sys.stdin)["hits"]["total"]["value"])' 2>/dev/null || true)"
+  if [ "${n:-0}" -gt 0 ]; then found="$n"; break; fi
+  sleep 1
+done
+[ -n "$found" ] || fail "OpenSearch has no document with '$word' after 30 s (relay not following the outbox?)"
+pass "OpenSearch holds $found search documents with '$word' (written by the relay)"
+relay_line=""
+for _ in $(seq 1 10); do
+  relay_line="$(kc logs deployment/"$RELEASE"-relay -c relay --since-time "$t0" 2>/dev/null | grep -E '^\{"msg": ?"(applied|first build)"' | tail -1 || true)"
+  [ -n "$relay_line" ] && break
+  sleep 1
+done
+[ -n "$relay_line" ] || fail "the relay logged no apply since the POST (kubectl -n $NAMESPACE logs deploy/$RELEASE-relay)"
+restarts="$(kc get pods -l app.kubernetes.io/component=relay -o jsonpath='{.items[0].status.containerStatuses[0].restartCount}')"
+pass "relay applied it (restarts: ${restarts:-?}): $relay_line"
+
+# 7. search through the edge
+code="$(http -o /tmp/argus-smoke-search.json -w '%{http_code}' -H "authorization: Bearer $token" "$EDGE_URL/search?q=$word&limit=5")"
+[ "$code" = 200 ] || fail "GET /search: HTTP $code $(head -c 300 /tmp/argus-smoke-search.json)"
+grep -q "$word" /tmp/argus-smoke-search.json || fail "GET /search did not find '$word': $(head -c 500 /tmp/argus-smoke-search.json)"
+engine="$(http -H "authorization: Bearer $token" "$EDGE_URL/search/status" \
+          | python3 -c 'import json, sys; print(json.load(sys.stdin).get("engine", ""))' 2>/dev/null || true)"
+[ "$engine" = opensearch ] || fail "search engine is '$engine', not opensearch"
+pass "GET /search?q=$word (edge -> app -> OpenSearch) found it; engine: $engine"
+
+# 8. SeaweedFS (S3 for R2)
+s3="$(kc exec deployment/"$RELEASE"-app -c app -- python -c "
+import boto3
+s3 = boto3.client('s3')
+s3.put_object(Bucket='argus-raw-local', Key='smoke/$word.txt', Body=b'$word')
+print(s3.get_object(Bucket='argus-raw-local', Key='smoke/$word.txt')['Body'].read().decode())
+s3.delete_object(Bucket='argus-raw-local', Key='smoke/$word.txt')" 2>&1)" || fail "SeaweedFS S3 put/get failed: $s3"
+[ "$s3" = "$word" ] || fail "SeaweedFS returned '$s3'"
+pass "SeaweedFS S3 put/get/delete in bucket argus-raw-local"
+
+# 9. the local queue the worker pulls (the edge's QueueBuffer), from inside the cluster with the worker's settings
+q="$(kc exec deployment/"$RELEASE"-app -c app -- python -c "
+import json, os, httpx
+r = httpx.post(os.environ['ARGUS_QUEUE_URL'] + '/messages/pull', json={'batch_size': 1, 'visibility_timeout_ms': 1000},
+               headers={'authorization': 'Bearer ' + os.environ['ARGUS_QUEUE_TOKEN']}, timeout=10)
+b = r.json()
+print(r.status_code, b.get('success'), b.get('result', {}).get('message_backlog_count'))" 2>&1)" || fail "queue pull failed: $q"
+case "$q" in "200 True "*) pass "queue pull at \$ARGUS_QUEUE_URL (edge QueueBuffer): HTTP 200, backlog ${q##* }" ;;
+  *) fail "queue pull: $q" ;; esac
+
+# The worker is reported, not checked: ontoplatform.ingest.worker is still being written.
+worker="$(kc get pods -l app.kubernetes.io/component=worker --no-headers 2>/dev/null | awk '{print $2, $3, "restarts=" $4}' | head -1)"
+printf '  --  worker pod: %s\n' "${worker:-none}"
+rm -f /tmp/argus-smoke-*.json
+log "smoke: all checks passed"

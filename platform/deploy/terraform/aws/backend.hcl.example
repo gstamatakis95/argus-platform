@@ -1,6 +1,0 @@
-# Copy to backend.hcl (git-ignored), or let platform/tools/tf.sh build the same from TF_STATE_BUCKET / TF_STATE_REGION.
-bucket       = "argus-tfstate-123456789012-eu-central-1"
-key          = "aws.tfstate"
-region       = "eu-central-1"
-encrypt      = true
-use_lockfile = true

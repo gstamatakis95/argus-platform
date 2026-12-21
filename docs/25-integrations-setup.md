@@ -1,5 +1,7 @@
 # Setting up GitHub, AWS, Cloudflare and Datadog, AWS Organizations, the rename to argus, and keeping the repository ready to open-source
 
+> **Two repositories since 21 December 2026.** `core/` became [argus-core](https://github.com/gstamatakis95/argus-core) (package `ontosvc`, released as tags) and `platform/` became this repository's root (`src/`, `edge/`, `deploy/`, `tools/`). Paths below that start with `core/` or `platform/` are from before the split; the boundary, the interfaces and their checks are unchanged (the boundary check and the conformance suite now run against the pinned core release).
+
 Status: plan only, 21 December 2026. Nothing has been created in any account. This doc lists, for each of the four services, what George does by hand once, what Terraform does, and where every secret lives. The hosting design it serves is [24](24-core-and-platform.md) section 6.
 
 George's rule (21 December 2026): the GitHub repository holds all state (docs, infrastructure as code, code and the rest) and is ready to be open-sourced.
@@ -84,7 +86,7 @@ George asked (21 December 2026) to carry over at least the Datadog integrations 
 | --- | --- | --- |
 | **Cloudflare integration** (`datadog_integration_cloudflare_account`, Workers request, error, CPU and wall-time metrics), with a read-only token made by Terraform (`argus-datadog-cloudflare`) | **keep**; add zone, DNS and WAF metrics once there is a domain (none yet, like argus) | datadog stack; the token is made by the cloudflare stack and passed through state, so no person handles it |
 | **Workers Logpush** (`workers_trace_events` to the EU logs intake, one job per environment) | **keep**; HTTP request and firewall event datasets follow once there is a zone | cloudflare stack, `cloudflare_logpush_job` |
-| **Cloudflare platform metrics collector** (`argus.cf.*`: R2, Durable Objects, Queues, AI Gateway, KV and Logpush health from Cloudflare's GraphQL analytics, run on a cron Worker) | **keep**, cut to what we use (R2, Durable Objects, Queues, AI Gateway) | copied from argus `apps/gateway/src/cfmetrics/` into `platform/edge/` |
+| **Cloudflare platform metrics collector** (`argus.cf.*`: R2, Durable Objects, Queues, AI Gateway, KV and Logpush health from Cloudflare's GraphQL analytics, run on a cron Worker) | **keep**, cut to what we use (R2, Durable Objects, Queues, AI Gateway) | copied from argus `apps/gateway/src/cfmetrics/` into `edge/` |
 | **OTLP telemetry** (traces, metrics, logs from the services and the Worker) | **adapt**: `ddtrace` in the Python app through the Agent; the Worker sends traces to the OTLP intake | APM, profiling and logs on the k3s node |
 | **LLM Observability** with three custom evaluations | **keep and extend**: every Claude call, plus our eval gates (precision, ECE) as custom evaluations | `DD_LLMOBS_ENABLED`; evaluations submitted from the eval runs |
 | **RUM and Session Replay** (`datadog_rum_application`, inputs masked), Product Analytics funnels | **keep** for the workbench | datadog stack; the RUM client token is public by design and goes in the Worker's config |
@@ -146,7 +148,7 @@ George's personal account becomes the **management account** of a new AWS Organi
 | --- | --- | --- |
 | 1 | George, console, once | Turn on AWS Organizations in the personal account (all features). Make sure root has MFA and no access keys. |
 | 2 | George, console, once | Turn on IAM Identity Center (in the home region) with its built-in directory, create his user with MFA, and give himself `AdministratorAccess` on the management account. From now on he signs in through Identity Center, not as root. |
-| 3 | George, from his machine, once | Run the **`org` stack** (`platform/deploy/terraform/org/`) with his Identity Center session. It creates the OUs, the member account `argus-dev` (and later `argus-prod`), the SCPs, the permission sets, the organisation trail, and a Budget per account. |
+| 3 | George, from his machine, once | Run the **`org` stack** (`deploy/terraform/org/`) with his Identity Center session. It creates the OUs, the member account `argus-dev` (and later `argus-prod`), the SCPs, the permission sets, the organisation trail, and a Budget per account. |
 | 4 | George, from his machine, once | Run the **bootstrap stack** in `argus-dev` through the organisation's `OrganizationAccountAccessRole`. From then on CI applies everything else. |
 | 5 | George, console | Turn on Bedrock model access for the Claude models in `argus-dev`. |
 

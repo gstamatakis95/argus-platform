@@ -1,74 +1,48 @@
-# Argus
+# Argus platform
 
-**Turn calls, documents and wiki pages into a living knowledge graph that your team can correct.**
+The hosted, multi-tenant service around [argus-core](https://github.com/gstamatakis95/argus-core): the same workbench, API and agent tools, served to many teams from Cloudflare and AWS, observed in Datadog. argus-core is the library, the lab and the UI, and runs alone; this repository pins one of its releases (`pyproject.toml`) and adds everything a hosted service needs.
 
-Agents read your sources, work out the ontology (the kinds of things, their properties and how they relate), and fill it with facts. Each fact points back to the sentence it came from. Nothing waits for a person: results are usable straight away, and people fix them whenever they have time. Every correction is locked against the agents and teaches them, so the same mistake is not made twice.
+[![Diagram: the runtime, from the edge to Postgres and OpenSearch](docs/diagrams/platform-readme/01-runtime.svg)](docs/diagrams/platform-readme/01-runtime.d2)
 
-![The graph of a sample knowledge base in the workbench](docs/img/workbench/graph-whole.png)
+## What is here
 
-## What you get
+| Path | What |
+| --- | --- |
+| `src/ontoplatform/adapters/postgres.py` | Store backend for `postgresql://` URLs (entry point `ontosvc.backends`): row-level security per tenant and namespace, `_ord` insertion order, recursive-CTE fact paths |
+| `src/ontoplatform/adapters/opensearch.py` | Search index for `opensearch+http(s)://` URLs (entry point `ontosvc.search_indexes`): shared indexes routed by tenant and filtered by namespace, kNN (Lucene HNSW, cosine), SigV4 with `?aws=<region>` |
+| `src/ontoplatform/api/` | `ontoplatform api`: core's workbench and API behind auth (edge shared secret or bearer token), JSON access log, MCP at `/mcp`, `/healthz`, `/readyz` |
+| `src/ontoplatform/relay.py` | `ontoplatform relay`: follows the version log (the outbox) into OpenSearch |
+| `src/ontoplatform/ingest/` | `ontoplatform worker`: Cloudflare Queues pull consumer; dispatches each event to the handler for its `source` (entry point group `ontoplatform.sources`) |
+| `src/ontoplatform/observability/` | The Datadog sink of core's telemetry port: APM, LLM Observability, metrics, logs, RUM. On by default |
+| `edge/` | Cloudflare Worker (TypeScript): serves the workbench UI, checks auth, forwards to the app: see [edge/README.md](edge/README.md) |
+| `deploy/charts/argus/` | Helm chart (local kind) |
+| `deploy/local/` | `make up` / `make down` / `make smoke`: kind cluster with Postgres, OpenSearch, SeaweedFS, the edge in workerd, optional Datadog Agent |
+| `deploy/terraform/` | bootstrap, org, aws, cloudflare, datadog stacks: see [deploy/terraform/README.md](deploy/terraform/README.md) |
+| `docs/` | The design overview, the core/platform design, integrations, observability: [docs/README.md](docs/README.md) |
 
-- **An ontology that builds itself.** Classes, relations, attributes and constraints are discovered from the text, with or without a seed schema.
-- **Facts with receipts.** Every fact keeps the exact quote, speaker and source it came from.
-- **Two kinds of time.** Every fact records when it was true in the world and when we learned it. You can ask "what was true in March?" and "what did we believe on 1 April?".
-- **A workbench for people.** Browse, search, edit, merge and review. The review queue learns from every verdict.
-- **Answers in plain words.** The Ask screen answers questions using only facts on record, and quotes the source sentence for each one.
-- **Standards and exports.** Align the ontology to schema.org and FIBO, then export OWL, SHACL, LinkML, JSON Schema or JSON-LD. Agents can use it as MCP tools.
+## Run it locally
 
-<table>
-<tr>
-<td width="50%"><img src="docs/img/ask/02-a-day-in-the-world.png" alt="Ask screen"><br><b>Ask</b>: cited answers on both time axes</td>
-<td width="50%"><img src="docs/img/timeline/timeline-world.png" alt="Timeline screen"><br><b>Timeline</b>: replay the graph as it was, and as we knew it</td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/img/drop/02-progress.png" alt="Dropping files"><br><b>Drop files</b>: PDF, Word, slides, Markdown, HTML are read and extracted in the background</td>
-<td width="50%"><img src="docs/img/workbench/entity.png" alt="Entity page"><br><b>Entity page</b>: every fact with its quote and review status</td>
-</tr>
-</table>
-
-## How it works
-
-[![Diagram: How it works](docs/diagrams/readme/01-works.svg)](docs/diagrams/readme/01-works.d2)
-
-## Try it in two minutes
-
-You need Python 3.11 or newer. No API key and no database are required: the demo uses an offline extraction backend and an embedded SQLite file.
-
-```bash
-git clone https://github.com/gstamatakis95/argus && cd argus
-python -m venv .venv && . .venv/bin/activate
-pip install -e core
-ontosvc demo            # loads sample calls and pages, runs both agents, opens http://127.0.0.1:8000
+```sh
+pip install -e ".[dev]"          # installs the pinned argus-core release too
+make up                          # kind: Postgres, OpenSearch, the app, relay, worker and the edge, on http://localhost:8787
+make smoke
 ```
 
-Then drag your own files onto the window, or feed it a folder:
+## Run the tests
 
-```bash
-ontosvc ingest path/to/transcripts-or-pages   # .json .vtt .srt .txt .md .html .pdf .docx .pptx
-ontosvc discover && ontosvc populate
-ontosvc lab
+```sh
+docker run -d --name pg -p 5432:5432 -e POSTGRES_USER=argus -e POSTGRES_PASSWORD=argus mirror.gcr.io/library/postgres:17.12
+docker run -d --name os -p 9200:9200 -e discovery.type=single-node -e DISABLE_SECURITY_PLUGIN=true \
+  mirror.gcr.io/opensearchproject/opensearch:3.10.1
+ARGUS_TEST_PG_URL=postgresql://argus:argus@localhost:5432/argus ARGUS_TEST_OS_URL=opensearch+http://localhost:9200 pytest
+make conformance                 # the pinned argus-core suite with every store in Postgres and every index in OpenSearch
 ```
 
-To use Claude for extraction, run `pip install -e "core[claude]"` and set `ONTOSVC_BACKEND=claude` with your Anthropic credentials. Vertex and Bedrock also work. Spend is capped by `ONTOSVC_BUDGET_USD`. See [Running with Claude](docs/usage.md#running-with-claude).
-
-## How good is it
-
-Scores so far come from synthetic gold data and five public benchmarks, not from real customer calls. On synthetic data with the Claude backend, every hard release gate passes and strict triple F1 is 0.99 to 1.00. On public benchmarks, zero-shot results match or beat the published baselines on Text2KGBench (0.42 against 0.30) and Re-DocRED (0.27 against 0.19). Details: [evaluation report](docs/05-evaluation-report.md) and [public benchmarks](docs/07-public-benchmarks.md).
+Use a role without `SUPERUSER` or `BYPASSRLS` for the conformance run, or row-level security is not exercised (CI creates `argus_app`). CI runs all of it: [.github/workflows/ci.yml](.github/workflows/ci.yml).
 
 ## Status
 
-The service, the workbench and the evaluations above are built and tested. Today the code stores data in SQLite or Neo4j. The planned production setup is Postgres with OpenSearch, run locally on Kubernetes and hosted on AWS. That work is planned, not built: see the [design overview](docs/00-design-overview.md).
-
-## Learn more
-
-| | |
-| --- | --- |
-| [Design overview](docs/00-design-overview.md) | The current architecture, with diagrams: start here |
-| [Docs index](docs/README.md) | Every design note, from the algorithm survey to each feature |
-| [Workbench](docs/06-workbench.md) | The screens, and how corrections feed back to the agents |
-| [Bitemporal model](docs/13-bitemporal.md) | Valid time and transaction time on every fact |
-| [Commands and settings](docs/usage.md) | Every CLI command, the review API, evaluations, Claude and cloud credentials, code layout |
-| [Implementation](docs/04-implementation.md) | CLI commands, backends, settings, what is not built |
+Built and tested: the adapters with tenancy enforced in Postgres and OpenSearch, the API and MCP, the relay and worker, the edge Worker, the local stack, the Datadog sink and dashboards, and Terraform for every stack (validated offline, AWS organization applied). Being built next, all in Terraform: Google sign-in through Cognito, bring-your-own-key model calls with a per-tenant spend ledger, MCP through Bedrock AgentCore Gateway, rate limits and Turnstile on Cloudflare, Bedrock embeddings, feature flags through OpenFeature, presigned S3 uploads, and the app on ECS Fargate. See the [design overview](docs/00-design-overview.md).
 
 ## License
 

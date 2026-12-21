@@ -1,6 +1,8 @@
 # One repository, two areas: `core/` for the logic and the lab, `platform/` for the service, hosted on Cloudflare and AWS, observed with Datadog
 
-Status, 21 December 2026: **M1 and M2 are built** (the code is in `core/` and `platform/`, routes live in `ontosvc/lab/http/`, the agent tools are a registry in `ontosvc/agent_tools.py`, Neo4j is deleted, the store and search ports take adapters through entry points, `tools/check_boundary.py` and the `core` CI job enforce the boundary, and `contracts/` holds the I3, I4 and I5 snapshots). The edge Worker (`platform/edge/`) and the Terraform stacks (`platform/deploy/terraform/`) are written and tested offline; nothing is deployed. The plan below is unchanged otherwise. Deviation: `data/`, `eval_results/` and `scripts/` stay at the repository root, because the commands and many docs use those paths.
+> **Two repositories since 21 December 2026.** `core/` became [argus-core](https://github.com/gstamatakis95/argus-core) (package `ontosvc`, released as tags) and `platform/` became this repository's root (`src/`, `edge/`, `deploy/`, `tools/`). Paths below that start with `core/` or `platform/` are from before the split; the boundary, the interfaces and their checks are unchanged (the boundary check and the conformance suite now run against the pinned core release).
+
+Status, 21 December 2026: **M1 and M2 are built** (the code is in `core/` and `platform/`, routes live in `ontosvc/lab/http/`, the agent tools are a registry in `ontosvc/agent_tools.py`, Neo4j is deleted, the store and search ports take adapters through entry points, `tools/check_boundary.py` and the `core` CI job enforce the boundary, and `contracts/` holds the I3, I4 and I5 snapshots). The edge Worker (`edge/`) and the Terraform stacks (`deploy/terraform/`) are written and tested offline; nothing is deployed. The plan below is unchanged otherwise. Deviation: `data/`, `eval_results/` and `scripts/` stay at the repository root, because the commands and many docs use those paths.
 
 ## What George decided
 
@@ -58,7 +60,7 @@ Today `ontosvc` mixes three layers. Domain modules such as `alerts.py`, `team.py
 
 | Today | Becomes | Area |
 | --- | --- | --- |
-| `ontology.py`, `discovery.py`, `population.py`, `extraction.py`, `resolution.py`, `consensus.py`, `contradiction.py`, `dedupe.py`, `cascade.py`, `bitemporal.py`, `temporal.py`, `asktime.py`, `values.py`, `validate.py`, `summaries.py`, `active.py`, `ask.py`, `export.py`, `align/` (minus `api.py`), `text.py`, `files.py`, `ingest.py`, `backends/` | the same modules, moved to `core/src/ontosvc/` | core |
+| `ontology.py`, `discovery.py`, `population.py`, `extraction.py`, `resolution.py`, `consensus.py`, `contradiction.py`, `dedupe.py`, `cascade.py`, `bitemporal.py`, `temporal.py`, `asktime.py`, `values.py`, `validate.py`, `summaries.py`, `active.py`, `ask.py`, `export.py`, `align/` (minus `api.py`), `text.py`, `files.py`, `ingest.py`, `backends/` | the same modules, moved to `argus-core src/ontosvc/` | core |
 | `service.py` | the use-case layer that the lab router, the CLI, the agent tools and the platform all call | core |
 | route code inside `alerts.py`, `team.py`, `knowledge.py`, `explore.py`, `temporal_api.py`, `timeline_api.py`, `uploads.py`, `align/api.py`, `search/api.py`, `api.py` | moved out of the domain modules into one package, `ontosvc/lab/http/`: thin handlers over `Service`, no auth | core |
 | `static/` (the workbench) | unchanged, shipped as package data | core |
@@ -68,7 +70,7 @@ Today `ontosvc` mixes three layers. Domain modules such as `alerts.py`, `team.py
 | `search/core.py`, `search/graph.py`, `search/project.py`, `search/embed.py` | the `SearchIndex` Protocol and the in-memory index stay; the Neo4j index goes; the OpenSearch index is new (the old ES document builders from PRs 11 and 13 are in git history at `629e69b`) | both |
 | `cli.py` | lab commands stay (`lab`, `ingest`, `run`, `eval*`, `demo`); `serve` becomes `lab` (local only); production commands go to an `ontoplatform` CLI | both |
 | `evals/` | stays | core |
-| `Dockerfile`, `docker-compose.yml` | a dev-only compose file for the lab stays in core; the production images, the Helm chart and Terraform go to `platform/deploy/` | both |
+| `Dockerfile`, `docker-compose.yml` | a dev-only compose file for the lab stays in core; the production images, the Helm chart and Terraform go to `deploy/` | both |
 
 ### 2a. What we borrow from argus
 
@@ -76,12 +78,12 @@ argus already solved several of the platform's problems on Cloudflare and Datado
 
 | From argus | Into | What it gives us |
 | --- | --- | --- |
-| `apps/gateway/src/{auth,oauth,access,limits,mcp,log,trace,rum,errors,http}.ts`, `wrangler.jsonc`, the Vitest setup on `@cloudflare/vitest-plugin` | `platform/edge/` | a working Worker shell: bearer and OAuth auth, Cloudflare Access checks, rate limits, structured logs, trace propagation, RUM config. MCP at the edge is a pass-through to the Python app |
-| `apps/gateway/src/do/container-host.ts` (talks to a container or a plain base URL), `do/ingester.ts` (checkpoint polling, SIGTERM grace) | `platform/edge/src/do/` | the pattern for a Durable Object that fronts a service by URL: here, the Python app on AWS through the Tunnel, and `localhost` in kind |
-| `crates/argus-wiki` behaviour (SSE id as a JSON array of per-partition offsets, canary events every 15 minutes, no revert tags in the stream, pacing budget, User-Agent with contact) | `platform/edge/src/tap/` tests | the tap's test cases, rewritten in TypeScript |
-| `infra/cloudflare/terraform/` (Access, R2, KV, Logpush, AI Gateway, secrets, per-environment folders) | `platform/deploy/terraform/cloudflare/` | the Cloudflare stack, cut down to what section 6 uses |
-| `infra/datadog/terraform/` (monitors, dashboards, log pipelines, the Cloudflare integration, metrics catalogue, Synthetics) and `make datadog-check` | `platform/deploy/terraform/datadog/` | Datadog as code, with the Argus dashboards replaced by ours |
-| `tools/dev/s3.sh` (SeaweedFS, checksum-verified download), `tools/check/{check-terraform,check-action-pins,validate-infra}.sh`, `tools/deploy/tf.sh` (state backups, environment guard) | `platform/tools/` | R2 emulation for local runs, Terraform checks, and a guard that refuses production applies outside CI |
+| `apps/gateway/src/{auth,oauth,access,limits,mcp,log,trace,rum,errors,http}.ts`, `wrangler.jsonc`, the Vitest setup on `@cloudflare/vitest-plugin` | `edge/` | a working Worker shell: bearer and OAuth auth, Cloudflare Access checks, rate limits, structured logs, trace propagation, RUM config. MCP at the edge is a pass-through to the Python app |
+| `apps/gateway/src/do/container-host.ts` (talks to a container or a plain base URL), `do/ingester.ts` (checkpoint polling, SIGTERM grace) | `edge/src/do/` | the pattern for a Durable Object that fronts a service by URL: here, the Python app on AWS through the Tunnel, and `localhost` in kind |
+| `crates/argus-wiki` behaviour (SSE id as a JSON array of per-partition offsets, canary events every 15 minutes, no revert tags in the stream, pacing budget, User-Agent with contact) | `edge/src/tap/` tests | the tap's test cases, rewritten in TypeScript |
+| `infra/cloudflare/terraform/` (Access, R2, KV, Logpush, AI Gateway, secrets, per-environment folders) | `deploy/terraform/cloudflare/` | the Cloudflare stack, cut down to what section 6 uses |
+| `infra/datadog/terraform/` (monitors, dashboards, log pipelines, the Cloudflare integration, metrics catalogue, Synthetics) and `make datadog-check` | `deploy/terraform/datadog/` | Datadog as code, with the Argus dashboards replaced by ours |
+| `tools/dev/s3.sh` (SeaweedFS, checksum-verified download), `tools/check/{check-terraform,check-action-pins,validate-infra}.sh`, `tools/deploy/tf.sh` (state backups, environment guard) | `tools/` | R2 emulation for local runs, Terraform checks, and a guard that refuses production applies outside CI |
 
 ## 3. The interfaces across the boundary
 
@@ -217,7 +219,7 @@ Option A with the hybrid split: the AWS lines stay (RDS $26, OpenSearch $56, k3s
 
 George's rules (21 December 2026): all infrastructure as code, in this repository, because Claude will get access to his AWS account; the repository will be open-sourced, so the AWS (and now Cloudflare) integration must be seamless and secure. What follows is the design. Nothing is built yet.
 
-**Everything is Terraform** (or OpenTofu, which reads the same files) in `platform/deploy/terraform/`, one stack per provider so each can be planned on its own:
+**Everything is Terraform** (or OpenTofu, which reads the same files) in `deploy/terraform/`, one stack per provider so each can be planned on its own:
 
 | Stack | Provider | Holds |
 | --- | --- | --- |
@@ -274,7 +276,7 @@ Rules: API and app keys never enter the repository (6b); the Agent reads its key
 
 | Step | Area | Done when |
 | --- | --- | --- |
-| M1 | core | the code lives under `core/src/ontosvc/`; `ontosvc.interfaces` exists; every route lives in `ontosvc/lab/http/` and no domain module imports FastAPI; the `agent_tools` registry replaces the tool bodies in `mcp_server.py`; `ontosvc lab` serves the UI; all tests and the 11 browser suites pass on SQLite |
+| M1 | core | the code lives under `argus-core src/ontosvc/`; `ontosvc.interfaces` exists; every route lives in `ontosvc/lab/http/` and no domain module imports FastAPI; the `agent_tools` registry replaces the tool bodies in `mcp_server.py`; `ontosvc lab` serves the UI; all tests and the 11 browser suites pass on SQLite |
 | M2 | core | the Neo4j backend, its tests and its CI job are removed; snapshots for I3, I4 and I5 are checked in; `ontosvc.testing` exists; the core-only CI job is green |
 | M3 | platform | `ontoplatform api` runs core with auth and MCP; the edge Worker (copied from argus) serves the UI and proxies to it; `make up` starts kind with both; the UI smoke suite passes through the Worker; import-linter is in CI |
 | M4 | platform | the Postgres adapter and the OpenSearch index pass `ontosvc.testing`; relay lag p95 under 2 s (doc 23 gate W9); retrieval quality measured on OpenSearch against the in-memory index on the S&P 500 slice |

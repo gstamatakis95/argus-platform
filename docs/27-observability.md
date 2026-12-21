@@ -4,7 +4,7 @@ George, 21 December 2026: Datadog integration has to be **opt-in**, so nobody wh
 
 ## 1. One port in core, a sink chosen at start
 
-Core reports what it does through `ontosvc.telemetry` (`core/src/ontosvc/telemetry.py`) and never imports a vendor library. `ARGUS_TELEMETRY` picks the sink when the process starts. When it is unset, an installed package may name the default sink (entry point group `ontosvc.telemetry_default`). The platform names `datadog`, so the platform runs with every integration on, while core alone defaults to `none`, which makes every call a no-op: the core CI job, the lab and every test run exactly as before. `ARGUS_TELEMETRY=none` opts out anywhere. The Datadog sink lives in the platform (`platform/src/ontoplatform/observability/datadog.py`) and plugs in through the entry point group `ontosvc.telemetry_sinks`, the same ports-and-adapters pattern as the store backends. A sink that cannot start (ddtrace not installed, no API key) leaves telemetry off with one warning: telemetry never fails a request.
+Core reports what it does through `ontosvc.telemetry` (`argus-core src/ontosvc/telemetry.py`) and never imports a vendor library. `ARGUS_TELEMETRY` picks the sink when the process starts. When it is unset, an installed package may name the default sink (entry point group `ontosvc.telemetry_default`). The platform names `datadog`, so the platform runs with every integration on, while core alone defaults to `none`, which makes every call a no-op: the core CI job, the lab and every test run exactly as before. `ARGUS_TELEMETRY=none` opts out anywhere. The Datadog sink lives in the platform (`src/ontoplatform/observability/datadog.py`) and plugs in through the entry point group `ontosvc.telemetry_sinks`, the same ports-and-adapters pattern as the store backends. A sink that cannot start (ddtrace not installed, no API key) leaves telemetry off with one warning: telemetry never fails a request.
 
 [![Diagram: one port, a sink chosen at start](diagrams/27-observability/01-telemetry-port.svg)](diagrams/27-observability/01-telemetry-port.d2)
 
@@ -76,7 +76,7 @@ The workbench page gets Datadog RUM and Session Replay when `ARGUS_RUM_APPLICATI
 | `argus.kb.changesets_unreviewed` | gauge | changeset |  | Applied schema change sets nobody reviewed yet |
 | `argus.kb.rules` | gauge | rule |  | Active reviewer rules |
 
-`argus.tap.last_event_age_seconds` is sent by the edge Worker; it is listed so that dashboards and monitors stay inside the catalogue. `platform/tests/test_observability.py` fails if Terraform reads an `argus.*` metric that is not in the catalogue, if a catalogue metric has no widget or monitor, or if a histogram has no percentile configuration.
+`argus.tap.last_event_age_seconds` is sent by the edge Worker; it is listed so that dashboards and monitors stay inside the catalogue. `tests/test_observability.py` fails if Terraform reads an `argus.*` metric that is not in the catalogue, if a catalogue metric has no widget or monitor, or if a histogram has no percentile configuration.
 
 ## 3. Agent and agentless
 
@@ -99,7 +99,7 @@ The `op://` path is the 1Password convention of [25](25-integrations-setup.md). 
 
 ## 4. Datadog objects as code, and what they cost outside Datadog
 
-All in `platform/deploy/terraform/datadog`, applied per environment (dev for now):
+All in `deploy/terraform/datadog`, applied per environment (dev for now):
 
 - **Dashboards**: "Argus · Overview" (edge, API, relay, tap, LLM spend, RDS, OpenSearch), "Argus · App" (`dashboard_app.tf`: every metric of the catalogue, in the order work flows) and "Argus · Platform" (`dashboard_platform.tf`: one group per managed component, see the table below).
 - **Monitors**: API p95 latency and 5xx rate, relay lag (W9), tap freshness (W5, W6), LLM spend per day (W7), RDS storage, OpenSearch red and yellow. New: model call failures, calls refused by the budget, failing runs, follower errors, Ask p95 latency and review backlog.
@@ -148,5 +148,5 @@ custom tags such as `tenant` reach the AI Gateway's `ml_obs.*` metrics (so per-t
 
 ## 5. What was verified, and what was not
 
-- Verified offline: the core tests with telemetry off (no `ddtrace` or `datadog` module is even imported) and on with the memory sink (`core/tests/test_telemetry.py`), and the platform tests (`platform/tests/test_observability.py`). Those cover the DogStatsD wire format against a local UDP listener, the closed tags, the JSON log fields, the mode choice, and Terraform against the catalogue. `terraform validate` passes for all four stacks.
+- Verified offline: the core tests with telemetry off (no `ddtrace` or `datadog` module is even imported) and on with the memory sink (`argus-core tests/test_telemetry.py`), and the platform tests (`tests/test_observability.py`). Those cover the DogStatsD wire format against a local UDP listener, the closed tags, the JSON log fields, the mode choice, and Terraform against the catalogue. `terraform validate` passes for all four stacks.
 - **Not verified**: nothing has been applied or sent to Datadog yet. There is no dev deployment on Cloudflare or AWS (checked on 21 December 2026: no Workers, R2 buckets or Queues; argus-dev holds only the Terraform state bucket). Not yet run against the real intake: the agentless metric, distribution and logs paths, LLM Observability annotations, the profiler, and whether Datadog accepts the dashboard JSON.

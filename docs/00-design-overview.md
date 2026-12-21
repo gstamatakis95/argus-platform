@@ -1,5 +1,7 @@
 # Design overview
 
+> **Two repositories since 21 December 2026.** `core/` became [argus-core](https://github.com/gstamatakis95/argus-core) (package `ontosvc`, released as tags) and `platform/` became this repository's root (`src/`, `edge/`, `deploy/`, `tools/`). Paths below that start with `core/` or `platform/` are from before the split; the boundary, the interfaces and their checks are unchanged (the boundary check and the conformance suite now run against the pinned core release).
+
 Status: current design as of 21 December 2026. Start here. This page says what is decided, what is built, and what is still being worked out. The numbered docs hold the detail.
 
 **In one sentence:** agents turn transcripts, pages and company filings into a bitemporal ontology and instance graph; Postgres (one instance, RDS in production) is the only source of truth; OpenSearch answers text and vector search; a transactional outbox relay keeps OpenSearch in step without Kafka; everything runs end to end on a laptop in Kubernetes, and in production on Cloudflare (edge) and AWS (data and compute), observed with Datadog.
@@ -20,19 +22,19 @@ Nothing waits for a person. Agent output is readable as soon as it commits. Peop
 | Sync Postgres to OpenSearch with a transactional outbox relay; no Kafka, no Debezium | **Decided** 21 Dec 2026 (Kafka is available but strongly discouraged) | [Write path](#write-path-one-transaction-then-the-relay) |
 | Redis available: caches now, a Netflix-style graph index possibly later | **Option**, not decided | [Scaling path](#scaling-path) |
 | No batch jobs: one incremental pipeline for backfill and live data | **Decided** 21 Dec 2026 | [No batch jobs](#no-batch-jobs) |
-| Bitemporal model (valid time and transaction time on every row) | **Decided** 16 Dec 2026, **built** ([13](13-bitemporal.md)), storage-independent | [Bitemporal model](#the-bitemporal-model) |
+| Bitemporal model (valid time and transaction time on every row) | **Decided** 16 Dec 2026, **built** ([13](https://github.com/gstamatakis95/argus-core/blob/main/docs/13-bitemporal.md)), storage-independent | [Bitemporal model](#the-bitemporal-model) |
 | Live demo: no live showcase source; SEC EDGAR was planned and dropped; Wikipedia and Wikidata stay as the offline scoring benchmark | **Decided** 21 Dec 2026 | [The live demo](#the-live-demo) |
 | Runs locally in Kubernetes first, then Cloudflare (edge) and AWS (data, compute), and must always run locally end to end | **Decided** 21 Dec 2026 | [Deployment](#deployment-local-kubernetes-first-then-cloudflare-and-aws) |
 | One repository, two areas: `core/` (logic, interfaces, UI, lab) and `platform/` (API, MCP, adapters, hosting); core never depends on platform | **Decided** 21 Dec 2026; boundary **planned** in [24](24-core-and-platform.md), not moved yet | [Core and platform](#one-repository-two-areas-core-and-platform) |
 | Citus schema, distribution key, traversal limits | **Out of the plan**: George stopped the Citus test on 21 Dec 2026; one Postgres (RDS) until sharding is really needed | [Graph queries](#graph-queries-without-a-graph-database) |
 | Hosting: Cloudflare edge (Worker, DOs, Queues, R2, Access, Tunnel), AWS data tier (RDS, OpenSearch, k3s, Bedrock), Datadog, Terraform for all of it | **Decided** 21 Dec 2026, **plan only** ([24](24-core-and-platform.md) section 6, setup steps in [25](25-integrations-setup.md)) | [Deployment](#deployment-local-kubernetes-first-then-cloudflare-and-aws) |
-| The code on `main` | **Still Neo4j-only** ([22](22-neo4j.md)). Moving it back to Postgres + OpenSearch has not started | [What changes in the code](#what-changes-in-the-code) |
+| The code on `main` | **Still Neo4j-only** ([22](https://github.com/gstamatakis95/argus-core/blob/main/docs/22-neo4j.md)). Moving it back to Postgres + OpenSearch has not started | [What changes in the code](#what-changes-in-the-code) |
 
 ## The agent pipeline
 
 [![Diagram: The agent pipeline](diagrams/00-design-overview/02-agent-pipeline.svg)](diagrams/00-design-overview/02-agent-pipeline.d2)
 
-As built and measured: [04](04-implementation.md), [09](09-consensus-discovery.md), [11](11-knowledge-passes.md), [15](15-valid-time-from-claude.md), [21](21-active-learning.md). Gates: [02](02-evaluation-criteria.md). None of this changes with the storage move.
+As built and measured: [04](https://github.com/gstamatakis95/argus-core/blob/main/docs/04-implementation.md), [09](https://github.com/gstamatakis95/argus-core/blob/main/docs/09-consensus-discovery.md), [11](https://github.com/gstamatakis95/argus-core/blob/main/docs/11-knowledge-passes.md), [15](https://github.com/gstamatakis95/argus-core/blob/main/docs/15-valid-time-from-claude.md), [21](https://github.com/gstamatakis95/argus-core/blob/main/docs/21-active-learning.md). Gates: [02](https://github.com/gstamatakis95/argus-core/blob/main/docs/02-evaluation-criteria.md). None of this changes with the storage move.
 
 ## The data model
 
@@ -46,9 +48,9 @@ Every row has a valid interval and a transaction interval. The `versions` log is
 
 - **Valid time** `[valid_from, valid_to)`: when the statement held in the world, read from the text or from Wikidata qualifiers.
 - **Transaction time** `[tx_from, tx_to)`: when the service believed it. Set by the store only.
-- A read at `(valid_at, tx_at)` answers "what did we believe at `tx_at` about the world on `valid_at`?". Built and gated (17 of 17 temporal gates) in [13](13-bitemporal.md).
+- A read at `(valid_at, tx_at)` answers "what did we believe at `tx_at` about the world on `valid_at`?". Built and gated (17 of 17 temporal gates) in [13](https://github.com/gstamatakis95/argus-core/blob/main/docs/13-bitemporal.md).
 
-Today the intervals are ISO-8601 strings that compare as text on any backend. On Postgres the proposal is to keep both as `tstzrange` columns with GiST indexes, so a past read is two range predicates. On OpenSearch they are `date_range` fields, as they were in [14](archive/14-past-reads-from-elasticsearch.md).
+Today the intervals are ISO-8601 strings that compare as text on any backend. On Postgres the proposal is to keep both as `tstzrange` columns with GiST indexes, so a past read is two range predicates. On OpenSearch they are `date_range` fields, as they were in [14](https://github.com/gstamatakis95/argus-core/blob/main/docs/archive/14-past-reads-from-elasticsearch.md).
 
 ## What lives where
 
@@ -59,10 +61,10 @@ Today the intervals are ISO-8601 strings that compare as text on any backend. On
 | Versions log, current rows, op log, locks, review decisions, team workflow | Postgres | A schema change applies all its ops or none; a lock must hold against a concurrent agent; entity resolution must read its own writes at once |
 | Edge rows (subject, predicate, object, both intervals) | Postgres, indexed both ways | Traversal and paths run as recursive SQL (see [Graph queries](#graph-queries-without-a-graph-database)) |
 | Full-text and vector search, list facets, 1-hop neighbourhoods | OpenSearch | Read-heavy, no transactions, scales by shards and replicas. Embeddings live here only (no pgvector) |
-| Past reads at scale | Postgres for exact answers; OpenSearch `versions` index for search and lists in the past | Both carry the same intervals; parity tests as in [14](archive/14-past-reads-from-elasticsearch.md) |
+| Past reads at scale | Postgres for exact answers; OpenSearch `versions` index for search and lists in the past | Both carry the same intervals; parity tests as in [14](https://github.com/gstamatakis95/argus-core/blob/main/docs/archive/14-past-reads-from-elasticsearch.md) |
 | Caches, and later a graph index | Redis | Optional. Nothing is lost if Redis is emptied: it is rebuilt from the outbox and the versions log |
 
-This is close to the design of 16 December ([12](archive/12-elasticsearch-and-cdc.md), [14](archive/14-past-reads-from-elasticsearch.md)), with Debezium and Kafka replaced by the relay, and with Citus and read replicas as the way to scale Postgres.
+This is close to the design of 16 December ([12](https://github.com/gstamatakis95/argus-core/blob/main/docs/archive/12-elasticsearch-and-cdc.md), [14](https://github.com/gstamatakis95/argus-core/blob/main/docs/archive/14-past-reads-from-elasticsearch.md)), with Debezium and Kafka replaced by the relay, and with Citus and read replicas as the way to scale Postgres.
 
 ## Write path: one transaction, then the relay
 
@@ -86,7 +88,7 @@ Readers who need their own writes (agents during a run, a person after an edit) 
 | --- | --- | --- |
 | Point read, current state, writes | Postgres primary | Design |
 | Screens, exports, time travel at a point | Postgres read replica | Design |
-| Full-text, vector, hybrid (reciprocal rank fusion), facets | OpenSearch | Built before on Elasticsearch 9.5.8 ([12](archive/12-elasticsearch-and-cdc.md)); to be ported to OpenSearch |
+| Full-text, vector, hybrid (reciprocal rank fusion), facets | OpenSearch | Built before on Elasticsearch 9.5.8 ([12](https://github.com/gstamatakis95/argus-core/blob/main/docs/archive/12-elasticsearch-and-cdc.md)); to be ported to OpenSearch |
 | 1-hop neighbourhood | OpenSearch neighbourhood doc, or one indexed Postgres query | Design |
 | 2 to 3 hops, shortest paths, both time axes | Recursive CTE on Postgres | Design; to be measured on the demo data |
 | Deeper or very wide traversal | Redis graph index | **Option** for later |
@@ -125,7 +127,7 @@ The same images and the same Worker code run locally and in the cloud. Local is 
 [![Diagram: Deployment: local Kubernetes first, then Cloudflare and AWS](diagrams/00-design-overview/11-deployment-local-kubernetes-first-then.svg)](diagrams/00-design-overview/11-deployment-local-kubernetes-first-then.d2)
 
 - **Decided** (George, 21 December 2026): a hybrid. Cloudflare is the edge (DNS, CDN, WAF, Access, Turnstile, the UI, the edge gateway, the Wikipedia tap and per-page debounce on Durable Objects, Queues, R2, Tunnel). AWS holds the data and the Python app (RDS for PostgreSQL, OpenSearch Service, k3s on EC2, Bedrock). OpenSearch replaces Elasticsearch everywhere, local included. About $120 a month ([24](24-core-and-platform.md) sections 6.0 and 6a).
-- **Decided**: all infrastructure is Terraform in `platform/deploy/terraform/` (AWS, Cloudflare and Datadog providers), applied only from a protected GitHub Actions job, with no secrets in the repository ([24](24-core-and-platform.md) section 6b).
+- **Decided**: all infrastructure is Terraform in `deploy/terraform/` (AWS, Cloudflare and Datadog providers), applied only from a protected GitHub Actions job, with no secrets in the repository ([24](24-core-and-platform.md) section 6b).
 - **Decided**: Datadog observes everything: APM, logs, LLM Observability, Database Monitoring, RUM, monitors and SLOs as code ([24](24-core-and-platform.md) section 6c).
 - **Superseded**: doc 23's self-hosted Postgres and Elasticsearch in Cloudflare Containers. Its data, time mapping, gates and edge design still hold.
 
@@ -153,7 +155,7 @@ The code on `main` stores everything in Neo4j. Nothing below has started.
 [![Diagram: What changes in the code](diagrams/00-design-overview/14-changes-code.svg)](diagrams/00-design-overview/14-changes-code.d2)
 
 1. Bring `SqlBackend` up on Postgres again, with rows keyed by `entity_id` and the outbox table written in the same transaction.
-2. Port the Elasticsearch read models and hybrid search removed in PR 22 to OpenSearch (`core/src/ontosvc/search/elastic.py`, `views.py`, `asof.py`, `history.py` and their tests are in git history at commit `134d945`), fed by the relay instead of Debezium and Kafka.
+2. Port the Elasticsearch read models and hybrid search removed in PR 22 to OpenSearch (`argus-core src/ontosvc/search/elastic.py`, `views.py`, `asof.py`, `history.py` and their tests are in git history at commit `134d945`), fed by the relay instead of Debezium and Kafka.
 3. Write the relay (`ontosvc relay run`) with its lag metric.
 4. Replace the Neo4j services in `docker-compose.yml` and CI with Postgres and OpenSearch; add the kind setup (moves to `platform/`, [24](24-core-and-platform.md)).
 5. Keep the embedded SQLite store for tests and offline evaluations.
@@ -167,12 +169,12 @@ The code on `main` stores everything in Neo4j. Nothing below has started.
 | 21 Dec 2026 | Hosting: Cloudflare at the edge (Worker, DOs, Queues, R2, Access, Tunnel), AWS for data and compute (RDS, OpenSearch instead of Elasticsearch, k3s, Bedrock), Datadog for observability; Citus test stopped | [24](24-core-and-platform.md) |
 | 21 Dec 2026 | One repository with two areas, `core/` and `platform/` (argus not used); all infrastructure as code, safe to open-source | this doc, [24](24-core-and-platform.md) |
 | 21 Dec 2026 | No graph database. Postgres (single, then Citus) is the source of truth; Elasticsearch for text and vector search (no pgvector, demo included); outbox relay, no Kafka; Redis optional; no batch jobs; local k8s first, Cloudflare later, always runnable locally; Wikipedia demo | this doc, [23](23-wikipedia-live-demo-on-cloudflare.md) |
-| 17 Dec 2026 | Neo4j alone for everything (built 19 Dec, PR 22). **Superseded** on 21 Dec | [22](22-neo4j.md) |
-| 17 Dec 2026 | Demo scope: file drop, Ask chat, change alerts, standards alignment, active learning, timeline. No live connectors, no multi-tenant or SSO | [16](16-ask-the-graph.md) to [21](21-active-learning.md) |
-| 16 Dec 2026 | Bitemporal on everything, derived data included; source deletion cascades | [13](13-bitemporal.md) |
-| 16 Dec 2026 | Postgres as small as possible; Elasticsearch read side via Debezium and Kafka. **Superseded** on 17 Dec (storage) and 21 Dec (sync) | [12](archive/12-elasticsearch-and-cdc.md), [14](archive/14-past-reads-from-elasticsearch.md) |
-| 15 Dec 2026 | Human review never blocks: output is available at once, tagged UNREVIEWED | [04](04-implementation.md) |
-| 15 Dec 2026 | Python service on Postgres with pgvector. **Superseded** for storage | [03](03-architecture.md) |
+| 17 Dec 2026 | Neo4j alone for everything (built 19 Dec, PR 22). **Superseded** on 21 Dec | [22](https://github.com/gstamatakis95/argus-core/blob/main/docs/22-neo4j.md) |
+| 17 Dec 2026 | Demo scope: file drop, Ask chat, change alerts, standards alignment, active learning, timeline. No live connectors, no multi-tenant or SSO | [16](https://github.com/gstamatakis95/argus-core/blob/main/docs/16-ask-the-graph.md) to [21](https://github.com/gstamatakis95/argus-core/blob/main/docs/21-active-learning.md) |
+| 16 Dec 2026 | Bitemporal on everything, derived data included; source deletion cascades | [13](https://github.com/gstamatakis95/argus-core/blob/main/docs/13-bitemporal.md) |
+| 16 Dec 2026 | Postgres as small as possible; Elasticsearch read side via Debezium and Kafka. **Superseded** on 17 Dec (storage) and 21 Dec (sync) | [12](https://github.com/gstamatakis95/argus-core/blob/main/docs/archive/12-elasticsearch-and-cdc.md), [14](https://github.com/gstamatakis95/argus-core/blob/main/docs/archive/14-past-reads-from-elasticsearch.md) |
+| 15 Dec 2026 | Human review never blocks: output is available at once, tagged UNREVIEWED | [04](https://github.com/gstamatakis95/argus-core/blob/main/docs/04-implementation.md) |
+| 15 Dec 2026 | Python service on Postgres with pgvector. **Superseded** for storage | [03](https://github.com/gstamatakis95/argus-core/blob/main/docs/03-architecture.md) |
 
 ## Open questions
 

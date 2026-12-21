@@ -1,0 +1,16 @@
+# Terraform working files. Values that name an account, a person or a secret never enter the repository:
+# commit the *.example files, never the filled-in copies.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+*.tfplan
+*.tfvars
+!*.tfvars.example
+backend.hcl
+!backend.hcl.example
+# Written by tools/tf.sh for the bootstrap stack once its state has moved into the bucket.
+backend_override.tf
+crash.log
+crash.*.log
+.terraform.tfstate.lock.info
