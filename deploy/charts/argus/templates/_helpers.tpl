@@ -182,6 +182,9 @@ imagePullSecrets: {{- toYaml . | nindent 2 }}
 - name: db-roles
   image: {{ $l.image }}
   securityContext: {{- toYaml .Values.containerSecurityContext | nindent 4 }}
+    # The postgres image runs as root by default, which the pod's runAsNonRoot refuses: its postgres user (999).
+    runAsUser: 999
+    runAsGroup: 999
   command: ["sh", "-c"]
   args:
     - >-
