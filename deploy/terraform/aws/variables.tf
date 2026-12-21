@@ -135,12 +135,6 @@ variable "upload_cors_origins" {
   default     = ["http://localhost:8787", "http://127.0.0.1:8787"]
 }
 
-variable "upload_max_bytes" {
-  description = "Largest upload, in bytes (the API signs it into each presigned POST; ARGUS_UPLOAD_MAX_BYTES)."
-  type        = number
-  default     = 52428800
-}
-
 variable "cloudtrail_retention_days" {
   description = "Days CloudTrail log files are kept in their bucket."
   type        = number
