@@ -69,7 +69,7 @@ locals {
     }
     (local.services.worker) = {
       display     = "Argus worker"
-      description = "Pulls change events from the edge queue and runs extraction (XBRL, Claude) into Postgres."
+      description = "Pulls change events from the edge queue and runs extraction (Claude) into Postgres."
       tier        = "2"
       type        = "custom"
       languages   = ["python"]
@@ -77,7 +77,7 @@ locals {
       paths = concat(
         ["platform/src/ontoplatform/ingest/**", "platform/src/ontoplatform/adapters/**"], local.catalog_python_shared,
       )
-      docs = "docs/26-edgar-live-demo.md"
+      docs = "docs/24-core-and-platform.md"
     }
     (local.services.relay) = {
       display     = "Argus relay"
@@ -101,7 +101,7 @@ resource "datadog_software_catalog" "system" {
     metadata = {
       name        = "argus"
       displayName = "Argus"
-      description = "Agent-built bitemporal knowledge graph with human-in-the-loop review; live demo on SEC EDGAR."
+      description = "Agent-built bitemporal knowledge graph with human-in-the-loop review."
       owner       = local.catalog_owner
       tags        = ["team:argus"]
       links = concat(
