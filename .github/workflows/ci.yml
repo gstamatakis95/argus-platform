@@ -2,6 +2,8 @@
 #
 #   platform  boundary check, the adapters (Postgres, OpenSearch), API, MCP and configuration tests against real
 #             services, then the test suite of the argus-core release pyproject.toml pins, on those services.
+#   ui        the 11 browser suites of the pinned argus-core release on Postgres + OpenSearch through the adapters.
+#   stack     `make up` on kind end to end (images, chart, edge in workerd) and the smoke test through the edge.
 #   edge      the Cloudflare Worker in edge/: typecheck, lint, tests in workerd, dry-run bundle.
 #   docs      D2 diagrams and charts are current (tools/diagrams.py).
 #
@@ -63,6 +65,75 @@ jobs:
         run: |
           python -c "import ontosvc, sys; assert '/tmp/argus-core' not in ontosvc.__file__, ontosvc.__file__"
           pytest -q tests
+
+  ui:
+    # The 11 workbench browser suites of the pinned argus-core release, each on its own Postgres schema and OpenSearch
+    # index prefix, through the platform's adapters (the same code paths as a deployment, minus the edge).
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: mirror.gcr.io/library/postgres:17.12
+        env: {POSTGRES_USER: argus, POSTGRES_PASSWORD: argus, POSTGRES_DB: argus}
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U argus" --health-interval 5s --health-retries 20
+      opensearch:
+        image: mirror.gcr.io/opensearchproject/opensearch:3.10.1
+        env: {discovery.type: single-node, DISABLE_SECURITY_PLUGIN: "true", OPENSEARCH_JAVA_OPTS: "-Xms1g -Xmx1g"}
+        ports: ["9200:9200"]
+        options: --health-cmd "curl -fs http://localhost:9200" --health-interval 10s --health-retries 30
+    env:
+      ARGUS_TELEMETRY: none
+      SETTLE_MS: "2000"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with: {python-version: "3.12"}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with: {node-version: "22"}
+      - name: argus-core at the pinned release
+        run: |
+          ref=$(python -c "import tomllib,re; d=tomllib.load(open('pyproject.toml','rb'))['project']['dependencies']; print(re.search(r'argus-core.*/archive/(?:refs/tags/)?([^/]+)\.tar\.gz', ' '.join(d)).group(1))")
+          git init -q /tmp/argus-core
+          git -C /tmp/argus-core fetch -q --depth 1 https://github.com/gstamatakis95/argus-core.git "$ref"
+          git -C /tmp/argus-core checkout -q --detach FETCH_HEAD
+      - run: pip install -e ".[aws]"
+      - name: A plain Postgres role for the app (superusers skip row-level security)
+        run: |
+          psql postgresql://argus:argus@localhost:5432/argus -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE argus_app LOGIN PASSWORD 'argus_app' NOSUPERUSER NOBYPASSRLS" \
+            -c "GRANT CREATE, CONNECT ON DATABASE argus TO argus_app" -c "GRANT ALL ON SCHEMA public TO argus_app"
+      - name: Playwright with Chromium
+        run: |
+          mkdir -p /tmp/node-tools && cd /tmp/node-tools && npm init -y >/dev/null && npm install --no-audit --no-fund playwright@1
+          npx playwright install --with-deps chromium
+      - name: Browser suites on Postgres + OpenSearch
+        working-directory: /tmp/argus-core
+        env: {NODE_PATH: /tmp/node-tools/node_modules, UI_SHOTS: /tmp/ui-shots}
+        run: "$GITHUB_WORKSPACE/tools/ui-on-services.sh"
+
+  stack:
+    # `make up` end to end on a kind cluster: both images built, Postgres, OpenSearch, SeaweedFS, the app, relay, worker,
+    # migrate Job and the edge Worker under workerd; then deploy/local/smoke.sh through the edge on localhost:8787.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ARGUS_TELEMETRY: none
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with: {python-version: "3.12"}
+      - run: make up
+      - name: Logs on failure
+        if: failure()
+        run: |
+          export PATH="$PWD/.argus/bin:$PATH" KUBECONFIG="$PWD/.argus/kubeconfig"
+          kubectl get pods -A || true
+          kubectl -n argus describe pods | tail -n 120 || true
+          kubectl -n argus logs --all-containers --prefix --tail=200 --max-log-requests 20 \
+            -l 'app.kubernetes.io/component in (app,relay,worker,edge,migrate)' || true
+      - run: make down
+        if: always()
 
   edge:
     runs-on: ubuntu-latest
