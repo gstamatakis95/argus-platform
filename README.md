@@ -37,9 +37,11 @@ docker run -d --name os -p 9200:9200 -e discovery.type=single-node -e DISABLE_SE
   mirror.gcr.io/opensearchproject/opensearch:3.10.1
 ARGUS_TEST_PG_URL=postgresql://argus:argus@localhost:5432/argus ARGUS_TEST_OS_URL=opensearch+http://localhost:9200 pytest
 make conformance                 # the pinned argus-core suite with every store in Postgres and every index in OpenSearch
+make ui                          # its 11 browser suites on Postgres + OpenSearch, one schema and index prefix per suite
+make up                          # the whole stack on kind, then the smoke test through the edge (make down removes it)
 ```
 
-Use a role without `SUPERUSER` or `BYPASSRLS` for the conformance run, or row-level security is not exercised (CI creates `argus_app`). CI runs all of it: [.github/workflows/ci.yml](.github/workflows/ci.yml).
+Use a role without `SUPERUSER` or `BYPASSRLS` for the conformance run, or row-level security is not exercised (CI creates `argus_app`). CI runs all of it, in the jobs `platform`, `ui`, `stack`, `edge` and `docs`: [.github/workflows/ci.yml](.github/workflows/ci.yml).
 
 ## Status
 
