@@ -20,8 +20,8 @@ from __future__ import annotations
 
 import contextlib
 import json
-import random
 import re
+import secrets
 import urllib.parse
 from dataclasses import dataclass
 from datetime import datetime
@@ -86,7 +86,7 @@ def contract_sql() -> str:
 def backoff_s(attempts: int, base: float = 15.0, cap: float = 3600.0) -> float:
     """Seconds before a failed job may run again: exponential from `base`, capped, with up to 20% jitter."""
     d = min(cap, base * (2 ** max(0, attempts - 1)))
-    return d * (1 + random.random() * 0.2)
+    return d * (1 + secrets.randbelow(1001) / 1000 * 0.2)
 
 
 class JobStore:

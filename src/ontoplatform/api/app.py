@@ -29,6 +29,8 @@ from .. import __version__
 from ..settings import PlatformSettings
 from .mcp import build_mcp
 from .uploads import build_router as build_uploads
+from ..jobs.objects import Objects
+from ..jobs.store import JobStore
 
 log = logging.getLogger("argus.api")
 OPEN = ("/health", "/healthz", "/readyz")
@@ -75,17 +77,21 @@ class AccessLog(BaseHTTPMiddleware):
                                  "duration_ms": round((time.perf_counter() - t0) * 1000, 1)}))
 
 
-_UNSET: Any = object()
+class _Unset:
+    """Marks an argument left out (None means "not configured")."""
 
 
-def build_app(service: Service | None = None, settings: PlatformSettings | None = None, jobs: Any = _UNSET,
-              objects: Any = _UNSET) -> FastAPI:
+_UNSET = _Unset()
+
+
+def build_app(service: Service | None = None, settings: PlatformSettings | None = None,
+              jobs: JobStore | None | _Unset = _UNSET, objects: Objects | None | _Unset = _UNSET) -> FastAPI:
     s = settings or PlatformSettings()
     s.check()
     svc = service or Service()
-    if jobs is _UNSET:
+    if isinstance(jobs, _Unset):
         jobs = s.job_store() if s.jobs_database_url else None
-    if objects is _UNSET:
+    if isinstance(objects, _Unset):
         from ..jobs.objects import from_settings
 
         objects = from_settings(s.uploads_bucket) if s.uploads_bucket else None

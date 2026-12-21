@@ -44,7 +44,7 @@ class Context:
     """What a handler gets: the job, a core service bound to the job's scope, and the object store."""
 
     job: Job
-    service: Any
+    service: Service | None
     objects: Objects | None
     settings: PlatformSettings
 
@@ -59,13 +59,13 @@ def handlers() -> dict[str, Handler]:
 class Services:
     """One core Service per scope, the most recent few kept open (they hold connections and caches)."""
 
-    def __init__(self, base: Any, keep: int = 16):
+    def __init__(self, base: Service | None, keep: int = 16):
         self.base, self.keep = base, keep
-        self.cache: OrderedDict[Scope, Any] = OrderedDict()
+        self.cache: OrderedDict[Scope, Service] = OrderedDict()
 
-    def __call__(self, tenant: str, namespace: str) -> Any:
-        if self.base is None or not isinstance(self.base, Service):
-            return self.base  # tests hand in a stand-in
+    def __call__(self, tenant: str, namespace: str) -> Service | None:
+        if self.base is None:
+            return None  # tests that need no core service
         sc = Scope(tenant, namespace)
         if sc not in self.cache:
             from ontosvc import store as S
@@ -182,7 +182,7 @@ class Loop:
         return stats
 
 
-def run(once: bool = False, max_jobs: int | None = None, service: Any = None, jobs: JobStore | None = None,
+def run(once: bool = False, max_jobs: int | None = None, service: Service | None = None, jobs: JobStore | None = None,
         objects: Objects | None = None, table: dict[str, Handler] | None = None, idle_wait: float = 5.0) -> dict[str, int]:
     settings = PlatformSettings()
     jobs = jobs or settings.job_store()
