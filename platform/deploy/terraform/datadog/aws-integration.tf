@@ -102,7 +102,11 @@ resource "datadog_integration_aws_account" "argus" {
     include_only = distinct([var.aws_region, "us-east-1"])
   }
 
+  # CloudWatch metric polling is off by default: Datadog pulls it with GetMetricData, which AWS bills per metric
+  # ($0.01 per 1,000). RDS and OpenSearch numbers come from the Agent's checks instead (free). Resource collection
+  # and Cloud Security scanning below use free Describe/List calls.
   metrics_config {
+    enabled                   = var.aws_cloudwatch_metrics
     automute_enabled          = true
     collect_cloudwatch_alarms = false
     collect_custom_metrics    = false

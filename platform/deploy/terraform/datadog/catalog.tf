@@ -3,18 +3,24 @@
 # (attribute `entity`, a YAML or JSON document).
 # Adapted from the old argus repository's infra/datadog/terraform/catalog.tf.
 #
-# Entities are organisation-wide (an entity has no env), so exactly one state may own them: the prod state
-# (manage_catalog defaults to true only there). Every other environment leaves it at false, so no two states create
-# the same entity. The old argus entities (argus-engine, -ingester, -lake, -backfill, -gateway, -web) were archived on
+# Entities are organisation-wide (an entity has no env), so exactly one state may own them: the state of
+# `catalog_env` (default dev, the only environment so far; set it to prod once prod exists). Every other environment
+# leaves it alone, so no two states create the same entity. The distribution percentiles (integrations.tf) follow it. The old argus entities (argus-engine, -ingester, -lake, -backfill, -gateway, -web) were archived on
 # 2026-12-21 and the old system definition deleted; the system name `argus` is reused here.
 #
 # Links point at the repository's docs and at Datadog searches by `service:` tag. Owner is a team handle, never a
 # person's e-mail, because the repository will be open-sourced.
 
 variable "manage_catalog" {
-  description = "Create the Software Catalog entities (organisation-wide; null means: only when env is prod)."
+  description = "Create the organisation-wide objects (Software Catalog, percentiles; null: when env is catalog_env)."
   type        = bool
   default     = null
+}
+
+variable "catalog_env" {
+  description = "The one environment whose state owns the organisation-wide objects."
+  type        = string
+  default     = "dev"
 }
 
 variable "repository_url" {
@@ -24,7 +30,7 @@ variable "repository_url" {
 }
 
 locals {
-  manage_catalog   = coalesce(var.manage_catalog, var.env == "prod")
+  manage_catalog   = coalesce(var.manage_catalog, var.env == var.catalog_env)
   catalog_docs_url = "${var.repository_url}/blob/main"
   catalog_app_url  = "https://app.${var.datadog_site}"
   catalog_owner    = "argus"

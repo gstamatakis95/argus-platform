@@ -22,3 +22,18 @@ output "synthetics_test_id" {
   description = "Public id of the /health test."
   value       = try(datadog_synthetics_test.health[0].id, null)
 }
+
+output "rum_application_id" {
+  description = "RUM application id of the workbench (ARGUS_RUM_APPLICATION_ID)."
+  value       = try(datadog_rum_application.workbench[0].id, null)
+}
+
+output "rum_client_token" {
+  description = "RUM client token of the workbench (ARGUS_RUM_CLIENT_TOKEN; public by design, shipped to browsers)."
+  value       = try(datadog_rum_application.workbench[0].client_token, null)
+}
+
+output "app_dashboard_url" {
+  description = "Path of the dashboard Argus · App on the Datadog site."
+  value       = try(datadog_dashboard_json.app[0].url, null)
+}

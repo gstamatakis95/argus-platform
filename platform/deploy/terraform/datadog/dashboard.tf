@@ -74,8 +74,11 @@ locals {
   # Every widget is 3 grid rows tall (the group layout below assumes it).
   widget_height = 3
 
-  dashboard_widgets = [
-    for gi, g in local.dashboard_groups : {
+  # One widget list per dashboard: overview (this file) and app (dashboard_app.tf).
+  dashboard_sets = { overview = local.dashboard_groups, app = local.app_dashboard_groups }
+
+  dashboard_widgets_by = { for dk, groups in local.dashboard_sets : dk => [
+    for gi, g in groups : {
       definition = {
         type        = "group"
         title       = g.title
@@ -120,12 +123,12 @@ locals {
       # A group is as tall as its title bar plus its rows, stacked full width.
       layout = {
         x      = 0
-        y      = sum(concat([0], [for above in slice(local.dashboard_groups, 0, gi) : 1 + length(above.rows) * 3]))
+        y      = sum(concat([0], [for above in slice(groups, 0, gi) : 1 + length(above.rows) * 3]))
         width  = 12
         height = 1 + length(g.rows) * local.widget_height
       }
     }
-  ]
+  ] }
 }
 
 resource "datadog_dashboard_json" "overview" {
@@ -141,6 +144,6 @@ resource "datadog_dashboard_json" "overview" {
     template_variables = [
       { name = "env", prefix = "env", available_values = [], defaults = [var.env] },
     ]
-    widgets = local.dashboard_widgets
+    widgets = local.dashboard_widgets_by.overview
   })
 }

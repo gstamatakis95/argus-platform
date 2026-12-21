@@ -28,6 +28,12 @@ variable "permissions_boundary_name" {
   default     = "argus-boundary"
 }
 
+variable "aws_cloudwatch_metrics" {
+  description = "Let Datadog poll CloudWatch metrics (AWS bills GetMetricData per metric; off: no AWS charge)."
+  type        = bool
+  default     = false
+}
+
 variable "manage_aws_integration" {
   description = "Create the Datadog AWS integration and its IAM role."
   type        = bool
@@ -225,4 +231,16 @@ variable "synthetics_locations" {
   description = "Datadog managed locations the Synthetics test runs from (EU only, like the site)."
   type        = list(string)
   default     = ["aws:eu-central-1", "aws:eu-west-1"]
+}
+
+variable "ask_p95_critical_s" {
+  description = "Ask p95 latency that alerts, in seconds."
+  type        = number
+  default     = 8
+}
+
+variable "review_backlog_critical" {
+  description = "Open review items that alert."
+  type        = number
+  default     = 500
 }

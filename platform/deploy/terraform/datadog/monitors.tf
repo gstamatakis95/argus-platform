@@ -143,6 +143,103 @@ locals {
         With one data node, indexes must have number_of_replicas = 0, or the cluster stays yellow.
       EOT
     }
+
+    # The app's own metrics (core/src/ontosvc/telemetry.py), also when there is no Agent (agentless).
+    "llm-error-rate" = {
+      name = "Model call failures"
+      type = "query alert"
+      query = join("", [
+        "sum(last_15m):sum:argus.llm.calls{env:${var.env},outcome:error}.as_count() / ",
+        "sum:argus.llm.calls{env:${var.env}}.as_count() > 0.2",
+      ])
+      service         = local.services.worker
+      priority        = 2
+      critical        = 0.2
+      warning         = 0.05
+      message         = <<-EOT
+        {{#is_alert}}{{value}} of model calls failed in the last 15 minutes.{{/is_alert}}
+        {{#is_recovery}}Model calls succeed again.{{/is_recovery}}
+        LLM Observability (ml_app argus) has the failing calls with their error; check the provider status and quota.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "llm-budget-refused" = {
+      name            = "Model calls refused by the budget cap"
+      type            = "query alert"
+      query           = "sum(last_1h):sum:argus.llm.budget_exceeded{env:${var.env}}.as_count() > 0"
+      service         = local.services.worker
+      priority        = 2
+      critical        = 0
+      message         = <<-EOT
+        {{#is_alert}}The process budget (ONTOSVC_BUDGET_USD) refused {{value}} model calls in the last hour.{{/is_alert}}
+        {{#is_recovery}}No calls refused in the last hour.{{/is_recovery}}
+        Extraction stops when the cap is reached. Raise it only after checking the spend widget on "Argus · App".
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "run-failures" = {
+      name            = "Agent runs failing"
+      type            = "query alert"
+      query           = "sum(last_1h):sum:argus.runs{env:${var.env},outcome:failed}.as_count() > 0"
+      service         = local.services.worker
+      priority        = 3
+      critical        = 0
+      message         = <<-EOT
+        {{#is_alert}}{{value}} discovery or population runs failed in the last hour.{{/is_alert}}
+        {{#is_recovery}}No failed runs in the last hour.{{/is_recovery}}
+        The run row holds the error (GET /runs/<id>); the trace of the run is in APM under argus.run.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "relay-errors" = {
+      name            = "Read side follower failing"
+      type            = "query alert"
+      query           = "sum(last_15m):sum:argus.relay.errors{env:${var.env}}.as_count() > 0"
+      service         = local.services.relay
+      priority        = 3
+      critical        = 0
+      message         = <<-EOT
+        {{#is_alert}}The follower that applies the version log to search failed {{value}} times in 15 minutes.{{/is_alert}}
+        {{#is_recovery}}The follower is applying the log again.{{/is_recovery}}
+        Search answers go stale while it fails. Its logs carry the stack trace (service ${local.services.relay}).
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "ask-p95-latency" = {
+      name            = "Ask p95 latency"
+      type            = "query alert"
+      query           = "percentile(last_15m):p95:argus.ask.latency{env:${var.env}} > ${var.ask_p95_critical_s}"
+      service         = local.services.api
+      priority        = 4
+      critical        = var.ask_p95_critical_s
+      warning         = var.ask_p95_critical_s / 2
+      message         = <<-EOT
+        {{#is_alert}}Ask answers take {{value}} s at p95 (alert: ${var.ask_p95_critical_s} s).{{/is_alert}}
+        {{#is_recovery}}Ask is fast again.{{/is_recovery}}
+        A slow answer is usually the model writer; see argus.llm.latency for step answer.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "review-backlog" = {
+      name            = "Review backlog growing"
+      type            = "query alert"
+      query           = "max(last_1h):max:argus.kb.review_open{env:${var.env}} > ${var.review_backlog_critical}"
+      service         = local.services.api
+      priority        = 4
+      critical        = var.review_backlog_critical
+      warning         = var.review_backlog_critical * 0.4
+      message         = <<-EOT
+        {{#is_alert}}{{value}} review items are open (alert above ${var.review_backlog_critical}).{{/is_alert}}
+        {{#is_recovery}}The review backlog is back under the threshold.{{/is_recovery}}
+        Nothing is blocked (review is non-blocking), but corrections lag. The Learning screen orders the queue.
+      EOT
+      on_missing_data = "resolve"
+    }
   }
 
   monitors = {
