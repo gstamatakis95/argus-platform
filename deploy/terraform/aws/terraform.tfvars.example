@@ -8,3 +8,9 @@ env        = "prod"
 # cloudflared_sha256         = "<sha256 of cloudflared-linux-arm64 from the release page>"
 # enable_interface_endpoints = true
 # opensearch_instance_type   = "t3.medium.search"
+
+# Sign-in (README, "Google sign-in"). The client secret goes only in the GitHub secret TFVARS_AWS, never here.
+# cognito_domain_prefix = "argus-signin"
+# google_client_id      = "<client id from 1Password google/oauth-argus>"
+# access_callback_urls  = ["https://<edge host>/access/"]
+# access_logout_urls    = ["https://<edge host>/access/"]

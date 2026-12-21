@@ -1,0 +1,32 @@
+# docs/29-access.md: who talks to whom for sign-in, access screens and decisions.
+...@../style
+**: {&leaf: true; style.border-radius: 6}
+**: {&leaf: false; label.near: top-left; style.font-size: 14; style.bold: true}
+
+direction: right
+person: "Person\n(Google account)" {shape: person}
+edge: "Cloudflare edge Worker" {
+  route: "/access/*, /argus.access.v1.*\n(/stub-idp/* locally)"
+  other: "everything else -> app"
+}
+idp: "Sign-in" {
+  cognito: "Cognito user pool\nmanaged login, Google only" {class: accent-3}
+  google: "Google" {class: muted}
+  stub: "stub issuer\n(local, dev, test only)" {class: muted}
+  cognito -> google: "federation"
+}
+aws: "AWS" {
+  access: "argus-access (Go)\nAccessService over Connect\naccess screens at /access/" {class: accent-1}
+  pg: "Postgres schema argus_access\nRLS by tenant (FORCE)" {shape: cylinder}
+  avp: "Verified Permissions\npolicy store (Cedar)" {class: accent-2}
+  app: "argus API (Python)\nAccessGate middleware"
+  core: "Go gateway (argus-core)\nports/access Authorizer"
+  access -> pg: "members, teams, roles,\ngrants + compiled Cedar,\ninvites, audit"
+  access -> avp: "relay: one static policy per grant\nIsAuthorized when synced"
+  app -> access: "Check(action, tenant, namespace)\nwith the person's token"
+  core -> access: "Check per RPC (planned)" {style.stroke-dash: 3}
+}
+person -> idp.cognito: "1. sign in (code + PKCE)"
+person -> edge.route: "2. ID token as bearer"
+edge.route -> aws.access
+edge.other -> aws.app

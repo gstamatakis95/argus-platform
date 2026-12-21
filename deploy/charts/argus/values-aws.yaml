@@ -16,3 +16,19 @@ images:
     repository: ""   # e.g. <account>.dkr.ecr.<region>.amazonaws.com/argus-app
     tag: ""
     pullPolicy: IfNotPresent
+  access:
+    repository: ""   # e.g. <account>.dkr.ecr.<region>.amazonaws.com/argus-access
+    tag: ""
+    pullPolicy: IfNotPresent
+# Sign-in through Cognito (Google only) and decisions by Verified Permissions. Every value comes from the aws stack's
+# output `access_env` at deploy time (--set access.env.X=...); the placeholders here are not real ids.
+access:
+  publicUrl: ""   # https://<edge host>
+  env:
+    ARGUS_ACCESS_ENGINE: verified-permissions
+    ARGUS_ACCESS_POLICY_STORE_ID: ""   # access_env.ARGUS_ACCESS_POLICY_STORE_ID
+    ARGUS_ACCESS_ISSUER: ""            # https://cognito-idp.<region>.amazonaws.com/<pool id>
+    ARGUS_ACCESS_CLIENT_ID: ""         # the Cognito app client id
+    ARGUS_ACCESS_AUTHORIZE_URL: ""     # https://<domain>/oauth2/authorize
+    ARGUS_ACCESS_TOKEN_URL: ""         # https://<domain>/oauth2/token
+    ARGUS_ACCESS_LOGOUT_URL: ""        # https://<domain>/logout

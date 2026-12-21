@@ -69,3 +69,26 @@ output "uploads_bucket" {
   description = "The uploads bucket (ARGUS_UPLOADS_BUCKET)."
   value       = aws_s3_bucket.uploads.bucket
 }
+
+output "cognito_user_pool_id" {
+  description = "The sign-in user pool (Datadog's UserPool tag on aws.cognito.* metrics)."
+  value       = aws_cognito_user_pool.main.id
+}
+
+output "access_policy_store_id" {
+  description = "The Verified Permissions policy store of the access service (ARGUS_ACCESS_POLICY_STORE_ID)."
+  value       = aws_verifiedpermissions_policy_store.access.policy_store_id
+}
+
+output "access_env" {
+  description = "Settings of the access service (docs/configuration.md), none secret, for the Helm values."
+  value = {
+    ARGUS_ACCESS_ENGINE          = "verified-permissions"
+    ARGUS_ACCESS_POLICY_STORE_ID = aws_verifiedpermissions_policy_store.access.policy_store_id
+    ARGUS_ACCESS_ISSUER          = local.cognito_issuer
+    ARGUS_ACCESS_CLIENT_ID       = aws_cognito_user_pool_client.web.id
+    ARGUS_ACCESS_AUTHORIZE_URL   = "${local.cognito_domain}/oauth2/authorize"
+    ARGUS_ACCESS_TOKEN_URL       = "${local.cognito_domain}/oauth2/token"
+    ARGUS_ACCESS_LOGOUT_URL      = "${local.cognito_domain}/logout"
+  }
+}

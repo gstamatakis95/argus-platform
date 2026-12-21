@@ -1,0 +1,16 @@
+# docs/29-access.md: the life of an invite. Nothing is e-mailed; the invitee finds it under Invites after sign-in.
+...@../style
+**: {&leaf: true; style.border-radius: 6}
+direction: right
+start: {class: start}
+pending: "pending\n(shown in the invitee's Invites tab)" {class: accent-1}
+accepted: "accepted\n(member with the role, teams, namespace roles)" {class: accent-2}
+rejected: "rejected" {class: accent-4}
+revoked: "revoked" {class: accent-3}
+expired: "expired\n(read as expired once expires_at passes)" {class: muted}
+start -> pending: "admin invites a Google address\n(members.manage, no escalation)"
+pending -> accepted: "invitee accepts\n(verified address matches)"
+pending -> rejected: "invitee rejects"
+pending -> revoked: "admin revokes"
+pending -> expired: "1 to 30 days pass"
+expired -> start: "a new invite to the address\nis allowed" {style.stroke-dash: 3}

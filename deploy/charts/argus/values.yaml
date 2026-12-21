@@ -16,6 +16,10 @@ images:
     repository: argus/edge
     tag: dev
     pullPolicy: IfNotPresent
+  access:
+    repository: argus/access
+    tag: dev
+    pullPolicy: IfNotPresent
 
 imagePullSecrets: []
 
@@ -29,6 +33,7 @@ imagePullSecrets: []
 #   POSTGRES_PASSWORD            local.enabled only
 #   S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY   local.enabled only (SeaweedFS)
 #   ANTHROPIC_API_KEY            optional, for ONTOSVC_BACKEND=claude with the Anthropic API
+#   ARGUS_ACCESS_SERVICE_TOKEN   optional: the token services present to the access service's Check
 secrets:
   name: argus-secrets
 
@@ -73,6 +78,22 @@ worker:
     requests: { cpu: 50m, memory: 256Mi }
     limits: { memory: 1Gi }
 
+# The access service (argus-access, Go, docs/29): sign-in, workspaces, teams, roles, invites, audit. On: the Python
+# pods get ARGUS_ACCESS_URL, so a person's requests (x-argus-user-token) are checked there before core's routes.
+access:
+  enabled: true
+  replicas: 1
+  port: 8790
+  # The address browsers use (sign-in redirects to <publicUrl>/access/). Empty: the binary's default.
+  publicUrl: ""
+  # Addresses (comma separated) that own the "default" workspace, made on their first sign-in.
+  bootstrapOwners: ""
+  # Any other ARGUS_ACCESS_* setting (docs/configuration.md, "Access service"); empty values are skipped.
+  env: {}
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }
+
 migrate:
   # A Helm post-install/post-upgrade hook: helm waits for it, and the app, relay and worker wait for its tables.
   enabled: true
@@ -92,8 +113,10 @@ edge:
     # kind-config.yaml maps host port 8787 to this node port.
     nodePort: 30787
   vars:
-    # Overrides of the env "local" vars in edge/wrangler.jsonc. ORIGIN_URL defaults to the app Service.
+    # Overrides of the env "local" vars in edge/wrangler.jsonc. ORIGIN_URL defaults to the app Service, ACCESS_URL
+    # to the access Service (when access.enabled).
     ORIGIN_URL: ""
+    ACCESS_URL: ""
     WIKI_STREAM_URL: ""
     DEBOUNCE_SECONDS: ""
     TAP_AUTOSTART: ""

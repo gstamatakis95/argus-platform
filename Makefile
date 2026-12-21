@@ -14,10 +14,10 @@ PY := $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 export PATH := $(CURDIR)/.argus/bin:$(PATH)
 export KUBECONFIG := $(CURDIR)/.argus/kubeconfig
 
-.PHONY: help up down smoke logs images kind-load deploy core-checkout test conformance lint
+.PHONY: help up down smoke logs images kind-load deploy core-checkout test conformance lint access access-e2e
 
 help: ## List the targets
-	@awk 'BEGIN {FS = ":.*## "} /^[a-z][a-z-]+:.*## / {printf "  \033[1m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@awk 'BEGIN {FS = ":.*## "} /^[a-z][a-z0-9-]+:.*## / {printf "  \033[1m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 	@echo
 	@echo "  DD_API_KEY=... make up   also installs the Datadog Agent (datadoghq.eu, env:local)"
 
@@ -35,10 +35,10 @@ logs: ## Follow the logs of the app, relay, worker and edge (COMPONENT=app|relay
 	  kubectl --context kind-argus -n argus logs -f --all-containers --prefix -l app.kubernetes.io/component=$$COMPONENT --max-log-requests 10; \
 	else \
 	  kubectl --context kind-argus -n argus logs -f --all-containers --prefix --max-log-requests 20 \
-	    -l 'app.kubernetes.io/component in (app,relay,worker,edge)'; \
+	    -l 'app.kubernetes.io/component in (app,relay,worker,edge,access)'; \
 	fi
 
-images: ## Build argus/app and argus/edge (deploy/images) from the repository root
+images: ## Build argus/app, argus/edge and argus/access (deploy/images) from the repository root
 	$(LOCAL)/up.sh images
 
 kind-load: ## Load the built images and the pinned dependency images into the kind node
@@ -46,6 +46,15 @@ kind-load: ## Load the built images and the pinned dependency images into the ki
 
 deploy: ## helm upgrade --install into the existing kind cluster (no build), then wait
 	$(LOCAL)/up.sh deploy
+
+ACCESS_URL ?= http://localhost:8790
+
+access: ## The access service alone with the stub issuer on :8790 (ARGUS_ACCESS_DATABASE_URL: a Postgres, plain role)
+	@test -n "$${ARGUS_ACCESS_DATABASE_URL:-}" || { echo "set ARGUS_ACCESS_DATABASE_URL (e.g. postgres://argus_app:argus_app@localhost:5432/argus)"; exit 2; }
+	ARGUS_ENV=local ARGUS_ACCESS_BOOTSTRAP_OWNERS=$${ARGUS_ACCESS_BOOTSTRAP_OWNERS:-owner@example.org} go run ./cmd/argus-access serve
+
+access-e2e: ## The access screens end to end in Chromium against ACCESS_URL (default http://localhost:8790; NODE_PATH reaches playwright)
+	ACCESS_URL=$(ACCESS_URL) node tests/ui/access.mjs
 
 CORE_DIR := .argus/argus-core
 CORE_REF = $(shell $(PY) -c "import tomllib,re; d=tomllib.load(open('pyproject.toml','rb'))['project']['dependencies']; print(re.search(r'argus-core.*/archive/(?:refs/tags/)?([^/]+)\.tar\.gz', ' '.join(d)).group(1))")
@@ -72,6 +81,8 @@ lint: ## Boundary check, ruff, the Helm chart, the shell scripts and the edge Wo
 	helm lint deploy/charts/argus -f deploy/charts/argus/values-local.yaml --set images.app.tag=lint
 	helm template argus deploy/charts/argus -f deploy/charts/argus/values-aws.yaml \
 	  --set images.app.repository=registry.invalid/argus-app --set images.app.tag=lint \
+	  --set images.access.repository=registry.invalid/argus-access --set images.access.tag=lint \
+	  --set uploadsBucket=lint-bucket \
 	  --set queueUrl=https://queue.invalid >/dev/null
 	bash -n $(LOCAL)/*.sh deploy/images/edge-entrypoint.sh
 	@if command -v shellcheck >/dev/null 2>&1; then shellcheck -x -P SCRIPTDIR $(LOCAL)/*.sh deploy/images/edge-entrypoint.sh; \

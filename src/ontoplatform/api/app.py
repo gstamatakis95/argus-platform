@@ -27,6 +27,7 @@ from ontosvc.service import Service
 
 from .. import __version__
 from ..settings import PlatformSettings
+from .access import AccessGate
 from .mcp import build_mcp
 from .uploads import build_router as build_uploads
 from ..jobs.objects import Objects
@@ -123,6 +124,8 @@ def build_app(service: Service | None = None, settings: PlatformSettings | None 
             out["search_lag_s"] = g.lag_seconds()
         return out
 
+    if s.access_url:
+        app.add_middleware(AccessGate, settings=s)  # a person's requests: asked of argus-access (docs/29)
     app.add_middleware(Auth, settings=s)
     app.add_middleware(AccessLog)
     return app

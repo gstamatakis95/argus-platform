@@ -11,6 +11,7 @@ The docs of **argus-platform**: how the hosted service is designed, set up and o
 | [25-integrations-setup.md](25-integrations-setup.md) | GitHub, AWS, Cloudflare and Datadog: what is done by hand once and what Terraform does, every secret and where it lives (1Password vault `argus`) |
 | [27-observability.md](27-observability.md) | The telemetry port in core and the Datadog sink here: APM, LLM Observability, metrics, logs, RUM, dashboards, monitors |
 | [28-jobs-queue.md](28-jobs-queue.md) | No queue service: S3 holds the bytes, a Postgres table holds the work (claims, leases, fairness, presigned uploads) |
+| [29-access.md](29-access.md) | Workspaces, members, teams, roles and namespace grants, in-platform invites and the audit log: the Go service `argus-access`, Cognito with Google, Cedar in Verified Permissions and cedar-go |
 | [datadog-on-pull-requests.md](datadog-on-pull-requests.md) | Datadog on every pull request: Code Security review comments, Test Optimization and coverage summary; opt-in through the `DD_API_KEY` secret |
 | [23-wikipedia-live-demo-on-cloudflare.md](23-wikipedia-live-demo-on-cloudflare.md) | (History) The first live-demo plan; its pipeline still informs the worker, its hosting is replaced by doc 24 |
 | [configuration.md](configuration.md) | Every `ARGUS_*` setting |
