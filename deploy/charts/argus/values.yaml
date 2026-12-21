@@ -20,13 +20,14 @@ images:
 imagePullSecrets: []
 
 # The Secret every pod reads. Keys (all optional unless marked; each becomes the env var of the same name):
-#   ONTOSVC_DATABASE_URL         required unless local.enabled (then built from POSTGRES_PASSWORD)
+#   ONTOSVC_DATABASE_URL         required unless local.enabled (then built from POSTGRES_APP_PASSWORD)
 #   ONTOSVC_SEARCH_URL           required unless local.enabled (then opensearch+http://<release>-opensearch:9200)
 #   ARGUS_ORIGIN_SHARED_SECRET   required: the edge's x-argus-edge-auth secret (also the edge's ORIGIN_SHARED_SECRET)
 #   ARGUS_API_TOKEN              bearer token for direct callers
 #   ARGUS_WIKI_CONTACT           contact appended to the Wikimedia User-Agent (worker and edge)
 #   EDGE_API_TOKEN               edge: bearer token for write routes and /mcp
-#   POSTGRES_PASSWORD            local.enabled only
+#   POSTGRES_PASSWORD            local.enabled only (the admin role; migrate's db-roles step only)
+#   POSTGRES_APP_PASSWORD        local.enabled only (the app role, local.postgres.appUser)
 #   S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY   local.enabled only (SeaweedFS)
 #   ANTHROPIC_API_KEY            optional, for ONTOSVC_BACKEND=claude with the Anthropic API
 secrets:
@@ -121,7 +122,10 @@ local:
   postgres:
     image: mirror.gcr.io/library/postgres:17.12
     database: argus
+    # The admin role (the image's bootstrap superuser): only the migrate Job's db-roles step uses it.
     user: argus
+    # The role every service and migrate connect as: no SUPERUSER, no BYPASSRLS, so row-level security applies.
+    appUser: argus_app
     storage: 2Gi
     resources:
       requests: { cpu: 100m, memory: 256Mi }

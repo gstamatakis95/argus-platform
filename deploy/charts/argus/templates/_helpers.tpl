@@ -75,9 +75,11 @@ tags.datadoghq.com/version: {{ .ctx.Chart.AppVersion | quote }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_WIKI_CONTACT" "optional" true) }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ANTHROPIC_API_KEY" "optional" true) }}
 {{- if $ctx.Values.local.enabled }}
-{{ include "argus.secretEnv" (dict "ctx" $ctx "key" "POSTGRES_PASSWORD") }}
+{{- /* The app's own role (local.postgres.appUser): no SUPERUSER, no BYPASSRLS, so row-level security applies.
+     The admin role (local.postgres.user) reaches only the migrate Job's db-roles init container. */}}
+{{ include "argus.secretEnv" (dict "ctx" $ctx "key" "POSTGRES_APP_PASSWORD") }}
 - name: ONTOSVC_DATABASE_URL
-  value: "postgresql://{{ $ctx.Values.local.postgres.user }}:$(POSTGRES_PASSWORD)@{{ $ctx.Release.Name }}-postgres:5432/{{ $ctx.Values.local.postgres.database }}"
+  value: "postgresql://{{ $ctx.Values.local.postgres.appUser }}:$(POSTGRES_APP_PASSWORD)@{{ $ctx.Release.Name }}-postgres:5432/{{ $ctx.Values.local.postgres.database }}"
 - name: ONTOSVC_SEARCH_URL
   value: "opensearch+http://{{ $ctx.Release.Name }}-opensearch:9200"
 # SeaweedFS stands in for R2/S3: the standard AWS SDK variables, so boto3 needs no Argus-specific setting.
@@ -169,5 +171,26 @@ affinity: {{- toYaml . | nindent 2 }}
 {{- end }}
 {{- with .Values.imagePullSecrets }}
 imagePullSecrets: {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end -}}
+
+
+{{/* Local only: create or update the app's Postgres role as the admin role, before migrate runs as the app. */}}
+{{- define "argus.dbRoles" -}}
+{{- if .Values.local.enabled }}
+{{- $l := .Values.local.postgres }}
+- name: db-roles
+  image: {{ $l.image }}
+  securityContext: {{- toYaml .Values.containerSecurityContext | nindent 4 }}
+  command: ["sh", "-c"]
+  args:
+    - >-
+      psql -v ON_ERROR_STOP=1 -h {{ .Release.Name }}-postgres -U {{ $l.user | quote }} -d {{ $l.database | quote }}
+      -v app={{ $l.appUser | quote }} -v pw="$POSTGRES_APP_PASSWORD" -f /db-roles/roles.sql
+  env:
+    {{- include "argus.secretEnv" (dict "ctx" . "key" "POSTGRES_PASSWORD" "name" "PGPASSWORD") | nindent 4 }}
+    {{- include "argus.secretEnv" (dict "ctx" . "key" "POSTGRES_APP_PASSWORD") | nindent 4 }}
+  volumeMounts:
+    - { name: db-roles, mountPath: /db-roles, readOnly: true }
 {{- end }}
 {{- end -}}

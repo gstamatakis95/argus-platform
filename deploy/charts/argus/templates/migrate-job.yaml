@@ -24,6 +24,7 @@ spec:
       enableServiceLinks: false
       {{- include "argus.scheduling" . | nindent 6 }}
       initContainers: {{- include "argus.waitForDeps" . | nindent 8 }}
+        {{- include "argus.dbRoles" . | nindent 8 }}
       containers:
         - name: migrate
           image: {{ include "argus.appImage" . }}
@@ -35,4 +36,8 @@ spec:
             readOnlyRootFilesystem: true
           volumeMounts: {{- include "argus.pythonVolumeMounts" . | nindent 12 }}
       volumes: {{- include "argus.pythonVolumes" . | nindent 8 }}
+        {{- if .Values.local.enabled }}
+        - name: db-roles
+          configMap: { name: {{ .Release.Name }}-db-roles }
+        {{- end }}
 {{- end }}
