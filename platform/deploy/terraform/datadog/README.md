@@ -13,6 +13,7 @@ Argus observability as code on the Datadog EU site (docs/24 section 6c, docs/25 
 | SLO | API availability: requests without a 5xx, 99.5 % over 30 and 7 days |
 | Dashboard | "Argus · Overview": edge requests, API, relay lag, tap freshness, LLM spend, RDS, OpenSearch |
 | Log pipeline | "Argus app (JSON)": date, status, message, service, trace id remappers, `route` -> `http.route` |
+| Software Catalog | system `argus` and services `argus-edge`, `-api`, `-worker`, `-relay` (v3 entities, lifecycle experimental, owner team `argus`, links to docs, monitors and the dashboard); organisation-wide, so only the prod state creates them (`manage_catalog`) |
 | Synthetics | API test on `/health` every 5 minutes from two EU locations, only when `synthetics_health_url` is set |
 
 Metric tags of Argus's own metrics are the closed set `env`, `service`, `version`, `route`. The monitors filter
@@ -38,6 +39,10 @@ Apply after the aws stack: monitors and the dashboard name the RDS instance and 
 (override with `rds_identifier`, `opensearch_domain`).
 
 ## Not verified
+
+The old argus catalog entities (`argus-engine`, `-ingester`, `-lake`, `-backfill`, `-gateway`, `-web`) were archived in
+the UI on 2026-12-21 and its `argus` system definition deleted; they are not in any state.
+
 
 Never planned or applied. Unproven: the monitor and SLO queries against real data (the app does not emit the
 `argus.*` metrics or JSON logs yet), Datadog's acceptance of the dashboard JSON, and that the permission list fits the

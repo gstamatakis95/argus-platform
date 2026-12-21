@@ -8,6 +8,7 @@
 #   dashboard.tf        the dashboard "Argus · Overview"
 #   logs.tf             the log pipeline of the app's JSON logs
 #   synthetics.tf       the API test on /health (off unless synthetics_health_url is set)
+#   catalog.tf          Software Catalog: system argus and its four services (prod state only)
 #
 # Metric tags of Argus's own metrics (argus.*) stay the closed set env, service, version, route: no query text, user,
 # e-mail or IP address ever becomes a tag (docs/24 section 6c "Rules").
