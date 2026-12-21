@@ -1,0 +1,6 @@
+node_modules/
+dist/
+public/
+.wrangler/
+.dev.vars
+src/worker-runtime.d.ts

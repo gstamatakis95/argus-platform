@@ -1,0 +1,28 @@
+{
+	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+	"files": {
+		"includes": [
+			"src/**",
+			"test/**",
+			"scripts/**",
+			"*.json",
+			"*.jsonc",
+			"*.ts",
+			"!src/worker-runtime.d.ts",
+			"!dist",
+			"!public",
+			"!test/fixtures/*.jsonl"
+		]
+	},
+	"formatter": { "indentStyle": "tab", "lineWidth": 120 },
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"preset": "recommended",
+			"suspicious": { "noExplicitAny": "error" },
+			"style": { "noNonNullAssertion": "error", "useImportType": "error" },
+			"correctness": { "noUnusedImports": "error", "noUnusedVariables": "error" }
+		}
+	},
+	"json": { "parser": { "allowComments": true, "allowTrailingCommas": true } }
+}

@@ -1,0 +1,228 @@
+variable "datadog_site" {
+  description = "Datadog site (docs/25: the argus organisation is on the EU site)."
+  type        = string
+  default     = "datadoghq.eu"
+}
+
+variable "env" {
+  description = "Environment the monitors, SLOs and tests belong to (the env tag)."
+  type        = string
+  default     = "prod"
+}
+
+variable "service_prefix" {
+  description = "Prefix of the service tags: <prefix>-api, -worker, -relay, -edge."
+  type        = string
+  default     = "argus"
+}
+
+variable "aws_region" {
+  description = "AWS region of the Argus resources (the integration collects this region and us-east-1)."
+  type        = string
+  default     = "eu-central-1"
+}
+
+variable "permissions_boundary_name" {
+  description = "Name of the bootstrap stack's permissions boundary, attached to the Datadog role (empty: none)."
+  type        = string
+  default     = "argus-boundary"
+}
+
+variable "manage_aws_integration" {
+  description = "Create the Datadog AWS integration and its IAM role."
+  type        = bool
+  default     = true
+}
+
+variable "datadog_aws_account_id" {
+  description = "Datadog's AWS account that assumes the role (464622532012 for every commercial Datadog site)."
+  type        = string
+  default     = "464622532012"
+}
+
+variable "datadog_role_name" {
+  description = "Name of the IAM role the AWS integration assumes."
+  type        = string
+  default     = "DatadogIntegrationRole"
+}
+
+variable "aws_metric_namespaces" {
+  description = "CloudWatch namespaces the AWS integration collects."
+  type        = list(string)
+  default     = ["AWS/RDS", "AWS/ES", "AWS/EC2", "AWS/EBS", "AWS/S3", "AWS/Bedrock", "AWS/PrivateLinkEndpoints"]
+}
+
+variable "aws_cspm" {
+  description = "Turn on Cloud Security misconfiguration scanning of the AWS account."
+  type        = bool
+  default     = true
+}
+
+variable "cloudflare_integration_token" {
+  description = "Read-only Cloudflare token for the Datadog Cloudflare integration (TF_VAR_; null: no integration)."
+  type        = string
+  default     = null
+  sensitive   = true
+}
+
+variable "cloudflare_integration_name" {
+  description = "Label of the Cloudflare account in the Datadog integration."
+  type        = string
+  default     = "Argus"
+}
+
+variable "cloudflare_integration_resources" {
+  description = "Cloudflare resources the integration collects (worker; add web and dns once there is a zone)."
+  type        = list(string)
+  default     = ["worker"]
+}
+
+variable "rds_identifier" {
+  description = "RDS instance identifier (null: argus-<env>, as the aws stack names it)."
+  type        = string
+  default     = null
+}
+
+variable "opensearch_domain" {
+  description = "OpenSearch domain name (null: argus-<env>, as the aws stack names it)."
+  type        = string
+  default     = null
+}
+
+variable "manage_monitors" {
+  description = "Create the monitors."
+  type        = bool
+  default     = true
+}
+
+variable "monitors_skip" {
+  description = "Monitor slugs (keys in monitors.tf) not to create."
+  type        = list(string)
+  default     = []
+}
+
+variable "manage_slos" {
+  description = "Create the API availability SLO."
+  type        = bool
+  default     = true
+}
+
+variable "manage_dashboard" {
+  description = "Create the dashboard Argus · Overview."
+  type        = bool
+  default     = true
+}
+
+variable "manage_log_pipeline" {
+  description = "Create the log pipeline of the app's JSON logs (organisation-wide: one state only)."
+  type        = bool
+  default     = true
+}
+
+variable "notify" {
+  description = "Notification handles appended to monitor messages (tfvars or TF_VAR_notify; never committed)."
+  type        = string
+  default     = ""
+}
+
+variable "notify_max_priority" {
+  description = "Monitors of this priority or more urgent (1 is highest) get the notify handles."
+  type        = number
+  default     = 2
+}
+
+variable "renotify_minutes" {
+  description = "Re-notification interval of notifying monitors, in minutes (0: never)."
+  type        = number
+  default     = 0
+}
+
+variable "api_p95_critical_s" {
+  description = "API p95 latency alert threshold, in seconds."
+  type        = number
+  default     = 1.0
+}
+
+variable "api_p95_warning_s" {
+  description = "API p95 latency warning threshold, in seconds."
+  type        = number
+  default     = 0.5
+}
+
+variable "api_error_rate_critical" {
+  description = "API 5xx share alert threshold (0.05 = 5 %)."
+  type        = number
+  default     = 0.05
+}
+
+variable "api_error_rate_warning" {
+  description = "API 5xx share warning threshold."
+  type        = number
+  default     = 0.01
+}
+
+variable "relay_lag_critical_s" {
+  description = "Relay lag alert threshold, in seconds (doc 23 gate W9)."
+  type        = number
+  default     = 300
+}
+
+variable "relay_lag_warning_s" {
+  description = "Relay lag warning threshold, in seconds."
+  type        = number
+  default     = 60
+}
+
+variable "tap_age_critical_s" {
+  description = "Age of the last Wikipedia event that alerts, in seconds (doc 23 gates W5, W6)."
+  type        = number
+  default     = 300
+}
+
+variable "tap_age_warning_s" {
+  description = "Age of the last Wikipedia event that warns, in seconds."
+  type        = number
+  default     = 120
+}
+
+variable "llm_daily_budget_usd" {
+  description = "LLM spend over 24 hours that alerts, in USD (doc 23 gate W7; the S&P slice is about $0.03 a day)."
+  type        = number
+  default     = 5
+}
+
+variable "rds_free_storage_critical_bytes" {
+  description = "RDS free storage that alerts, in bytes."
+  type        = number
+  default     = 2147483648
+}
+
+variable "rds_free_storage_warning_bytes" {
+  description = "RDS free storage that warns, in bytes."
+  type        = number
+  default     = 5368709120
+}
+
+variable "slo_availability_target" {
+  description = "API availability SLO target, in percent."
+  type        = number
+  default     = 99.5
+}
+
+variable "slo_availability_warning" {
+  description = "API availability SLO warning, in percent."
+  type        = number
+  default     = 99.8
+}
+
+variable "synthetics_health_url" {
+  description = "URL of the API health check, e.g. https://<worker>.<subdomain>.workers.dev/health (null: no test)."
+  type        = string
+  default     = null
+}
+
+variable "synthetics_locations" {
+  description = "Datadog managed locations the Synthetics test runs from (EU only, like the site)."
+  type        = list(string)
+  default     = ["aws:eu-central-1", "aws:eu-west-1"]
+}

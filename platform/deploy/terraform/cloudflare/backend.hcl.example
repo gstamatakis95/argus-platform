@@ -1,0 +1,20 @@
+# Copy to backend.hcl (git-ignored). Default: the AWS state bucket from the bootstrap stack.
+bucket       = "argus-tfstate-123456789012-eu-central-1"
+key          = "cloudflare.tfstate"
+region       = "eu-central-1"
+encrypt      = true
+use_lockfile = true
+
+# Alternative: the R2 bucket argus-tfstate on the Cloudflare account (S3-compatible; R2 supports the conditional
+# writes use_lockfile needs). AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY must then be an R2 API token's S3 pair.
+# bucket                      = "argus-tfstate"
+# key                         = "cloudflare.tfstate"
+# region                      = "auto"
+# endpoints                   = { s3 = "https://<account id>.r2.cloudflarestorage.com" }
+# use_path_style              = true
+# use_lockfile                = true
+# skip_credentials_validation = true
+# skip_metadata_api_check     = true
+# skip_region_validation      = true
+# skip_requesting_account_id  = true
+# skip_s3_checksum            = true

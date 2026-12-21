@@ -1,0 +1,199 @@
+import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
+import { env } from "cloudflare:workers";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Env } from "../src/env.ts";
+import { originTarget } from "../src/gateway/proxy.ts";
+import { handle } from "../src/index.ts";
+import { resetMemoryLimits } from "../src/limits.ts";
+import { fakeOrigin } from "./helpers.ts";
+
+const TRACE = "4bf92f3577b34da6a3ce929d0e0e4736";
+const SPAN = "00f067aa0ba902b7";
+
+async function call(request: Request, overrides: Partial<Env> = {}): Promise<Response> {
+	const ctx = createExecutionContext();
+	const response = await handle(request, { ...env, RL: undefined, ...overrides } as Env, ctx);
+	await waitOnExecutionContext(ctx);
+	return response;
+}
+
+beforeEach(() => resetMemoryLimits());
+afterEach(() => vi.restoreAllMocks());
+
+describe("edge routes", () => {
+	it("answers /healthz at the edge without the origin", async () => {
+		const origin = fakeOrigin();
+		const res = await call(new Request("https://edge.test/healthz"), { ORIGIN: origin.fetcher });
+		expect(res.status).toBe(200);
+		expect(await res.json()).toMatchObject({ status: "ok", service: "argus-edge", env: "local" });
+		expect(origin.seen).toHaveLength(0);
+	});
+
+	it("joins ORIGIN_URL's base path with the request path and query", () => {
+		expect(originTarget(new URL("https://e/ui/things?x=1"), "http://o:8000/base/").toString()).toBe(
+			"http://o:8000/base/ui/things?x=1",
+		);
+		expect(originTarget(new URL("https://e/"), "http://o:8000").toString()).toBe("http://o:8000/");
+	});
+});
+
+describe("auth", () => {
+	it("is off in env local when EDGE_API_TOKEN is unset", async () => {
+		const origin = fakeOrigin();
+		const res = await call(new Request("https://edge.test/ingest", { method: "POST", body: "{}" }), {
+			ORIGIN: origin.fetcher,
+		});
+		expect(res.status).toBe(200);
+		expect(origin.seen).toHaveLength(1);
+	});
+
+	it("requires the bearer token for writes and /mcp when set, but not for reads", async () => {
+		const origin = fakeOrigin();
+		const o = { ORIGIN: origin.fetcher, EDGE_API_TOKEN: "s3cret" };
+		const post = (headers: Record<string, string> = {}) =>
+			new Request("https://edge.test/ingest", { method: "POST", body: "{}", headers });
+		expect((await call(post(), o)).status).toBe(401);
+		const wrong = await call(post({ authorization: "Bearer nope" }), o);
+		expect(wrong.status).toBe(401);
+		expect(wrong.headers.get("www-authenticate")).toContain("invalid_token");
+		expect((await call(post({ authorization: "Bearer s3cret" }), o)).status).toBe(200);
+		expect((await call(new Request("https://edge.test/mcp", { method: "POST", body: "{}" }), o)).status).toBe(401);
+		expect((await call(new Request("https://edge.test/ui/entities"), o)).status).toBe(200);
+		expect(origin.seen.map((r) => new URL(r.url).pathname)).toEqual(["/ingest", "/ui/entities"]);
+	});
+
+	it("fails closed outside env local when EDGE_API_TOKEN is unset", async () => {
+		const res = await call(new Request("https://edge.test/ingest", { method: "POST", body: "{}" }), {
+			EDGE_ENV: "dev",
+			ORIGIN: fakeOrigin().fetcher,
+		});
+		expect(res.status).toBe(503);
+	});
+
+	it("guards /internal/* with the shared secret when it is set", async () => {
+		const o = { ORIGIN_SHARED_SECRET: "edge-secret", EDGE_API_TOKEN: "api" };
+		const url = "https://edge.test/internal/tap/status";
+		expect((await call(new Request(url), o)).status).toBe(401);
+		expect((await call(new Request(url, { headers: { "x-argus-edge-auth": "edge-secret" } }), o)).status).toBe(200);
+		expect((await call(new Request(url, { headers: { authorization: "Bearer api" } }), o)).status).toBe(200);
+		// The queue routes take the shared secret only.
+		const pull = (headers: Record<string, string>) =>
+			new Request("https://edge.test/internal/queue/messages/pull", { method: "POST", body: "{}", headers });
+		expect((await call(pull({ authorization: "Bearer api" }), o)).status).toBe(401);
+		expect((await call(pull({ authorization: "Bearer edge-secret" }), o)).status).toBe(200);
+	});
+});
+
+describe("proxying", () => {
+	it("adds request id, trace, Datadog and edge-auth headers, and passes Access and auth through", async () => {
+		const origin = fakeOrigin(() => new Response('{"ok":true}', { headers: { "content-type": "application/json" } }));
+		const res = await call(
+			new Request("https://edge.test/ui/search?q=apple", {
+				headers: {
+					"x-request-id": "req-123",
+					traceparent: `00-${TRACE}-${SPAN}-01`,
+					"cf-access-jwt-assertion": "jwt.value.here",
+					authorization: "Bearer origin-token",
+					"x-argus-edge-auth": "spoofed",
+					connection: "keep-alive",
+					"cf-connecting-ip": "198.51.100.4",
+				},
+			}),
+			{ ORIGIN: origin.fetcher, ORIGIN_SHARED_SECRET: "edge-secret", ORIGIN_URL: "http://127.0.0.1:8000" },
+		);
+		expect(res.status).toBe(200);
+		expect(res.headers.get("x-request-id")).toBe("req-123");
+		expect(res.headers.get("x-trace-id")).toBe(TRACE);
+		const sent = origin.seen[0];
+		expect(sent).toBeDefined();
+		if (!sent) return;
+		expect(sent.url).toBe("http://127.0.0.1:8000/ui/search?q=apple");
+		expect(sent.headers.get("x-argus-edge-auth")).toBe("edge-secret");
+		expect(sent.headers.get("x-request-id")).toBe("req-123");
+		expect(sent.headers.get("traceparent")).toBe(`00-${TRACE}-${SPAN}-01`);
+		expect(sent.headers.get("x-datadog-trace-id")).toBe(BigInt(`0x${TRACE.slice(16)}`).toString());
+		expect(sent.headers.get("x-datadog-parent-id")).toBe(BigInt(`0x${SPAN}`).toString());
+		expect(sent.headers.get("x-datadog-tags")).toBe(`_dd.p.tid=${TRACE.slice(0, 16)}`);
+		expect(sent.headers.get("x-datadog-sampling-priority")).toBe("1");
+		expect(sent.headers.get("cf-access-jwt-assertion")).toBe("jwt.value.here");
+		expect(sent.headers.get("authorization")).toBe("Bearer origin-token");
+		expect(sent.headers.get("x-forwarded-for")).toBe("198.51.100.4");
+		expect(sent.headers.get("connection")).toBeNull();
+	});
+
+	it("starts a trace and a request id when the caller sent none", async () => {
+		const origin = fakeOrigin();
+		await call(new Request("https://edge.test/ui/x"), { ORIGIN: origin.fetcher });
+		const sent = origin.seen[0];
+		expect(sent?.headers.get("traceparent")).toMatch(/^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/);
+		expect(sent?.headers.get("x-request-id")).toMatch(/^[0-9a-f-]{36}$/);
+		expect(sent?.headers.get("x-argus-edge-auth")).toBeNull();
+	});
+
+	it("uses fetch to ORIGIN_URL when there is no ORIGIN binding, and maps a dead origin to 502", async () => {
+		const spy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response("from origin"));
+		const res = await call(new Request("https://edge.test/ui/x"), { ORIGIN: undefined });
+		expect(await res.text()).toBe("from origin");
+		expect(String(spy.mock.calls[0]?.[0])).toBe("http://127.0.0.1:8000/ui/x");
+		spy.mockRejectedValueOnce(new TypeError("connect ECONNREFUSED"));
+		expect((await call(new Request("https://edge.test/ui/y"), { ORIGIN: undefined })).status).toBe(502);
+	});
+
+	it("passes /mcp through unchanged, streaming the response", async () => {
+		const origin = fakeOrigin(async (req) => {
+			const body = await req.text();
+			const stream = new ReadableStream<Uint8Array>({
+				start(controller) {
+					const enc = new TextEncoder();
+					controller.enqueue(enc.encode(`event: message\ndata: ${body}\n\n`));
+					controller.enqueue(enc.encode("event: message\ndata: done\n\n"));
+					controller.close();
+				},
+			});
+			return new Response(stream, { headers: { "content-type": "text/event-stream", "mcp-session-id": "abc" } });
+		});
+		const rpc = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}';
+		const res = await call(
+			new Request("https://edge.test/mcp", {
+				method: "POST",
+				body: rpc,
+				headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+			}),
+			{ ORIGIN: origin.fetcher },
+		);
+		expect(res.headers.get("content-type")).toBe("text/event-stream");
+		expect(res.headers.get("mcp-session-id")).toBe("abc");
+		expect(await res.text()).toBe(`event: message\ndata: ${rpc}\n\nevent: message\ndata: done\n\n`);
+		expect(origin.seen[0]?.headers.get("accept")).toBe("application/json, text/event-stream");
+		expect(res.headers.get("x-edge-cache")).toBeNull();
+	});
+});
+
+describe("rate limit", () => {
+	it("falls back to an in-memory per-IP window without the RL binding", async () => {
+		const o = { ORIGIN: fakeOrigin().fetcher, RATE_LIMIT_PER_MINUTE: "2" };
+		const req = () => new Request("https://edge.test/ui/x", { headers: { "cf-connecting-ip": "192.0.2.9" } });
+		expect((await call(req(), o)).status).toBe(200);
+		expect((await call(req(), o)).status).toBe(200);
+		const third = await call(req(), o);
+		expect(third.status).toBe(429);
+		expect(third.headers.get("retry-after")).toBe("60");
+		const other = new Request("https://edge.test/ui/x", { headers: { "cf-connecting-ip": "192.0.2.10" } });
+		expect((await call(other, o)).status).toBe(200);
+	});
+
+	it("uses the RL binding when bound, and fails open when it throws", async () => {
+		const refuse = { limit: async () => ({ success: false }) } as unknown as RateLimit;
+		expect(
+			(await call(new Request("https://edge.test/ui/x"), { ORIGIN: fakeOrigin().fetcher, RL: refuse })).status,
+		).toBe(429);
+		const broken = {
+			limit: async () => {
+				throw new Error("down");
+			},
+		} as unknown as RateLimit;
+		expect(
+			(await call(new Request("https://edge.test/ui/x"), { ORIGIN: fakeOrigin().fetcher, RL: broken })).status,
+		).toBe(200);
+	});
+});

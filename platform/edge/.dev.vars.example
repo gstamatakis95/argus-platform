@@ -1,0 +1,6 @@
+# Copy to .dev.vars for `pnpm dev` (wrangler dev --env local --local). Never commit .dev.vars.
+# All of these are optional locally: unset EDGE_API_TOKEN turns write auth off in env local,
+# unset ORIGIN_SHARED_SECRET leaves /internal/* open in env local.
+EDGE_API_TOKEN=dev-edge-token
+ORIGIN_SHARED_SECRET=dev-shared-secret
+WIKI_CONTACT=you@example.org

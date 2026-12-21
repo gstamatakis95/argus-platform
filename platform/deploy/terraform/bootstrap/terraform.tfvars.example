@@ -1,0 +1,10 @@
+# Copy to terraform.tfvars (git-ignored) and fill in. No value here is a secret, but the e-mail address and the
+# repository identify a person, so the filled-in file stays on the owner's machine.
+
+aws_region        = "eu-central-1"
+github_owner      = "your-github-user"
+github_repository = "argus"
+budget_email      = "you@example.com"
+# budget_amount_usd = 150
+# claude_power_user = false
+# state_bucket_name = "argus-tfstate-123456789012-eu-central-1"
