@@ -86,7 +86,8 @@ jobs:
         ports: ["9200:9200"]
         options: --health-cmd "curl -fs http://localhost:9200" --health-interval 10s --health-retries 30
     env:
-      ARGUS_TEST_PG_URL: postgresql://argus:argus@localhost:5432/argus
+      # The app's role: not a superuser and no BYPASSRLS, so row-level security applies (created in the first step).
+      ARGUS_TEST_PG_URL: postgresql://argus_app:argus_app@localhost:5432/argus
       ARGUS_TEST_OS_URL: opensearch+http://localhost:9200
     steps:
       - name: Check out (SHA-256 repository)
@@ -100,13 +101,18 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with: {python-version: "3.12"}
       - run: pip install -e "core[dev,claude,report]" -e "platform[dev]"
+      - name: A plain Postgres role for the app (superusers skip row-level security)
+        run: |
+          psql postgresql://argus:argus@localhost:5432/argus -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE argus_app LOGIN PASSWORD 'argus_app' NOSUPERUSER NOBYPASSRLS" \
+            -c "GRANT CREATE, CONNECT ON DATABASE argus TO argus_app" -c "GRANT ALL ON SCHEMA public TO argus_app"
       - name: Platform tests (adapters against Postgres and OpenSearch, API, MCP)
         run: pytest -q platform/tests
         # the platform turns Datadog on by default; tests run without it (test_observability.py checks the sink)
         env: {ARGUS_TELEMETRY: none}
       - name: Conformance (the whole core suite with every store in Postgres and every index in OpenSearch)
         env:
-          ONTOSVC_MEMORY_STORE_URL: postgresql://argus:argus@localhost:5432/argus
+          ONTOSVC_MEMORY_STORE_URL: postgresql://argus_app:argus_app@localhost:5432/argus
           ONTOSVC_SEARCH_URL: opensearch+http://localhost:9200
           ARGUS_TELEMETRY: none
         run: pytest -q core/tests

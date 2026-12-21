@@ -10,6 +10,11 @@ version log. Each document:
     f_<field>     every scalar or list-of-strings field of the document, as keywords, for filters
     doc           the whole projected document, stored but not indexed: a search result is made from it
 
+Tenancy. The indexes are shared by every scope (tenant and namespace) of a database, which keeps the shard count flat
+at a thousand tenants. Each document carries `f_tenant` and `f_namespace`, its `_id` is `<tenant>--<namespace>:<id>`,
+it is routed by tenant (one tenant's documents sit on one shard), and every query, count and delete filters on both
+fields. The adapter takes the scope from the store it indexes, so no caller can ask for another tenant's documents.
+
 Freshness comes from core (`LogIndex.refresh`): the version log is the store's transactional outbox, and the
 documents a write touches are rewritten from the rows. Writes use `refresh=true`, so a person finds what they
 have just written. The platform's relay (`ontoplatform relay`) runs the same refresh in a loop to keep lag low
@@ -110,6 +115,8 @@ class OpenSearchIndex(LogIndex):
         self.prefix = q.get("prefix", "argus")
         db = self.st.db
         self.ns = re.sub(r"[^a-z0-9_-]", "-", str(getattr(db, "ns", "main")).lower())
+        self.scope = getattr(self.st, "scope", None) or __import__("ontosvc.scope", fromlist=["DEFAULT"]).DEFAULT
+        self.route = self.scope.tenant
         self._ready = False
         if getattr(db, "ephemeral", False):
             if not _EPHEMERAL:
@@ -137,6 +144,13 @@ class OpenSearchIndex(LogIndex):
                 "mappings": {"dynamic_templates": [{"strings": {"match_mapping_type": "string", "match": "f_*", "mapping": {"type": "keyword"}}}],
                              "properties": props}}
 
+    # ---- the scope -----------------------------------------------------------------------------------------
+    def _key(self, id_: str) -> str:
+        return f"{self.scope.slug}:{id_}"
+
+    def _mine(self) -> list[dict[str, Any]]:
+        return [{"term": {"f_tenant": self.scope.tenant}}, {"term": {"f_namespace": self.scope.namespace}}]
+
     # ---- adapter hooks -------------------------------------------------------------------------------------
     def setup(self) -> None:
         for kind in KINDS:
@@ -159,7 +173,7 @@ class OpenSearchIndex(LogIndex):
 
     def state(self) -> dict[str, Any] | None:
         try:
-            r = self.os.get(index=self.name("state"), id="cursor")
+            r = self.os.get(index=self.name("state"), id=self._key("cursor"), routing=self.route)
         except Exception as e:  # missing index or document: never built
             if getattr(e, "status_code", None) == 404:
                 return None
@@ -168,14 +182,15 @@ class OpenSearchIndex(LogIndex):
 
     def set_state(self, **vals: Any) -> None:
         cur = self.state() or {}
-        self.os.index(index=self.name("state"), id="cursor", body={**cur, **vals}, refresh=True)
+        self.os.index(index=self.name("state"), id=self._key("cursor"), body={**cur, **vals}, refresh=True, routing=self.route)
 
     def put(self, kind: str, docs: list[dict[str, Any]]) -> None:
         if not self._ready:
             self.setup()
         body: list[dict[str, Any]] = []
         for d in docs:
-            body += [{"index": {"_index": self.name(kind), "_id": d["id"]}}, to_source(kind, d)]
+            src = {**to_source(kind, d), "f_tenant": self.scope.tenant, "f_namespace": self.scope.namespace}
+            body += [{"index": {"_index": self.name(kind), "_id": self._key(d["id"]), "routing": self.route}}, src]
         for i in range(0, len(body), 1000):
             r = self.os.bulk(body=body[i:i + 1000], refresh=True)
             if r.get("errors"):
@@ -183,18 +198,20 @@ class OpenSearchIndex(LogIndex):
                 raise RuntimeError(f"OpenSearch bulk write failed: {bad}")
 
     def remove(self, kind: str, ids: list[str]) -> None:
-        body = [{"delete": {"_index": self.name(kind), "_id": i}} for i in ids]
+        body = [{"delete": {"_index": self.name(kind), "_id": self._key(i), "routing": self.route}} for i in ids]
         for i in range(0, len(body), 1000):
             self.os.bulk(body=body[i:i + 1000], refresh=True)
 
     def drop(self, kind: str) -> None:
         if self.os.indices.exists(index=self.name(kind)):
-            self.os.delete_by_query(index=self.name(kind), body={"query": {"match_all": {}}}, refresh=True, conflicts="proceed")
+            self.os.delete_by_query(index=self.name(kind), body={"query": {"bool": {"filter": self._mine()}}}, refresh=True,
+                                    conflicts="proceed", routing=self.route)
 
     def _fact_links(self, fact_ids: list[str]) -> Iterable[tuple[list[str] | None, list[str] | None]]:
         if not fact_ids:
             return []
-        r = self.os.mget(index=self.name("facts"), body={"ids": fact_ids}, _source_includes=["f_ends", "f_doc_ids"])
+        r = self.os.mget(index=self.name("facts"), body={"ids": [self._key(i) for i in fact_ids]}, routing=self.route,
+                         _source_includes=["f_ends", "f_doc_ids"])
         out = []
         for d in r["docs"]:
             if d.get("found"):
@@ -207,13 +224,14 @@ class OpenSearchIndex(LogIndex):
         out = {}
         for k in KINDS:
             n = self.name(k)
-            out[k] = int(self.os.count(index=n)["count"]) if self.os.indices.exists(index=n) else 0
+            out[k] = int(self.os.count(index=n, routing=self.route, body={"query": {"bool": {"filter": self._mine()}}})["count"]) \
+                if self.os.indices.exists(index=n) else 0
         return out
 
     def _filters(self, kind: str, filters: dict[str, Any], when: Any) -> list[dict[str, Any]]:
-        flt = list(BASE[kind])
+        flt = [*self._mine(), *BASE[kind]]
         for k, v in filters.items():
-            if not re.fullmatch(r"[a-z_]+", k):
+            if not re.fullmatch(r"[a-z_]+", k) or k in ("tenant", "namespace"):
                 raise ValueError(f"unknown filter {k!r}")
             flt.append({"terms": {f"f_{k}": v if isinstance(v, list) else [v]}})
         at, frm, to = when.valid_at, when.valid_from, when.valid_to
@@ -251,7 +269,7 @@ class OpenSearchIndex(LogIndex):
             return out, docs, took
         body: list[dict[str, Any]] = []
         for _, b in jobs:
-            body += [{"index": self.name(kind)}, b]
+            body += [{"index": self.name(kind), "routing": self.route}, b]
         t0 = time.time()
         res = self.os.msearch(body=body)["responses"]
         wall = round((time.time() - t0) * 1000, 1)
@@ -259,10 +277,10 @@ class OpenSearchIndex(LogIndex):
             if "error" in r:
                 raise RuntimeError(f"OpenSearch {name} search failed: {r['error']}")
             hits = r["hits"]["hits"]
-            out[name] = [h["_id"] for h in hits]
+            out[name] = [h["_source"]["doc"]["id"] for h in hits]
             took[name] = float(r.get("took", wall))
             for h in hits:
-                docs.setdefault(h["_id"], h["_source"]["doc"])
+                docs.setdefault(h["_source"]["doc"]["id"], h["_source"]["doc"])
         return out, docs, took
 
     def wipe(self) -> None:

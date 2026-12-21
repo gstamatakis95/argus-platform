@@ -10,6 +10,11 @@ small. What it adds over core's SQLite backend:
 - **Indexes** on the columns core filters by most (ids, foreign keys, the version log's time columns).
 - **Namespaces.** `?schema=<name>` keeps a store in its own Postgres schema. A store opened through
   ONTOSVC_MEMORY_STORE_URL (tests) gets a fresh schema that is dropped when the process ends.
+- **Row-level security.** Every table carries core's scope (`tenant`, `namespace`). Each unit of work sets
+  `argus.tenant` and `argus.namespace` for its transaction (`bind_scope`), and a policy on every table admits only
+  rows of that scope, for reads and writes alike. Core already filters by scope above the port; this is the second
+  wall, so a bug or a raw query cannot cross tenants. A unit of work that sets no scope sees nothing. The app must
+  connect as a role that is not a superuser and has no BYPASSRLS (superusers skip every policy).
 - **Graph walks in the database.** `fact_paths` finds the shortest chains of live facts between two entities with
   one recursive query, instead of loading every fact into the process.
 
@@ -20,6 +25,7 @@ from __future__ import annotations
 
 import atexit
 import contextlib
+import logging
 import threading
 import urllib.parse
 import uuid
@@ -31,9 +37,15 @@ from sqlalchemy.ext.compiler import compiles
 from ontosvc.interfaces import SqlBackend, Tx, clauses, defaults, key_of
 
 ORD = "_ord"
+log = logging.getLogger("ontoplatform.postgres")
 _DROP: list["PostgresBackend"] = []
 _DROP_LOCK = threading.Lock()
 # Columns worth an index when a table has them: what core filters and joins on.
+RLS_POLICY = "argus_scope"
+# A row is visible and writable only inside its own scope. `*` as the namespace means every namespace of the tenant
+# (listing a tenant's namespaces); there is no way to name every tenant.
+RLS_CHECK = ("tenant = current_setting('argus.tenant', true) AND "
+             "(namespace = current_setting('argus.namespace', true) OR current_setting('argus.namespace', true) = '*')")
 INDEXED = ("id", "kind", "status", "entity_id", "subject_id", "object_id", "property_id", "class_id", "doc_id", "target_id",
            "tx_from", "tx_to", "valid_from", "valid_to", "source_ref", "merged_into", "created_at")
 
@@ -128,17 +140,34 @@ class PostgresBackend(SqlBackend):
         if self.ns != "public":
             with self.engine.begin() as c:
                 c.execute(sa.text(f'CREATE SCHEMA IF NOT EXISTS "{self.ns}"'))
+        self.rls_enforced = self._rls_enforced()
+        if not self.rls_enforced:
+            log.warning("Postgres role bypasses row-level security (superuser or BYPASSRLS): only core's scope filter "
+                        "separates tenants. Connect as a plain role (docs/configuration.md, ARGUS_DATABASE_URL).")
         if ephemeral:
             with _DROP_LOCK:
                 if not _DROP:
                     atexit.register(_drop_ephemeral)
                 _DROP.append(self)
 
+    def _rls_enforced(self) -> bool:
+        """False when the role this backend connects as skips every row-level security policy."""
+        with self.engine.connect() as c:
+            r = c.execute(sa.text("SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user")).scalar()
+        return not r
+
     @contextlib.contextmanager
     def tx(self) -> Iterator[Tx]:
         with self.engine.begin() as c:
             yield _PgTx(c)
         self.generation += 1
+
+    @staticmethod
+    def bind_scope(t: Tx, scope: Any, all_namespaces: bool = False) -> None:
+        """Set the scope of this unit of work for row-level security (transaction-local settings)."""
+        c = t.c  # type: ignore[attr-defined]
+        c.execute(sa.text("SELECT set_config('argus.tenant', :t, true), set_config('argus.namespace', :n, true)"),
+                  {"t": scope.tenant, "n": "*" if all_namespaces else scope.namespace})
 
     @contextlib.contextmanager
     def read(self) -> Iterator[Tx]:
@@ -158,15 +187,23 @@ class PostgresBackend(SqlBackend):
                 have = {c["name"] for c in insp.get_columns(t.name, schema=self.ns)}
                 for c in t.c:
                     if c.name not in have:  # databases created before a column existed
-                        cx.execute(sa.text(f'ALTER TABLE "{t.name}" ADD COLUMN "{c.name}" {c.type.compile(self.engine.dialect)}'))
+                        dflt = c.server_default.arg if c.server_default is not None else None  # type: ignore[attr-defined]
+                        extra = f" NOT NULL DEFAULT '{dflt}'" if isinstance(dflt, str) else ""
+                        cx.execute(sa.text(f'ALTER TABLE "{t.name}" ADD COLUMN "{c.name}" {c.type.compile(self.engine.dialect)}{extra}'))
                 if ORD not in have:
                     cx.execute(sa.text(f'ALTER TABLE "{t.name}" ADD COLUMN "{ORD}" bigserial'))
                     cx.execute(sa.text(f'CREATE INDEX IF NOT EXISTS "ix_{t.name}_{ORD}" ON "{t.name}" ("{ORD}")'))
+                if "tenant" in t.c and "namespace" in t.c:
+                    cx.execute(sa.text(f'CREATE INDEX IF NOT EXISTS "ix_{t.name}_scope" ON "{t.name}" (tenant, namespace)'))
+                    cx.execute(sa.text(f'ALTER TABLE "{t.name}" ENABLE ROW LEVEL SECURITY'))
+                    cx.execute(sa.text(f'ALTER TABLE "{t.name}" FORCE ROW LEVEL SECURITY'))  # the owner too: the app owns its tables
+                    cx.execute(sa.text(f'DROP POLICY IF EXISTS {RLS_POLICY} ON "{t.name}"'))
+                    cx.execute(sa.text(f'CREATE POLICY {RLS_POLICY} ON "{t.name}" USING ({RLS_CHECK}) WITH CHECK ({RLS_CHECK})'))
                 for col in INDEXED:
                     if col in t.c and not (len(t.primary_key.columns) == 1 and t.primary_key.columns[0].name == col):
                         cx.execute(sa.text(f'CREATE INDEX IF NOT EXISTS "ix_{t.name}_{col}" ON "{t.name}" ("{col}")'))
 
-    def fact_paths(self, a: str, b: str, hops: int, live: list[str], limit: int) -> list[list[str]]:
+    def fact_paths(self, a: str, b: str, hops: int, live: list[str], limit: int, scope: Any = None) -> list[list[str]]:
         """The shortest chains of live facts from entity a to entity b (either direction), as lists of fact ids.
 
         One recursive query: a breadth-first walk over the subject/object ends of live facts, stopping at the first
@@ -174,8 +211,10 @@ class PostgresBackend(SqlBackend):
         q = sa.text("""
             WITH RECURSIVE edges AS (
                 SELECT id::text AS fid, subject_id::text AS x, object_id::text AS y FROM assertions WHERE object_id IS NOT NULL AND status = ANY(CAST(:live AS text[]))
+                  AND tenant = :tenant AND namespace = :namespace
                 UNION ALL
                 SELECT id::text, object_id::text, subject_id::text FROM assertions WHERE object_id IS NOT NULL AND status = ANY(CAST(:live AS text[]))
+                  AND tenant = :tenant AND namespace = :namespace
             ), walk(node, facts, seen, depth) AS (
                 SELECT CAST(:a AS text), ARRAY[]::text[], ARRAY[CAST(:a AS text)], 0
                 UNION ALL
@@ -186,8 +225,12 @@ class PostgresBackend(SqlBackend):
             SELECT facts FROM walk WHERE node = CAST(:b AS text)
             AND depth = (SELECT min(depth) FROM walk WHERE node = CAST(:b AS text))
             ORDER BY facts LIMIT :limit""")
+        if scope is None:
+            raise ValueError("fact_paths needs the scope of the store asking (core passes it)")
         with self.engine.connect() as c:
-            return [list(r[0]) for r in c.execute(q, {"a": a, "b": b, "hops": hops, "live": live, "limit": limit})]
+            self.bind_scope(_PgTx(c), scope)
+            return [list(r[0]) for r in c.execute(q, {"a": a, "b": b, "hops": hops, "live": live, "limit": limit,
+                                                       "tenant": scope.tenant, "namespace": scope.namespace})]
 
     def wipe(self) -> None:
         with self.engine.begin() as c:
