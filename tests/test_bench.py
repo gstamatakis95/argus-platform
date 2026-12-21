@@ -41,7 +41,7 @@ def test_report_from_committed_results(tmp_path: Path):
     results = Path(__file__).parent.parent / "eval_results" / "bench"
     out = write_report(results, tmp_path / "bench.md")
     text = out.read_text(encoding="utf-8")
-    assert "## Results at a glance" in text and "```mermaid" in text and "## Sources" in text
+    assert "## Results at a glance" in text and "diagrams/07-public-benchmarks/" in text and "## Sources" in text
     names = {json.loads(f.read_text(encoding="utf-8")).get("benchmark") for f in results.glob("*-claude.json")}
     assert {"dialogre", "redocred", "text2kg", "llms4ol", "sgd"} <= names
 

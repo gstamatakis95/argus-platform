@@ -292,57 +292,11 @@ def charts(data: dict[str, Any], img: Path) -> dict[str, str]:
     return out
 
 
-MAPPING = """```mermaid
-flowchart LR
-  subgraph Inputs
-    T[Call transcripts]
-    D[Documents]
-  end
-  subgraph Pipeline
-    DISC[Discovery<br/>induce classes and properties]
-    TAX[Taxonomy<br/>place types under parents]
-    POP[Population<br/>closed-schema extraction]
-    GR[Grounding and evidence<br/>quote plus cited context]
-    ER[Entity resolution]
-  end
-  T --> DISC
-  D --> DISC
-  DISC --> TAX --> POP --> GR --> ER
-  SGD([Schema-Guided Dialogue<br/>slot schema induction]) -. measures .-> DISC
-  SGD -. measures .-> POP
-  L4([LLMs4OL Task C<br/>is-a pairs]) -. measures .-> TAX
-  DRE([DialogRE<br/>relations in dialogue]) -. measures .-> POP
-  RED([Re-DocRED<br/>relations in documents]) -. measures .-> POP
-  RED -. measures .-> ER
-  T2K([Text2KGBench<br/>ontology-driven triples]) -. measures .-> POP
-  AUD([Fable audit<br/>on DialogRE and Re-DocRED]) -. measures .-> GR
-```"""
+MAPPING = """[![Diagram: What each benchmark measures](diagrams/07-public-benchmarks/01-each-benchmark-measures.svg)](diagrams/07-public-benchmarks/01-each-benchmark-measures.d2)"""
 
-PROTOCOL = """```mermaid
-flowchart TD
-  A[Pick benchmarks, verify licence and download source] --> B[Loaders and metric adapters]
-  B --> C[Dev split: small fixed sample]
-  C --> D{Weak result?}
-  D -- yes --> E[Change prompts or algorithm] --> C
-  D -- no --> F[Freeze configuration<br/>commit b833d36, code hash in every result file]
-  F --> G[Test split, run once]
-  G --> H[Fable audit of a sample]
-  G --> I[Compare with published numbers]
-  H --> J[This report]
-  I --> J
-```"""
+PROTOCOL = """[![Diagram: Protocol](diagrams/07-public-benchmarks/02-protocol.svg)](diagrams/07-public-benchmarks/02-protocol.d2)"""
 
-EVIDENCE = """```mermaid
-flowchart LR
-  Q["quote: 'It was approved on Monday.'"] --> J1{Judge, quote only}
-  J1 -- "who? what?" --> X[not entailed]
-  C1["speaker: Agent (Dana Lee)"] --> E2
-  C2["earlier: 'Your claim CL-204 for the roof...'"] --> E2
-  C3["table header: Claim | Status | Date"] --> E2
-  Q --> E2[cited evidence = context lines + quote]
-  E2 --> J2{Judge, cited evidence}
-  J2 --> OK[entailed]
-```"""
+EVIDENCE = """[![Diagram: Evidence that stands on its own](diagrams/07-public-benchmarks/03-cited-evidence.svg)](diagrams/07-public-benchmarks/03-cited-evidence.d2)"""
 
 
 def _refs_table(key: str, ours: dict[str, Any], label: str) -> list[str]:
