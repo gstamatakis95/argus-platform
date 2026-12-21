@@ -102,10 +102,13 @@ jobs:
       - run: pip install -e "core[dev,claude,report]" -e "platform[dev]"
       - name: Platform tests (adapters against Postgres and OpenSearch, API, MCP)
         run: pytest -q platform/tests
+        # the platform turns Datadog on by default; tests run without it (test_observability.py checks the sink)
+        env: {ARGUS_TELEMETRY: none}
       - name: Conformance (the whole core suite with every store in Postgres and every index in OpenSearch)
         env:
           ONTOSVC_MEMORY_STORE_URL: postgresql://argus:argus@localhost:5432/argus
           ONTOSVC_SEARCH_URL: opensearch+http://localhost:9200
+          ARGUS_TELEMETRY: none
         run: pytest -q core/tests
 
   edge:

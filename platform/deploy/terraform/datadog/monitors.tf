@@ -119,10 +119,10 @@ locals {
     "opensearch-red" = {
       name     = "OpenSearch cluster red"
       type     = "query alert"
-      query    = "max(last_5m):max:aws.es.cluster_statusred{domainname:${local.opensearch_domain}} >= 1"
+      query    = "max(last_5m):min:elasticsearch.cluster_status{${local.dash_os}} < 0.5"
       service  = local.services.relay
       priority = 1
-      critical = 1
+      critical = 0.5
       message  = <<-EOT
         {{#is_alert}}OpenSearch ${local.opensearch_domain} is red: a primary shard is unassigned.{{/is_alert}}
         {{#is_recovery}}OpenSearch is no longer red.{{/is_recovery}}
@@ -133,10 +133,10 @@ locals {
     "opensearch-yellow" = {
       name     = "OpenSearch cluster yellow"
       type     = "query alert"
-      query    = "max(last_30m):min:aws.es.cluster_statusyellow{domainname:${local.opensearch_domain}} >= 1"
+      query    = "max(last_30m):max:elasticsearch.cluster_status{${local.dash_os}} < 1.5"
       service  = local.services.relay
       priority = 3
-      critical = 1
+      critical = 1.5
       message  = <<-EOT
         {{#is_alert}}OpenSearch ${local.opensearch_domain} is yellow for 30 minutes: replicas unassigned.{{/is_alert}}
         {{#is_recovery}}OpenSearch is no longer yellow.{{/is_recovery}}

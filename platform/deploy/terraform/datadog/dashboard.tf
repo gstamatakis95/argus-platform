@@ -9,7 +9,8 @@
 locals {
   dash_api = "env:$env.value,service:${local.services.api}"
   dash_rds = "dbinstanceidentifier:${local.rds_identifier}"
-  dash_os  = "domainname:${local.opensearch_domain}"
+  # The cluster-checks Agent's elastic check tags OpenSearch with opensearch_domain (AWS/ES is not polled).
+  dash_os = "opensearch_domain:${local.opensearch_domain}"
 
   dashboard_groups = [
     {
@@ -63,10 +64,12 @@ locals {
     {
       title = "OpenSearch"
       rows = [[
-        { title = "Red", q = "max:aws.es.cluster_statusred{${local.dash_os}}", w = 3 },
-        { title = "Yellow", q = "max:aws.es.cluster_statusyellow{${local.dash_os}}", w = 3 },
-        { title = "CPU (%)", q = "avg:aws.es.cpuutilization{${local.dash_os}}", w = 3 },
-        { title = "Free storage (MB)", q = "min:aws.es.free_storage_space{${local.dash_os}}", w = 3 },
+        { title = "Health (0 red, 1 yellow, 2 green)", q = "min:elasticsearch.cluster_status{${local.dash_os}}", w = 3 },
+        { title = "Unassigned shards", q = "max:elasticsearch.unassigned_shards{${local.dash_os}}", w = 3 },
+        { title = "CPU (%)", q = "avg:elasticsearch.process.cpu.percent{${local.dash_os}}", w = 3 },
+        {
+          title = "Free disk (bytes)", q = "min:elasticsearch.fs.total.available_in_bytes{${local.dash_os}}", w = 3
+        },
       ]]
     },
   ]
@@ -74,8 +77,8 @@ locals {
   # Every widget is 3 grid rows tall (the group layout below assumes it).
   widget_height = 3
 
-  # One widget list per dashboard: overview (this file) and app (dashboard_app.tf).
-  dashboard_sets = { overview = local.dashboard_groups, app = local.app_dashboard_groups }
+  # One widget list per dashboard: overview (this file), app (dashboard_app.tf), platform (dashboard_platform.tf).
+  dashboard_sets = { overview = local.dashboard_groups, app = local.app_dashboard_groups, platform = local.platform_dashboard_groups }
 
   dashboard_widgets_by = { for dk, groups in local.dashboard_sets : dk => [
     for gi, g in groups : {

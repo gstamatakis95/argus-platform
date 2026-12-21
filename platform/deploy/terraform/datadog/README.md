@@ -23,7 +23,7 @@ Argus's metrics by `env` only, and the APM ones by `env` and `service`.
 
 Nothing extra in Terraform's scope: the organisation's existing plan covers integrations, monitors, SLOs, dashboards
 and pipelines. One API test at a 5-minute interval is about 8,600 runs a month (Synthetics API test pricing applies).
-The AWS integration adds CloudWatch `GetMetricData` calls on the AWS bill, a few dollars a month at this size.
+The AWS integration polls CloudWatch for four namespaces only (Cognito, Bedrock AgentCore, RDS, S3: `aws_metric_namespaces`); AWS bills those `GetMetricData` calls, about $1 to $3 a month at this size.
 
 ## How to plan and apply
 

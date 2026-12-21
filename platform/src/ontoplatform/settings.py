@@ -22,7 +22,7 @@ class PlatformSettings:
     api_token: str = field(default_factory=lambda: os.environ.get("ARGUS_API_TOKEN", ""))
     # Off only for local runs: then requests need neither the edge secret nor a token.
     require_auth: bool = field(default_factory=lambda: _flag("ARGUS_REQUIRE_AUTH", "1"))
-    telemetry: str = field(default_factory=lambda: os.environ.get("ARGUS_TELEMETRY", "off"))  # off | datadog
+    telemetry: str = field(default_factory=lambda: _telemetry_default())  # datadog (default) | none
     relay_interval_s: float = field(default_factory=lambda: float(os.environ.get("ARGUS_RELAY_INTERVAL_S", "1.0")))
     # The queue the Wikipedia worker pulls from: the Cloudflare Queues pull API, or the edge Worker's local buffer.
     queue_url: str = field(default_factory=lambda: os.environ.get("ARGUS_QUEUE_URL", "http://127.0.0.1:8787/internal/queue"))
@@ -37,3 +37,9 @@ class PlatformSettings:
             raise SystemExit("ARGUS_REQUIRE_AUTH is on but neither ARGUS_ORIGIN_SHARED_SECRET nor ARGUS_API_TOKEN is set")
         if not self.require_auth and self.env not in ("local", "dev", "test"):
             raise SystemExit(f"auth may be off only for ARGUS_ENV=local/dev/test, not {self.env!r}")
+
+
+def _telemetry_default() -> str:
+    from ontosvc.telemetry import default_sink
+
+    return default_sink()

@@ -29,9 +29,9 @@ variable "permissions_boundary_name" {
 }
 
 variable "aws_cloudwatch_metrics" {
-  description = "Let Datadog poll CloudWatch metrics (AWS bills GetMetricData per metric; off: no AWS charge)."
+  description = "Let Datadog poll CloudWatch metrics for aws_metric_namespaces (AWS bills GetMetricData, about $1-3/month for the default four)."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "manage_aws_integration" {
@@ -53,9 +53,11 @@ variable "datadog_role_name" {
 }
 
 variable "aws_metric_namespaces" {
-  description = "CloudWatch namespaces the AWS integration collects."
+  # George 2026-12-21: these four only. They have no app-side or Agent equivalent (Cognito sign-ins, the managed
+  # MCP gateway, the RDS host, S3 bucket size). OpenSearch, Fargate and Bedrock come from the Agent and LLM Obs.
+  description = "CloudWatch namespaces the AWS integration polls (names as GET /api/v2/integration/aws/available_namespaces)."
   type        = list(string)
-  default     = ["AWS/RDS", "AWS/ES", "AWS/EC2", "AWS/EBS", "AWS/S3", "AWS/Bedrock", "AWS/PrivateLinkEndpoints"]
+  default     = ["AWS/Cognito", "AWS/Bedrock-AgentCore", "AWS/RDS", "AWS/S3"]
 }
 
 variable "aws_cspm" {

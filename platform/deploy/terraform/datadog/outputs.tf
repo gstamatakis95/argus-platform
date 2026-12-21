@@ -37,3 +37,8 @@ output "app_dashboard_url" {
   description = "Path of the dashboard Argus · App on the Datadog site."
   value       = try(datadog_dashboard_json.app[0].url, null)
 }
+
+output "platform_dashboard_url" {
+  description = "Path of the dashboard Argus · Platform on the Datadog site."
+  value       = try(datadog_dashboard_json.platform[0].url, null)
+}
