@@ -14,7 +14,7 @@ PY := $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 export PATH := $(CURDIR)/.argus/bin:$(PATH)
 export KUBECONFIG := $(CURDIR)/.argus/kubeconfig
 
-.PHONY: help up down smoke logs images kind-load deploy core-checkout test conformance lint access access-e2e
+.PHONY: help up down smoke logs images kind-load deploy core-checkout test conformance ui lint access access-e2e
 
 help: ## List the targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z][a-z0-9-]+:.*## / {printf "  \033[1m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -69,6 +69,9 @@ test: ## The platform's tests (ARGUS_TEST_PG_URL / ARGUS_TEST_OS_URL for the ada
 
 conformance: core-checkout ## The pinned argus-core suite on Postgres and OpenSearch (ONTOSVC_MEMORY_STORE_URL, ONTOSVC_SEARCH_URL)
 	cd $(CORE_DIR) && $(abspath $(PY)) -m pytest -q tests
+
+ui: core-checkout ## The pinned argus-core browser suites on Postgres + OpenSearch (SUITES="smoke graph" for some; needs Node + Playwright)
+	cd $(CORE_DIR) && PATH=$(abspath $(dir $(PY))):$$PATH $(CURDIR)/tools/ui-on-services.sh $(SUITES)
 
 lint: ## Boundary check, ruff, the Helm chart, the shell scripts and the edge Worker (Biome)
 	$(MAKE) -s core-checkout
