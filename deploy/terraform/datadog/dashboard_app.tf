@@ -35,7 +35,7 @@ locals {
         { title = "Files dropped by outcome", q = "sum:argus.uploads.files{${local.e}} by {outcome}.as_count()", w = 4 },
         { title = "Bytes dropped", q = "sum:argus.uploads.bytes{${local.e}}.as_count()", w = 4 },
         ], [
-        { title = "Worker batch size (queue pull)", q = "max:argus.worker.batch_size{${local.e}}", w = 12 },
+        { title = "Worker batch size (jobs claimed)", q = "max:argus.worker.batch_size{${local.e}}", w = 12 },
       ]]
     },
     {

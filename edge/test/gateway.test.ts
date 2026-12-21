@@ -76,11 +76,13 @@ describe("auth", () => {
 		expect((await call(new Request(url), o)).status).toBe(401);
 		expect((await call(new Request(url, { headers: { "x-argus-edge-auth": "edge-secret" } }), o)).status).toBe(200);
 		expect((await call(new Request(url, { headers: { authorization: "Bearer api" } }), o)).status).toBe(200);
-		// The queue routes take the shared secret only.
-		const pull = (headers: Record<string, string>) =>
-			new Request("https://edge.test/internal/queue/messages/pull", { method: "POST", body: "{}", headers });
-		expect((await call(pull({ authorization: "Bearer api" }), o)).status).toBe(401);
-		expect((await call(pull({ authorization: "Bearer edge-secret" }), o)).status).toBe(200);
+		// The local queue routes are gone: the queue is the origin's jobs table.
+		const pull = new Request("https://edge.test/internal/queue/messages/pull", {
+			method: "POST",
+			body: "{}",
+			headers: { "x-argus-edge-auth": "edge-secret" },
+		});
+		expect((await call(pull, o)).status).toBe(404);
 	});
 });
 

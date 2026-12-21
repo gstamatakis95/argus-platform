@@ -8,16 +8,6 @@ output "r2_buckets" {
   value       = { raw = cloudflare_r2_bucket.raw.name, exports = cloudflare_r2_bucket.exports.name }
 }
 
-output "queue_id" {
-  description = "Id of the changes queue (the pull consumer's URL is /accounts/<account>/queues/<id>/messages/pull)."
-  value       = cloudflare_queue.changes.queue_id
-}
-
-output "queue_name" {
-  description = "Name of the changes queue (the Worker's producer binding)."
-  value       = cloudflare_queue.changes.queue_name
-}
-
 output "tunnel_id" {
   description = "Id of the origin tunnel."
   value       = cloudflare_zero_trust_tunnel_cloudflared.origin.id

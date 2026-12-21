@@ -1,5 +1,5 @@
 /**
- * SourceEvent: what the edge puts on the CHANGES queue, one per debounced burst of edits to one page.
+ * SourceEvent: what the edge files as a job (POST /internal/jobs), one per debounced burst of edits to one page.
  * The contract is contracts/source-event.schema.json (JSON Schema 2020-12); the core's fixture replayer emits the
  * same shape, so the mapper cannot tell the two apart. Change both together.
  */

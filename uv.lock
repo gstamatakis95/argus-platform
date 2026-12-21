@@ -119,6 +119,7 @@ version = "0.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "argus-core", extra = ["claude"] },
+    { name = "boto3" },
     { name = "datadog" },
     { name = "ddtrace" },
     { name = "httpx" },
@@ -131,7 +132,6 @@ dependencies = [
 
 [package.optional-dependencies]
 aws = [
-    { name = "boto3" },
     { name = "requests-aws4auth" },
 ]
 dev = [
@@ -141,7 +141,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "argus-core", extras = ["claude"], url = "https://github.com/gstamatakis95/argus-core/archive/refs/tags/v0.2.0.tar.gz" },
-    { name = "boto3", marker = "extra == 'aws'", specifier = ">=1.35" },
+    { name = "boto3", specifier = ">=1.35" },
     { name = "datadog", specifier = ">=0.50" },
     { name = "ddtrace", specifier = ">=4.0" },
     { name = "httpx", specifier = ">=0.27" },

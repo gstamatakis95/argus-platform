@@ -10,6 +10,7 @@ The docs of **argus-platform**: how the hosted service is designed, set up and o
 | [24-core-and-platform.md](24-core-and-platform.md) | The boundary between argus-core and this repository, the interfaces across it and their checks, what runs on Cloudflare and on AWS, cost, Terraform |
 | [25-integrations-setup.md](25-integrations-setup.md) | GitHub, AWS, Cloudflare and Datadog: what is done by hand once and what Terraform does, every secret and where it lives (1Password vault `argus`) |
 | [27-observability.md](27-observability.md) | The telemetry port in core and the Datadog sink here: APM, LLM Observability, metrics, logs, RUM, dashboards, monitors |
+| [28-jobs-queue.md](28-jobs-queue.md) | No queue service: S3 holds the bytes, a Postgres table holds the work (claims, leases, fairness, presigned uploads) |
 | [23-wikipedia-live-demo-on-cloudflare.md](23-wikipedia-live-demo-on-cloudflare.md) | (History) The first live-demo plan; its pipeline still informs the worker, its hosting is replaced by doc 24 |
 | [configuration.md](configuration.md) | Every `ARGUS_*` setting |
 

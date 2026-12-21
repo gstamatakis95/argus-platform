@@ -63,7 +63,7 @@ Rebuilding from nothing therefore means: clone, fill in the example files, set t
 | **No zone for now** (George: use the free generated hostname). The edge Worker is served on `workers.dev`; Access is turned on for the `workers.dev` route; the Worker reaches the AWS node through a **Workers VPC binding to the Tunnel**, which needs no zone. WAF custom rules, zone Logpush datasets and zone metrics wait until a domain is added; the Worker's own rate limits cover the gap | Terraform | when a domain is added, the zone, DNS records, WAF rules and zone Logpush jobs are switched on by a variable, with no redesign |
 | Turn on R2 and set the Zero Trust team name, with GitHub or Google as the identity provider for Access | George by hand | both are one-time dashboard steps |
 | Two API tokens: **read** (plans) and **edit** (applies), scoped to Workers, Durable Objects, Queues, R2, Access, Tunnel, Turnstile, AI Gateway and Logpush on this account | George by hand | a token that can create tokens is not used, so a leaked token cannot mint others |
-| A third token for the worker's queue pull consumer (Queues read and write only) | George by hand | stored in Secrets Manager |
+| (retired 2026-12-21) the worker's Queues pull token: there is no queue service, the jobs table in Postgres is the queue (docs/28) | | |
 | **cloudflare stack**: DNS records, WAF and rate-limit rules, Access applications and policies (admin, reviewers, MCP), the Turnstile widget, the Tunnel and its routes, R2 buckets, Queues, AI Gateway, Logpush jobs to Datadog | Terraform in CI | starts from argus's `infra/cloudflare/terraform` ([24](24-core-and-platform.md) section 2a) |
 | The edge Worker, its Durable Objects and Worker secrets | `wrangler deploy` in the same CI job | Worker secrets come from GitHub environment secrets |
 | Removing argus from Cloudflare | a separate thread | names of Workers, buckets and queues must not clash with argus's while both exist |
@@ -127,7 +127,7 @@ New, because we now have AWS, which argus did not: the **AWS integration** (Clou
 | --- | --- | --- | --- |
 | Cloudflare read token | George | GitHub environment secret (and a repository secret for plans on branches) | Terraform plan |
 | Cloudflare edit token | George | GitHub environment secret `prod` | Terraform apply, `wrangler deploy` |
-| Cloudflare queue pull token | George | AWS Secrets Manager | the worker on the k3s node |
+| (retired 2026-12-21) Cloudflare queue pull token: no queue service any more (docs/28) | | | |
 | Cloudflare token for the Datadog integration (read-only analytics) | George | GitHub environment secret `prod` | the datadog stack |
 | Datadog API key and app key | George (service account) | GitHub environment secret `prod`; the API key also in Secrets Manager | Terraform, CI Visibility, the Agent, Logpush |
 | Tunnel token | Terraform (cloudflare stack) | written straight to Secrets Manager by the apply job | `cloudflared` on the node |

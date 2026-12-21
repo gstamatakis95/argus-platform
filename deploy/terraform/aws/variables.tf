@@ -122,12 +122,23 @@ variable "secret_names" {
   type        = list(string)
   default = [
     "cloudflare-tunnel-token",
-    "cloudflare-queue-token",
     "origin-shared-secret",
     "datadog-api-key",
     "wikimedia-oauth-token",
     "wikimedia-contact",
   ]
+}
+
+variable "upload_cors_origins" {
+  description = "Origins whose pages may POST uploads straight to the uploads bucket (the workbench's hostname)."
+  type        = list(string)
+  default     = ["http://localhost:8787", "http://127.0.0.1:8787"]
+}
+
+variable "upload_max_bytes" {
+  description = "Largest upload, in bytes (the API signs it into each presigned POST; ARGUS_UPLOAD_MAX_BYTES)."
+  type        = number
+  default     = 52428800
 }
 
 variable "cloudtrail_retention_days" {

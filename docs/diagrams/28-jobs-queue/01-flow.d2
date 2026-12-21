@@ -1,0 +1,33 @@
+# docs/28-jobs-queue.md: S3 holds the bytes, a Postgres table holds the work. No queue service anywhere.
+...@../style
+**: {&leaf: true; style.border-radius: 6}
+**: {&leaf: false; label.near: top-left; style.font-size: 14; style.bold: true}
+
+direction: right
+browser: Browser (workbench) {shape: person}
+edge: "Cloudflare edge Worker" {
+  gw: "gateway\n(verified tenant -> x-argus-tenant)"
+  tap: "Wikipedia tap\n(PageDebouncer DO)"
+}
+aws: "AWS (eu-central-1)" {
+  api: "argus API (Fargate)\n/platform/uploads\n/internal/jobs"
+  s3: "S3 argus-<env>-uploads\ntenants/<tenant>/<namespace>/uploads/<job>/<file>" {shape: cylinder}
+  pg: "RDS Postgres" {
+    jobs: "argus_ops.jobs\nwaiting | ready | running | done | dead" {shape: cylinder}
+    core: "core tables (RLS by tenant, namespace)" {shape: cylinder}
+  }
+  worker: "argus worker (Fargate, n replicas)\nLISTEN argus_jobs, claim, heartbeat"
+}
+
+browser -> edge.gw: "1. POST /platform/uploads\n{filename, type, size}"
+edge.gw -> aws.api
+aws.api -> aws.pg.jobs: "2. INSERT state=waiting, blob_key"
+aws.api -> browser: "3. presigned POST (key, type, size range pinned)" {style.stroke-dash: 3}
+browser -> aws.s3: "4. POST the file (straight to S3)"
+browser -> edge.gw: "5. POST /platform/uploads/<id>/complete"
+aws.api -> aws.s3: "6. HEAD: size and type as announced?"
+aws.api -> aws.pg.jobs: "7. waiting -> ready, NOTIFY argus_jobs 'upload'"
+edge.tap -> aws.api: "SourceEvent -> POST /internal/jobs\n(shared secret, dedupe by event_id)"
+aws.worker -> aws.pg.jobs: "8. claim: FOR UPDATE SKIP LOCKED,\none per tenant, tenant cap"
+aws.worker -> aws.s3: "9. GET the bytes"
+aws.worker -> aws.pg.core: "10. extract in the job's scope"

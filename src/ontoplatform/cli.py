@@ -2,7 +2,8 @@
 
     ontoplatform api       the app: core's UI and API with auth, plus MCP at /mcp
     ontoplatform relay     keeps OpenSearch behind Postgres (the outbox relay)
-    ontoplatform worker    pulls Wikipedia changes from the queue and writes their facts
+    ontoplatform worker    claims jobs from the jobs table (uploads, tap events) and runs their handlers
+    ontoplatform jobs ...  stats, requeue dead jobs
     ontoplatform mcp       MCP on stdio, for a local agent
     ontoplatform migrate   create or upgrade the tables and the search indexes
     ontoplatform wiki ...  load the S&P 500 slice from Wikidata, seed the tap
@@ -52,8 +53,14 @@ def migrate(reindex: bool = False) -> None:
     """Create the tables (core's schema, on Postgres) and the search indexes; with --reindex rebuild the search documents."""
     from ontosvc.service import Service
 
+    from .settings import PlatformSettings
+
     svc = Service()
     out = {"store": svc.store.db.describe(), "search": svc.search.engine}
+    ps = PlatformSettings()
+    if ps.jobs_database_url:
+        ps.job_store().setup()
+        out["jobs"] = f"schema {ps.jobs_schema}"
     if svc.search.graph is not None:
         ix = svc.search.graph
         ix.setup()
@@ -62,12 +69,32 @@ def migrate(reindex: bool = False) -> None:
 
 
 @app.command()
-def worker(once: bool = False, max_messages: Optional[int] = None) -> None:
-    """Pull Wikipedia changes from the queue, write their facts, acknowledge after commit."""
-    from .ingest.worker import run
+def worker(once: bool = False, max_jobs: Optional[int] = None) -> None:
+    """Claim jobs from the jobs table and run the handler of each job's kind."""
+    from .jobs.worker import run
 
     setup("argus-worker")
-    typer.echo(json.dumps(run(once=once, max_messages=max_messages), default=str))
+    typer.echo(json.dumps(run(once=once, max_jobs=max_jobs), default=str))
+
+
+jobs_app = typer.Typer(no_args_is_help=True, help="The jobs table")
+app.add_typer(jobs_app, name="jobs")
+
+
+@jobs_app.command("stats")
+def jobs_stats() -> None:
+    """Jobs and the age of the oldest, per state."""
+    from .settings import PlatformSettings
+
+    typer.echo(json.dumps(PlatformSettings().job_store().stats(), indent=1))
+
+
+@jobs_app.command("requeue")
+def jobs_requeue(id: Optional[list[int]] = typer.Option(None, "--id"), kind: Optional[str] = None) -> None:
+    """Move dead jobs back to ready with fresh attempts (all of them, or --id ..., or --kind)."""
+    from .settings import PlatformSettings
+
+    typer.echo(json.dumps({"requeued": PlatformSettings().job_store().requeue(id or None, kind)}))
 
 
 if __name__ == "__main__":

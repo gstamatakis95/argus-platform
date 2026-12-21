@@ -10,7 +10,7 @@
 #                               Postgres -> outbox -> relay -> OpenSearch); then the relay's log shows the apply
 #  7. GET /search?q=...         through the edge: the API finds it, engine opensearch
 #  8. SeaweedFS                 an S3 put/get with the local keys, from the app pod (boto3)
-#  9. the local queue            POST {ARGUS_QUEUE_URL}/messages/pull with ARGUS_QUEUE_TOKEN, as the worker does
+#  9. the jobs table            `ontoplatform jobs stats` from the app pod (the queue is Postgres, docs/28)
 # Exits non-zero at the first failed check.
 # shellcheck source=deploy/local/lib.sh source-path=SCRIPTDIR
 . "$(dirname "$0")/lib.sh"
@@ -97,17 +97,11 @@ s3.delete_object(Bucket='argus-raw-local', Key='smoke/$word.txt')" 2>&1)" || fai
 [ "$s3" = "$word" ] || fail "SeaweedFS returned '$s3'"
 pass "SeaweedFS S3 put/get/delete in bucket argus-raw-local"
 
-# 9. the local queue the worker pulls (the edge's QueueBuffer), from inside the cluster with the worker's settings
-q="$(kc exec deployment/"$RELEASE"-app -c app -- python -c "
-import json, os, httpx
-r = httpx.post(os.environ['ARGUS_QUEUE_URL'] + '/messages/pull', json={'batch_size': 1, 'visibility_timeout_ms': 1000},
-               headers={'authorization': 'Bearer ' + os.environ['ARGUS_QUEUE_TOKEN']}, timeout=10)
-b = r.json()
-print(r.status_code, b.get('success'), b.get('result', {}).get('message_backlog_count'))" 2>&1)" || fail "queue pull failed: $q"
-case "$q" in "200 True "*) pass "queue pull at \$ARGUS_QUEUE_URL (edge QueueBuffer): HTTP 200, backlog ${q##* }" ;;
-  *) fail "queue pull: $q" ;; esac
+# 9. the jobs table the worker claims from (the queue is Postgres; docs/28)
+jobs="$(kc exec deployment/"$RELEASE"-app -c app -- ontoplatform jobs stats 2>&1)" || fail "jobs stats failed: $jobs"
+case "$jobs" in *'"ready"'*) pass "jobs table answers (ontoplatform jobs stats)" ;; *) fail "jobs stats: $jobs" ;; esac
 
-# The worker is reported, not checked: ontoplatform.ingest.worker is still being written.
+# The worker is reported, not checked.
 worker="$(kc get pods -l app.kubernetes.io/component=worker --no-headers 2>/dev/null | awk '{print $2, $3, "restarts=" $4}' | head -1)"
 printf '  --  worker pod: %s\n' "${worker:-none}"
 rm -f /tmp/argus-smoke-*.json

@@ -169,6 +169,18 @@ variable "api_error_rate_warning" {
   default     = 0.01
 }
 
+variable "jobs_ready_age_critical_s" {
+  description = "Alert when the oldest ready job has waited this long, in seconds."
+  type        = number
+  default     = 900
+}
+
+variable "jobs_dead_critical" {
+  description = "Alert when more jobs than this are parked as dead."
+  type        = number
+  default     = 10
+}
+
 variable "relay_lag_critical_s" {
   description = "Relay lag alert threshold, in seconds (doc 23 gate W9)."
   type        = number

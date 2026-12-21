@@ -36,10 +36,10 @@ tags.datadoghq.com/version: {{ .ctx.Chart.AppVersion | quote }}
 {{ $i.repository }}:{{ $i.tag }}
 {{- end -}}
 
-{{- define "argus.queueUrl" -}}
-{{- if .Values.queueUrl -}}{{ .Values.queueUrl }}
-{{- else if .Values.edge.enabled -}}http://{{ .Release.Name }}-edge:{{ .Values.edge.port }}/internal/queue
-{{- else -}}{{ fail "queueUrl is required when edge.enabled is false" }}
+{{- define "argus.uploadsBucket" -}}
+{{- if .Values.uploadsBucket -}}{{ .Values.uploadsBucket }}
+{{- else if .Values.local.enabled -}}argus-uploads-local
+{{- else -}}{{ fail "uploadsBucket is required when local.enabled is false" }}
 {{- end -}}
 {{- end -}}
 
@@ -68,11 +68,10 @@ tags.datadoghq.com/version: {{ .ctx.Chart.AppVersion | quote }}
 - name: {{ $k }}
   value: {{ $v | quote }}
 {{- end }}
-- name: ARGUS_QUEUE_URL
-  value: {{ include "argus.queueUrl" $ctx | quote }}
+- name: ARGUS_UPLOADS_BUCKET
+  value: {{ include "argus.uploadsBucket" $ctx | quote }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_ORIGIN_SHARED_SECRET") }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_API_TOKEN" "optional" true) }}
-{{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_QUEUE_TOKEN" "optional" true) }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_WIKI_CONTACT" "optional" true) }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ANTHROPIC_API_KEY" "optional" true) }}
 {{- if $ctx.Values.local.enabled }}

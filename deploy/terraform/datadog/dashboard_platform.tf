@@ -1,5 +1,5 @@
 # The dashboard "Argus · Platform": every managed component the platform runs on, one group each, in the order a
-# request travels: edge protection, sign-in, the MCP gateway, the Fargate services, uploads, models (Bedrock, the
+# request travels: edge protection, sign-in, the MCP gateway, the Fargate services, uploads, jobs, models (Bedrock, the
 # Datadog AI Gateway, per-tenant spend), feature flags, then Postgres and OpenSearch. Same widget shape as dashboard.tf.
 #
 # Where each number comes from (docs/27-observability.md, "What tracks each platform component"):
@@ -63,10 +63,32 @@ locals {
     {
       title = "Uploads (S3)"
       rows = [[
-        { title = "Files dropped by outcome", q = "sum:argus.uploads.files{${local.p}} by {outcome}.as_count()", w = 4 },
-        { title = "Bucket size (bytes, daily)", q = "max:aws.s3.bucket_size_bytes{*} by {bucketname}", w = 4 },
-        { title = "Objects (daily)", q = "max:aws.s3.number_of_objects{*} by {bucketname}", w = 4 },
+        { title = "Files dropped by outcome", q = "sum:argus.uploads.files{${local.p}} by {outcome}.as_count()", w = 3 },
+        {
+          title = "Presigned uploads completed by outcome", w = 3
+          q     = "sum:argus.uploads.completions{${local.p}} by {outcome}.as_count()"
+        },
+        { title = "Bucket size (bytes, daily)", q = "max:aws.s3.bucket_size_bytes{*} by {bucketname}", w = 3 },
+        { title = "Objects (daily)", q = "max:aws.s3.number_of_objects{*} by {bucketname}", w = 3 },
       ]]
+    },
+    {
+      title = "Jobs (the Postgres jobs table is the queue: docs/28)"
+      rows = [
+        [
+          { title = "Jobs by state", q = "max:argus.jobs.depth{${local.p}} by {state}", w = 4 },
+          {
+            title = "Oldest ready job (s)", w = 4
+            q     = "max:argus.jobs.oldest_age_seconds{${local.p},state:ready}"
+          },
+          { title = "Claimed per batch", q = "max:argus.worker.batch_size{${local.p}}", w = 4 },
+        ],
+        [
+          { title = "Runs by outcome", q = "sum:argus.jobs.finished{${local.p}} by {outcome}.as_count()", w = 4 },
+          { title = "Runs by kind", q = "sum:argus.jobs.finished{${local.p}} by {kind}.as_count()", w = 4 },
+          { title = "Handler time p95 (s) by kind", q = "p95:argus.jobs.duration{${local.p}} by {kind}", w = 4 },
+        ],
+      ]
     },
     {
       title = "Models (Bedrock, Datadog AI Gateway, BYOK; prompts and traces in LLM Observability)"

@@ -120,7 +120,6 @@ ensure_secret() {
     kc create secret generic "$SECRET_NAME" --from-env-file=<(
       printf 'POSTGRES_PASSWORD=%s\n' "$(rand 32)"
       printf 'ARGUS_ORIGIN_SHARED_SECRET=%s\n' "$shared"
-      printf 'ARGUS_QUEUE_TOKEN=%s\n' "$shared"
       printf 'ARGUS_API_TOKEN=%s\n' "$(rand 48)"
       printf 'EDGE_API_TOKEN=%s\n' "$(rand 48)"
       printf 'S3_ACCESS_KEY_ID=%s\n' "argus$(rand 15)"

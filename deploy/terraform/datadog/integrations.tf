@@ -44,6 +44,7 @@ locals {
     "argus.search.results"       = ["mode"]
     "argus.ask.latency"          = ["outcome"]
     "argus.relay.batch.duration" = []
+    "argus.jobs.duration"        = ["kind"]
   }
 }
 

@@ -10,11 +10,13 @@ platform: "argus-platform (this repository)" {
   B: "24 Core and platform\nboundary, hosting, cost"
   I: "25 Integrations\nGitHub, AWS, Cloudflare, Datadog, 1Password"
   T: "27 Observability\nDatadog sink, dashboards"
+  J: "28 Jobs queue\nPostgres table, S3 uploads"
   W: "23 Wikipedia demo plan" {class: muted}
   C: "configuration\nARGUS_* settings"
   O -> B: "where it runs"
   B -> I: "set up once"
   B -> T: "observed"
+  B -> J: "work queue"
   O -> W: "history"
 }
 core: "argus-core" {

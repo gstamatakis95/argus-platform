@@ -12,7 +12,8 @@ The hosted, multi-tenant service around [argus-core](https://github.com/gstamata
 | `src/ontoplatform/adapters/opensearch.py` | Search index for `opensearch+http(s)://` URLs (entry point `ontosvc.search_indexes`): shared indexes routed by tenant and filtered by namespace, kNN (Lucene HNSW, cosine), SigV4 with `?aws=<region>` |
 | `src/ontoplatform/api/` | `ontoplatform api`: core's workbench and API behind auth (edge shared secret or bearer token), JSON access log, MCP at `/mcp`, `/healthz`, `/readyz` |
 | `src/ontoplatform/relay.py` | `ontoplatform relay`: follows the version log (the outbox) into OpenSearch |
-| `src/ontoplatform/ingest/` | `ontoplatform worker`: Cloudflare Queues pull consumer; dispatches each event to the handler for its `source` (entry point group `ontoplatform.sources`) |
+| `src/ontoplatform/jobs/` | the work queue as a Postgres table (`contracts/jobs.sql`, [docs/28](docs/28-jobs-queue.md)), S3 for uploaded bytes, and `ontoplatform worker`, which claims jobs and runs the handler for each job's `kind` (entry point group `ontoplatform.jobs`) |
+| `src/ontoplatform/api/uploads.py` | presigned uploads straight to S3 (`/platform/uploads`), and `/internal/jobs` for the edge tap |
 | `src/ontoplatform/observability/` | The Datadog sink of core's telemetry port: APM, LLM Observability, metrics, logs, RUM. On by default |
 | `edge/` | Cloudflare Worker (TypeScript): serves the workbench UI, checks auth, forwards to the app: see [edge/README.md](edge/README.md) |
 | `deploy/charts/argus/` | Helm chart (local kind) |

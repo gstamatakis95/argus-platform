@@ -3,21 +3,18 @@
  *
  * Environments (always pass --env; Wrangler does not inherit bindings or vars into named environments):
  *   local  `wrangler dev --env local --local`: no Cloudflare account. The origin is the Python app on
- *          127.0.0.1:8000, the stream is the mock (`pnpm mock-stream`, 127.0.0.1:8099). The Worker is also the
- *          push consumer of CHANGES and keeps the messages in the QueueBuffer Durable Object, which serves the
- *          same pull/ack JSON as the Cloudflare Queues HTTP API under /internal/queue/messages/{pull,ack}.
- *          Also what the test suite loads (vitest.config.ts).
+ *          127.0.0.1:8000, the stream is the mock (`pnpm mock-stream`, 127.0.0.1:8099). The tap files each
+ *          debounced change as a job on the origin (POST /internal/jobs): the queue is the origin's Postgres
+ *          jobs table, there is no queue service (docs/28-jobs-queue.md). Also what the test suite loads.
  *   dev    the cloud demo on workers.dev (`argus-edge-dev`). No account id is committed: Wrangler reads
- *          CLOUDFLARE_ACCOUNT_ID from the environment. The queue argus-changes-dev has an HTTP pull consumer
- *          (`wrangler queues consumer http add argus-changes-dev`; Wrangler config can no longer declare one), so
- *          there is no consumer block here.
+ *          CLOUDFLARE_ACCOUNT_ID from the environment.
  *
  * Secrets (never in this file; `wrangler secret put` per environment, or .dev.vars locally):
  *   EDGE_API_TOKEN        bearer token for write routes and /mcp (unset in env local: auth off)
  *   ORIGIN_SHARED_SECRET  sent to the origin as `x-argus-edge-auth`; also guards /internal/*
  *   WIKI_CONTACT          appended to WIKI_USER_AGENT (Wikimedia User-Agent policy)
  *
- * Nothing here creates resources. The R2 bucket, the queue and (later) the Workers VPC service are created by
+ * Nothing here creates resources. The R2 bucket and (later) the Workers VPC service are created by
  * Terraform in deploy/terraform/cloudflare.
  */
 {
@@ -37,9 +34,12 @@
 		"html_handling": "auto-trailing-slash"
 	},
 
-	// SQLite-backed Durable Objects. QueueBuffer is only bound in env local but is declared everywhere so the
-	// migration history is the same in every environment.
-	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["WikiTap", "PageDebouncer", "QueueBuffer"] }],
+	// SQLite-backed Durable Objects. v2 deletes QueueBuffer, the local stand-in for Cloudflare Queues: the queue is
+	// the origin's Postgres jobs table now (docs/28-jobs-queue.md). The history stays the same in every environment.
+	"migrations": [
+		{ "tag": "v1", "new_sqlite_classes": ["WikiTap", "PageDebouncer", "QueueBuffer"] },
+		{ "tag": "v2", "deleted_classes": ["QueueBuffer"] }
+	],
 
 	"env": {
 		"local": {
@@ -55,23 +55,12 @@
 				"TAP_AUTOSTART": "true",
 				"TAP_SESSION_SECONDS": "840",
 				"RATE_LIMIT_PER_MINUTE": "600",
-				"PAST_READ_MARGIN_SECONDS": "60",
-				"QUEUE_MAX_RETRIES": "3"
+				"PAST_READ_MARGIN_SECONDS": "60"
 			},
 			"durable_objects": {
-				"bindings": [
-					{ "name": "TAP", "class_name": "WikiTap" },
-					{ "name": "PAGE", "class_name": "PageDebouncer" },
-					{ "name": "BUFFER", "class_name": "QueueBuffer" }
-				]
+				"bindings": [{ "name": "TAP", "class_name": "WikiTap" }, { "name": "PAGE", "class_name": "PageDebouncer" }]
 			},
 			"r2_buckets": [{ "binding": "RAW", "bucket_name": "argus-raw-local" }],
-			"queues": {
-				"producers": [{ "binding": "CHANGES", "queue": "argus-changes-local" }],
-				"consumers": [
-					{ "queue": "argus-changes-local", "max_batch_size": 10, "max_batch_timeout": 1, "max_retries": 3 }
-				]
-			},
 			"ratelimits": [{ "name": "RL", "namespace_id": "1001", "simple": { "limit": 600, "period": 60 } }],
 			"triggers": { "crons": ["*/5 * * * *"] },
 			"observability": { "enabled": false }
@@ -99,7 +88,6 @@
 				"bindings": [{ "name": "TAP", "class_name": "WikiTap" }, { "name": "PAGE", "class_name": "PageDebouncer" }]
 			},
 			"r2_buckets": [{ "binding": "RAW", "bucket_name": "argus-raw-dev" }],
-			"queues": { "producers": [{ "binding": "CHANGES", "queue": "argus-changes-dev" }] },
 			"ratelimits": [{ "name": "RL", "namespace_id": "1001", "simple": { "limit": 600, "period": 60 } }],
 			// Keeps the tap's alarm chain alive even if it was ever lost.
 			"triggers": { "crons": ["*/5 * * * *"] },
