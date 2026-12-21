@@ -68,4 +68,31 @@ spec:
   selector: {{- include "argus.selector" (dict "ctx" . "component" "postgres") | nindent 4 }}
   ports:
     - { name: pg, port: 5432, targetPort: pg }
+---
+# The app's role, run by the migrate Job's db-roles step as the admin role on every install and upgrade.
+# Idempotent: creates the role, resets its password and attributes, and hands it the objects an older stack
+# created as the admin (so an existing volume is fixed in place). psql variables: app, pw.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-db-roles
+  labels: {{- include "argus.labels" . | nindent 4 }}
+data:
+  roles.sql: |
+    SELECT format('CREATE ROLE %I LOGIN', :'app')
+     WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'app') \gexec
+    SELECT format('ALTER ROLE %I LOGIN PASSWORD %L NOSUPERUSER NOCREATEROLE NOCREATEDB NOBYPASSRLS', :'app', :'pw') \gexec
+    SELECT format('GRANT CONNECT, CREATE ON DATABASE %I TO %I', current_database(), :'app') \gexec
+    SELECT format('GRANT ALL ON SCHEMA public TO %I', :'app') \gexec
+    SELECT format('ALTER SCHEMA %I OWNER TO %I', nspname, :'app') FROM pg_namespace
+     WHERE nspname IN ('argus_ops', 'argus_access') AND nspowner <> (SELECT oid FROM pg_roles WHERE rolname = :'app') \gexec
+    SELECT format('ALTER TABLE %I.%I OWNER TO %I', schemaname, tablename, :'app') FROM pg_tables
+     WHERE schemaname IN ('public', 'argus_ops', 'argus_access') AND tableowner <> :'app' \gexec
+    SELECT format('ALTER VIEW %I.%I OWNER TO %I', schemaname, viewname, :'app') FROM pg_views
+     WHERE schemaname IN ('public', 'argus_ops', 'argus_access') AND viewowner <> :'app' \gexec
+    SELECT format('ALTER FUNCTION %I.%I(%s) OWNER TO %I', n.nspname, p.proname, pg_get_function_identity_arguments(p.oid), :'app')
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname IN ('public', 'argus_ops', 'argus_access') AND p.proowner <> (SELECT oid FROM pg_roles WHERE rolname = :'app')
+       AND NOT EXISTS (SELECT FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e') \gexec
+    SELECT rolname, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = :'app';
 {{- end }}

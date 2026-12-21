@@ -51,9 +51,10 @@ spec:
               value: {{ . | quote }}
             {{- end }}
             {{- if .Values.local.enabled }}
-            {{- include "argus.secretEnv" (dict "ctx" . "key" "POSTGRES_PASSWORD") | nindent 12 }}
+            {{- /* The app role (row-level security applies), as for the Python services; see argus.dbRoles. */}}
+            {{- include "argus.secretEnv" (dict "ctx" . "key" "POSTGRES_APP_PASSWORD") | nindent 12 }}
             - name: ARGUS_ACCESS_DATABASE_URL
-              value: "postgresql://{{ .Values.local.postgres.user }}:$(POSTGRES_PASSWORD)@{{ .Release.Name }}-postgres:5432/{{ .Values.local.postgres.database }}"
+              value: "postgresql://{{ .Values.local.postgres.appUser }}:$(POSTGRES_APP_PASSWORD)@{{ .Release.Name }}-postgres:5432/{{ .Values.local.postgres.database }}"
             {{- else }}
             {{- include "argus.secretEnv" (dict "ctx" . "key" "ONTOSVC_DATABASE_URL" "name" "ARGUS_ACCESS_DATABASE_URL") | nindent 12 }}
             {{- end }}

@@ -115,6 +115,15 @@ code="$(http -o /dev/null -w '%{http_code}' -X POST -H 'content-type: applicatio
 [ "$code" = 401 ] || fail "AccessService/Me without a token: HTTP $code (want 401)"
 pass "AccessService/Me without a sign-in answers 401"
 
+# 11. the app's Postgres role is subject to row-level security (no SUPERUSER, no BYPASSRLS)
+rls="$(kc exec deployment/"$RELEASE"-app -c app -- python -c "
+import os, sqlalchemy as sa
+e = sa.create_engine(os.environ['ONTOSVC_DATABASE_URL'].replace('postgresql://', 'postgresql+psycopg://', 1))
+with e.connect() as c:
+    print(c.execute(sa.text('SELECT current_user, rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user')).one())
+" 2>&1)" || fail "role check failed: $rls"
+case "$rls" in *", False)") pass "app connects as a role row-level security applies to: $rls" ;; *) fail "app role bypasses RLS: $rls" ;; esac
+
 # The worker is reported, not checked.
 worker="$(kc get pods -l app.kubernetes.io/component=worker --no-headers 2>/dev/null | awk '{print $2, $3, "restarts=" $4}' | head -1)"
 printf '  --  worker pod: %s\n' "${worker:-none}"
