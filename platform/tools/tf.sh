@@ -10,12 +10,13 @@
 #   platform/tools/tf.sh <stack> apply              apply exactly the saved plan, then write a history copy of the state
 #   platform/tools/tf.sh <stack> output [args]      terraform output (never -json in a CI log: it prints secrets)
 #   platform/tools/tf.sh <stack> backup             write a history copy of the current state
-#   platform/tools/tf.sh bootstrap migrate          move the bootstrap state from the owner's disk into the bucket
+#   platform/tools/tf.sh <owner stack> migrate      move an owner stack's state from the owner's disk into its bucket
 #
-# Stacks: bootstrap, aws, cloudflare, datadog. State key: <stack>.tfstate in the bootstrap stack's bucket.
+# Stacks: org, bootstrap, aws, cloudflare, datadog. State key: <stack>.tfstate in the bootstrap stack's bucket; the org
+# stack (management account) keeps its own bucket. Owner stacks (org, bootstrap) start with local state.
 #
 # Who may apply (docs/24 section 6b): `apply` (and `migrate`) run only
-#   * for bootstrap, which the owner applies once from their own machine, or
+#   * for the owner stacks org and bootstrap, which the owner applies from their own machine, or
 #   * in GitHub Actions in a job of the protected environment prod, which the workflow declares by setting
 #     ARGUS_DEPLOY_ENVIRONMENT=prod in the job that has `environment: prod`. This guard stops mistakes; the real
 #     barrier is AWS: only that environment's OIDC token can assume argus-deploy, and only it holds the edit tokens.
@@ -47,22 +48,23 @@ CMD="${2:-}"
 shift 2
 
 case "${STACK}" in
-  bootstrap|aws|cloudflare|datadog) ;;
-  *) die "unknown stack '${STACK}' (bootstrap, aws, cloudflare, datadog)" ;;
+  org|bootstrap|aws|cloudflare|datadog) ;;
+  *) die "unknown stack '${STACK}' (org, bootstrap, aws, cloudflare, datadog)" ;;
 esac
 DIR="${REPO}/platform/deploy/terraform/${STACK}"
 KEY="${STACK}.tfstate"
 
 # --- The apply guard --------------------------------------------------------------------------------------------------
+owner_stack() { [[ "${STACK}" == "org" || "${STACK}" == "bootstrap" ]]; }
 in_prod_job() { [[ "${GITHUB_ACTIONS:-}" == "true" && "${ARGUS_DEPLOY_ENVIRONMENT:-}" == "prod" ]]; }
 case "${CMD}" in
   apply|migrate)
-    if [[ "${STACK}" != "bootstrap" ]] && ! in_prod_job; then
+    if ! owner_stack && ! in_prod_job; then
       die "${CMD} on ${STACK} runs only in GitHub Actions, in the environment prod (.github/workflows/terraform.yml);" \
-        "from a machine only the bootstrap stack is applied"
+        "from a machine only the owner stacks (org, bootstrap) are applied"
     fi ;;
 esac
-[[ "${CMD}" != "migrate" || "${STACK}" == "bootstrap" ]] || die "migrate is for the bootstrap stack only"
+[[ "${CMD}" != "migrate" ]] || owner_stack || die "migrate is for the owner stacks (org, bootstrap) only"
 
 PLAN_DIR="${TF_PLAN_DIR:-${RUNNER_TEMP:+${RUNNER_TEMP}/tf}}"
 [[ -n "${PLAN_DIR}" ]] || PLAN_DIR="${TMPDIR:-/tmp}/argus-tf-$(id -u)"
@@ -74,11 +76,11 @@ export TF_DATA_DIR="${PLAN_DIR}/${STACK}.terraform"
 export TF_IN_AUTOMATION=1 TF_INPUT=0 CHECKPOINT_DISABLE=1
 
 # --- Backend ----------------------------------------------------------------------------------------------------------
-# The bootstrap stack keeps local state until `migrate`; afterwards bootstrap/backend.hcl exists and a git-ignored
+# The owner stacks keep local state until `migrate`; afterwards <stack>/backend.hcl exists and a git-ignored
 # backend_override.tf switches it to the bucket on every run.
 BACKEND_ARGS=()
 backend_args() {
-  if [[ "${STACK}" == "bootstrap" ]]; then
+  if owner_stack; then
     [[ -f "${DIR}/backend.hcl" ]] || return 0
     printf 'terraform {\n  backend "s3" {}\n}\n' >"${DIR}/backend_override.tf"
   fi
@@ -106,7 +108,7 @@ backend_args() {
   fi
 }
 
-remote_backend() { [[ "${STACK}" != "bootstrap" || -f "${DIR}/backend.hcl" ]]; }
+remote_backend() { ! owner_stack || [[ -f "${DIR}/backend.hcl" ]]; }
 
 # State bucket and endpoint for history copies, read back from the backend arguments.
 state_location() {
@@ -135,13 +137,26 @@ provider_env() {
         export TF_VAR_cloudflare_integration_token="${CLOUDFLARE_DATADOG_TOKEN}"
       fi
       unset CLOUDFLARE_API_TOKEN ;;
-    bootstrap|aws)
+    org|bootstrap|aws)
       unset CLOUDFLARE_API_TOKEN DD_API_KEY DD_APP_KEY ;;
   esac
 }
 
+# Owner stacks read their (non-secret but personal) inputs from 1Password: <stack>/terraform.tfvars.tpl holds op://
+# references, rendered once into the git-ignored terraform.tfvars when it is missing and the `op` CLI is signed in.
+# ARGUS_OP_VAULT renames the vault (default argus) for a fork with its own 1Password.
+render_tfvars() {
+  [[ -f "${DIR}/terraform.tfvars" || ! -f "${DIR}/terraform.tfvars.tpl" ]] && return 0
+  command -v op >/dev/null 2>&1 || return 0
+  sed "s#op://argus/#op://${ARGUS_OP_VAULT:-argus}/#g" "${DIR}/terraform.tfvars.tpl" |
+    op inject --out-file "${DIR}/terraform.tfvars" >/dev/null ||
+    die "op inject failed for ${STACK}/terraform.tfvars.tpl (signed in to 1Password? items as in docs/25?)"
+  printf 'tf.sh: rendered %s/terraform.tfvars from 1Password\n' "${STACK}" >&2
+}
+
 tf_init() {
   command -v "${TF}" >/dev/null 2>&1 || die "terraform not found (pinned in platform/tools/check-terraform.sh)"
+  render_tfvars
   provider_env
   backend_args
   cd "${DIR}" || die "cannot enter ${DIR}"
@@ -164,7 +179,7 @@ write_summary() {
 
 # A copy of the state after every apply: history/<key>/<utc>-<commit>.tfstate in the state bucket (the bucket is
 # versioned too; these copies are easy to find and survive a bucket without versioning, such as R2). Before
-# `migrate`, the bootstrap state is local and the copy goes next to it (git-ignored).
+# `migrate`, an owner stack's state is local and the copy goes next to it (git-ignored).
 backup() {
   local stamp sha tmp bucket endpoint
   stamp="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -220,7 +235,7 @@ case "${CMD}" in
   backup) tf_init; backup ;;
   output) tf_init; "${TF}" output "$@" ;;
   migrate)
-    [[ -f "${DIR}/backend.hcl" ]] || die "copy bootstrap/backend.hcl.example to bootstrap/backend.hcl first"
+    [[ -f "${DIR}/backend.hcl" ]] || die "copy ${STACK}/backend.hcl.example to ${STACK}/backend.hcl first"
     provider_env
     backend_args
     cd "${DIR}" || die "cannot enter ${DIR}"

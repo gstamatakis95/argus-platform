@@ -11,7 +11,8 @@
 # terraform.tfvars (git-ignored); terraform.tfvars.example shows the shape.
 
 provider "aws" {
-  region = var.aws_region
+  region              = var.aws_region
+  allowed_account_ids = var.account_id == null ? null : [var.account_id]
 
   default_tags {
     tags = {

@@ -9,19 +9,30 @@
 #   * changing the boundary itself, the three bootstrap roles or the GitHub OIDC provider
 #   * deleting the state bucket, changing its policy or turning off its versioning or encryption
 #   * leaving the organisation, account settings, and turning off CloudTrail logging
-#   * any regional action outside var.allowed_regions (global services and Bedrock inference excepted: a
-#     cross-region inference profile runs the model in other regions of its geography)
+#   * any regional action outside aws_region and var.allowed_regions (global services excepted)
+#   * Bedrock inference outside those regions and var.bedrock_inference_regions: an EU cross-region inference profile
+#     (eu.anthropic.*) called from eu-central-1 runs the model in any of the profile's destination regions, and IAM
+#     evaluates the foundation-model ARN of the destination region, so those regions must pass for inference only.
+#     Global profiles (global.anthropic.*) evaluate with aws:RequestedRegion "unspecified" and stay denied unless
+#     var.bedrock_allow_global_inference is true.
 
 locals {
   boundary_regions = distinct(concat([var.aws_region], var.allowed_regions))
+  bedrock_regions = distinct(concat(
+    local.boundary_regions,
+    var.bedrock_inference_regions,
+    var.bedrock_allow_global_inference ? ["unspecified"] : [],
+  ))
+
+  # The IAM actions behind InvokeModel, InvokeModelWithResponseStream, Converse and ConverseStream.
+  bedrock_inference_actions = ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"]
 
   # Services without a region, or whose calls land in us-east-1 whatever the caller's region.
   global_actions = [
     "iam:*", "sts:*", "organizations:*", "account:*", "budgets:*", "ce:*", "cur:*", "billing:*", "health:*",
     "support:*", "trustedadvisor:*", "route53:*", "route53domains:*", "cloudfront:*", "waf:*", "shield:*",
-    "globalaccelerator:*", "access-analyzer:*", "s3:ListAllMyBuckets", "s3:GetBucketLocation",
-    "bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream", "bedrock:Converse", "bedrock:ConverseStream",
-    "pricing:*", "tag:GetResources", "cloudtrail:LookupEvents", "ec2:DescribeRegions",
+    "globalaccelerator:*", "access-analyzer:*", "s3:ListAllMyBuckets", "s3:GetBucketLocation", "pricing:*",
+    "tag:GetResources", "cloudtrail:LookupEvents", "ec2:DescribeRegions",
   ]
 }
 
@@ -121,12 +132,24 @@ data "aws_iam_policy_document" "boundary" {
   statement {
     sid         = "DenyOtherRegions"
     effect      = "Deny"
-    not_actions = local.global_actions
+    not_actions = concat(local.global_actions, local.bedrock_inference_actions)
     resources   = ["*"]
     condition {
       test     = "StringNotEquals"
       variable = "aws:RequestedRegion"
       values   = local.boundary_regions
+    }
+  }
+
+  statement {
+    sid       = "DenyBedrockInferenceOutsideProfileRegions"
+    effect    = "Deny"
+    actions   = local.bedrock_inference_actions
+    resources = ["*"]
+    condition {
+      test     = "StringNotEquals"
+      variable = "aws:RequestedRegion"
+      values   = local.bedrock_regions
     }
   }
 }

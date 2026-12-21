@@ -1,0 +1,7 @@
+# Copy to backend.hcl (git-ignored) after the first apply, then run `platform/tools/tf.sh org migrate`: the org
+# state moves into the bucket this stack created in the management account. Values from `tf.sh org output`.
+bucket       = "argus-org-tfstate-123456789012-eu-central-1"
+key          = "org.tfstate"
+region       = "eu-central-1"
+encrypt      = true
+use_lockfile = true

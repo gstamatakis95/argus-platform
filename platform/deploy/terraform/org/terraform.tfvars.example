@@ -1,0 +1,17 @@
+# Copy to terraform.tfvars (git-ignored) and fill in. No value here is a secret, but the e-mail addresses identify a
+# person, so the filled-in file stays on the owner's machine (or in AWS Secrets Manager, never in git).
+
+aws_region      = "eu-central-1"
+admin_user_name   = "you"
+admin_email       = "you@example.com"
+admin_given_name  = "Your"
+admin_family_name = "Name"
+budget_email    = "you@example.com"
+
+accounts = {
+  "argus-dev" = { email = "you+argus-dev@example.com", ou = "dev" }
+  # "argus-prod" = { email = "you+argus-prod@example.com", ou = "prod" }
+}
+
+# budget_amount_usd    = 200
+# trail_retention_days = 365

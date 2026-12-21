@@ -65,3 +65,30 @@ variable "budget_email" {
     error_message = "budget_email must be an e-mail address."
   }
 }
+
+variable "account_id" {
+  description = "Id of the member account argus-dev; when set, the provider refuses any other account."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.account_id == null || can(regex("^[0-9]{12}$", var.account_id))
+    error_message = "account_id must be 12 digits."
+  }
+}
+
+variable "bedrock_inference_regions" {
+  description = <<-EOT
+    Regions where the boundary allows Bedrock inference only (InvokeModel*), besides aws_region and allowed_regions:
+    the destination regions of the EU cross-region inference profiles (eu.anthropic.*) for source region
+    eu-central-1, from the Bedrock model cards (checked 2026-12-21). Must match the org stack's SCP.
+  EOT
+  type        = list(string)
+  default     = ["eu-central-1", "eu-north-1", "eu-south-1", "eu-south-2", "eu-west-1", "eu-west-3"]
+}
+
+variable "bedrock_allow_global_inference" {
+  description = "Allow global cross-region inference profiles (global.anthropic.*: any commercial region worldwide)."
+  type        = bool
+  default     = false
+}
