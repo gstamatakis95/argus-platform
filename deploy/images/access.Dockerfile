@@ -33,6 +33,6 @@ LABEL org.opencontainers.image.title="argus-access" \
 COPY --from=build /out/argus-access /usr/local/bin/argus-access
 ENV ARGUS_ENV=local ARGUS_ACCESS_ADDR=:8790
 EXPOSE 8790
-USER nonroot:nonroot
+USER 65532:65532
 ENTRYPOINT ["/usr/local/bin/argus-access"]
 CMD ["serve"]
