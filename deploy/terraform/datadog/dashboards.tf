@@ -299,4 +299,11 @@ resource "datadog_dashboard_json" "overview" {
       "[${local.dashboards[k].title}](${datadog_dashboard_json.argus[k].url}): ${local.dashboard_questions[k]}"
     ]))), "\""),
   )
+
+  lifecycle {
+    precondition {
+      condition     = !strcontains(jsonencode(local.dashboard_widgets.overview), ":null")
+      error_message = "A widget of the overview has a null field, which Datadog refuses: leave the field out instead."
+    }
+  }
 }

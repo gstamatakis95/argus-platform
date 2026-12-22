@@ -9,8 +9,8 @@
 #   synthetics.tf       the API test on /health (off unless synthetics_health_url is set)
 #   catalog.tf          Software Catalog: system argus and its services (state of catalog_env only)
 #
-# Metric tags of Argus's own metrics (argus.*) stay the closed set env, service, version, route: no query text, user,
-# e-mail or IP address ever becomes a tag (docs/observability.md).
+# Metric tags of Argus's own metrics (argus.*) are env, service, version and the short list each metric has in the
+# catalogue: no query text, user, e-mail or IP address ever becomes a tag (docs/observability.md).
 #
 # Credentials, all from the environment, never a variable or a file: DD_API_KEY and DD_APP_KEY (the datadog provider
 # reads them), AWS credentials from GitHub OIDC (argus-plan for plans, argus-deploy for applies).

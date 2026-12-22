@@ -12,6 +12,7 @@ import (
 
 	"github.com/gstamatakis95/argus-core/ports/access"
 	"github.com/gstamatakis95/argus-core/ports/scope"
+	"github.com/gstamatakis95/argus-core/ports/telemetry"
 
 	"github.com/gstamatakis95/argus-platform/internal/access/policy"
 	"github.com/gstamatakis95/argus-platform/internal/app/config"
@@ -203,6 +204,22 @@ func TestAgentsMaySuggestWithoutEditing(t *testing.T) {
 	for _, a := range agentRights {
 		if _, ok := policy.ActionByID(a); !ok {
 			t.Errorf("%s is not a right people can be given", a)
+		}
+	}
+}
+
+// TestARefusedPersonIsCounted checks that a token the access service does not accept counts as refused, once, and that
+// a person without the right does not.
+func TestARefusedPersonIsCounted(t *testing.T) {
+	mem := &telemetry.Memory{}
+	telemetry.Use(mem)
+	defer telemetry.Use(telemetry.Null{})
+	person := []string{EdgeHeader, "edge", PersonHeader, "token", TenantHeader, "acme"}
+	send(guarded(&fake{err: &Denied{Reason: "sign in again", Expired: true}}), "GET", "/ontology", person...)
+	send(guarded(&fake{}), "GET", "/ontology", person...)
+	for outcome, want := range map[string]float64{"refused": 1, "ok": 1} {
+		if n := mem.Total("argus.auth.requests", map[string]string{"method": "person", "outcome": outcome}); n != want {
+			t.Errorf("%s: %v, want %v", outcome, n, want)
 		}
 	}
 }

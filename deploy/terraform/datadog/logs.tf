@@ -5,8 +5,8 @@
 #   timestamp -> date, status (or level) -> status, message -> message, service -> service, dd.trace_id -> trace id,
 #   route -> http.route (a facet; never a metric tag beyond the closed set)
 #
-# Query text may appear in log attributes (it is useful in logs); e-mails, IP addresses and tokens never do: the app
-# does not log them, and the pipeline scrubs any e-mail-shaped string from the message as a second line of defence.
+# Query text may appear in log attributes, where it is useful. The app logs no e-mail address, IP address or token. The
+# pipeline does not look for them, so that is the only line of defence.
 
 resource "datadog_logs_custom_pipeline" "app" {
   count = var.manage_log_pipeline ? 1 : 0

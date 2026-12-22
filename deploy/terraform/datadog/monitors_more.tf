@@ -140,12 +140,12 @@ locals {
     "rpc-errors" = {
       name            = "Calls between our programs failing"
       type            = "query alert"
-      query           = "sum(last_10m):sum:argus.rpc.requests{env:${var.env} AND ${local.our_fault}} by {service}.as_count() > 5"
+      query           = "sum(last_10m):sum:argus.rpc.requests{env:${var.env} AND ${local.our_fault}} by {rpc_service}.as_count() > 5"
       service         = local.services.api
       priority        = 2
       critical        = 5
       message         = <<-EOT
-        {{#is_alert}}{{service.name}} failed {{value}} gRPC calls in 10 minutes.{{/is_alert}}
+        {{#is_alert}}{{rpc_service.name}} failed {{value}} gRPC calls in 10 minutes.{{/is_alert}}
         {{#is_recovery}}The calls succeed again.{{/is_recovery}}
         The traces in APM hold the error.
       EOT
