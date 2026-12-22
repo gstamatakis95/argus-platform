@@ -126,6 +126,7 @@ variable "secret_names" {
     "datadog-api-key",
     "wikimedia-oauth-token",
     "wikimedia-contact",
+    "secrets-key",
   ]
 }
 

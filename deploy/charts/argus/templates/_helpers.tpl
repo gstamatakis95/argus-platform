@@ -87,6 +87,7 @@ tags.datadoghq.com/version: {{ .ctx.Chart.AppVersion | quote }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_ORIGIN_SHARED_SECRET") }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_API_TOKEN" "optional" true) }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ANTHROPIC_API_KEY" "optional" true) }}
+{{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_SECRETS_KEY" "optional" true) }}
 {{- if $ctx.Values.local.enabled }}
 {{- /* The app's own role (local.postgres.appUser): no SUPERUSER, no BYPASSRLS, so row-level security applies.
      The admin role (local.postgres.user) reaches only the migrate Job's db-roles init container. */}}

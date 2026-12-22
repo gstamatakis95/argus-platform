@@ -128,6 +128,7 @@ ensure_secret() {
       printf 'ARGUS_ORIGIN_SHARED_SECRET=%s\n' "$shared"
       printf 'ARGUS_API_TOKEN=%s\n' "$(rand 48)"
       printf 'EDGE_API_TOKEN=%s\n' "$(rand 48)"
+      printf 'ARGUS_SECRETS_KEY=%s\n' "$(head -c 32 /dev/urandom | base64)"
       printf 'S3_ACCESS_KEY_ID=%s\n' "argus$(rand 15)"
       printf 'S3_SECRET_ACCESS_KEY=%s\n' "$(rand 40)"
     ) >/dev/null
@@ -137,6 +138,12 @@ ensure_secret() {
     kc patch secret "$SECRET_NAME" --type merge \
       -p "$(printf '{"data":{"POSTGRES_APP_PASSWORD":"%s"}}' "$(rand 32 | base64 | tr -d '\n')")" >/dev/null
     log "added POSTGRES_APP_PASSWORD to $SECRET_NAME"
+  fi
+  # A secret from before connections could be stored: add the key that seals them.
+  if [ -z "$(kc get secret "$SECRET_NAME" -o jsonpath='{.data.ARGUS_SECRETS_KEY}')" ]; then
+    kc patch secret "$SECRET_NAME" --type merge \
+      -p "$(printf '{"data":{"ARGUS_SECRETS_KEY":"%s"}}' "$(head -c 32 /dev/urandom | base64 | base64 | tr -d '\n')")" >/dev/null
+    log "added ARGUS_SECRETS_KEY to $SECRET_NAME"
   fi
   local k
   for k in ARGUS_WIKI_CONTACT ANTHROPIC_API_KEY; do

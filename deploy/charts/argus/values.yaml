@@ -28,6 +28,7 @@ imagePullSecrets: []
 #   ARGUS_SEARCH_URL           required unless local.enabled (then opensearch+http://<release>-opensearch:9200)
 #   ARGUS_ORIGIN_SHARED_SECRET   required: the edge's x-argus-edge-auth secret (also the edge's ORIGIN_SHARED_SECRET)
 #   ARGUS_API_TOKEN              bearer token for direct callers
+#   ARGUS_SECRETS_KEY            32 bytes in base64 that seal the keys of connections (without it none can be stored)
 #   ARGUS_WIKI_CONTACT           contact appended to the Wikimedia User-Agent (edge)
 #   EDGE_API_TOKEN               edge: bearer token for write routes and /mcp
 #   POSTGRES_PASSWORD            local.enabled only (the admin role; migrate's db-roles step only)

@@ -20,7 +20,8 @@ A role is given to a **person** or to a **team**, on the **whole workspace** or 
 | Suggest facts for others to accept | | | ✓ | ✓ | ✓ |
 | Accept and reject facts | | ✓ | ✓ | ✓ | ✓ |
 | Edit, add and delete sources | | | ✓ | ✓ | ✓ |
-| Change settings | | | | ✓ | ✓ |
+| Write and publish [automations](https://github.com/gstamatakis95/argus-core/blob/main/docs/automations.md) | | | ✓ | ✓ | ✓ |
+| Change settings, and connect the places automations may reach | | | | ✓ | ✓ |
 | Manage people and roles, read the audit log | | | | ✓ | ✓ |
 | Delete the workspace | | | | | ✓ |
 

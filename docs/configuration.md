@@ -15,6 +15,7 @@ One binary, one process per subcommand: `serve`, `relay`, `worker`, `migrate`, `
 | `ARGUS_REQUIRE_AUTH` | `1` | Every request needs the edge secret or the API token, except health checks. `0` only for local runs. |
 | `ARGUS_ORIGIN_SHARED_SECRET` | none | The secret the edge Worker sends in `x-argus-edge-auth` (the Worker's `ORIGIN_SHARED_SECRET`). From Secrets Manager in the cloud. |
 | `ARGUS_API_TOKEN` | none | A bearer token for callers that do not come through the edge (scripts, the worker's own checks). |
+| `ARGUS_SECRETS_KEY` | none | Core's setting: 32 bytes in base64 that seal the keys of [connections](https://github.com/gstamatakis95/argus-core/blob/main/docs/automations.md). From Secrets Manager (`secrets-key`) in the cloud, made by `make up` locally. `serve` and `worker` need the same one. |
 | `ARGUS_LOG_LEVEL` | `INFO` | Log level of the platform processes (JSON lines on stderr, or on stdout with the Datadog sink). |
 | `ARGUS_RELAY_INTERVAL_S` | `1.0` | How often the relay follows the version log into OpenSearch. |
 | `ARGUS_JOBS_BATCH` | `4` | Jobs a worker claims at once (at most one per tenant). |
