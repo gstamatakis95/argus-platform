@@ -2,13 +2,12 @@
 #
 #   aws-integration.tf  the Datadog AWS integration (role based) and the IAM role it assumes, in this stack
 #   cloudflare.tf       the Datadog Cloudflare integration (Workers metrics)
-#   monitors.tf         monitors: API p95 latency, 5xx rate, relay lag, stream freshness, LLM spend, RDS storage,
-#                       OpenSearch cluster status
-#   slos.tf             API availability SLO
-#   dashboard.tf        the dashboard "Argus · Overview"
+#   monitors*.tf        what alerts: the app, the models, access, the data stores, the processes, the tests on main
+#   slos.tf             five promises (SLOs), each with an alert when it is being broken fast
+#   dashboards.tf       how dashboards are drawn, and the list of them. One dashboard*.tf file each holds the widgets
 #   logs.tf             the log pipeline of the app's JSON logs
 #   synthetics.tf       the API test on /health (off unless synthetics_health_url is set)
-#   catalog.tf          Software Catalog: system argus and its four services (state of catalog_env only)
+#   catalog.tf          Software Catalog: system argus and its services (state of catalog_env only)
 #
 # Metric tags of Argus's own metrics (argus.*) stay the closed set env, service, version, route: no query text, user,
 # e-mail or IP address ever becomes a tag (docs/observability.md).
@@ -42,6 +41,7 @@ locals {
     worker = "${var.service_prefix}-worker"
     relay  = "${var.service_prefix}-relay"
     edge   = "${var.service_prefix}-edge"
+    access = "${var.service_prefix}-access"
   }
 
   # Names the aws stack gives the data stores (argus-<env>), as Datadog tags them.

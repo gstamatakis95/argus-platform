@@ -1,21 +1,17 @@
-# Monitors of one environment (docs/observability.md). Adapted from
-# argus's monitors.tf: one map of definitions, one resource. A definition holds name, type, query, message, service,
-# priority, critical (and warning), and optionally notify_no_data / no_data_timeframe (liveness) or on_missing_data.
+# Monitors of one environment: one map of definitions here, a second in monitors_more.tf, and one resource that creates
+# them all. A definition holds name, type, query, message, service, priority (1 is the most urgent), critical, and
+# optionally warning, on_missing_data, or notify_no_data with no_data_timeframe.
 #
-# API latency and errors use APM trace metrics of the API (trace.http.request.*), which the tracer emits
-# with env and service tags: no extra metric and no status tag on Argus's own metrics. Argus's own metrics
-# (argus.relay.lag_seconds, argus.tap.last_event_age_seconds, argus.llm.cost_usd) are queried by env only.
-# Thresholds are variables (variables.tf); none is a guess of a measured number yet.
+# Requests are watched through argus.http.*, not the APM trace metrics, because those exist only with an Agent.
+# CloudWatch numbers arrive late, so monitors on aws.* wait 15 minutes before they judge (Datadog's advice).
+# Thresholds are variables (variables.tf). None is a measured number yet, because nothing has run in the cloud.
 
 locals {
-  api_trace = "trace.http.request"
-  api_scope = "env:${var.env},service:${local.services.api}"
-
   monitor_definitions = {
     "api-p95-latency" = {
       name     = "API p95 latency"
       type     = "query alert"
-      query    = "percentile(last_10m):p95:${local.api_trace}{${local.api_scope}} > ${var.api_p95_critical_s}"
+      query    = "percentile(last_10m):p95:argus.http.latency{env:${var.env}} > ${var.api_p95_critical_s}"
       service  = local.services.api
       priority = 2
       critical = var.api_p95_critical_s
@@ -33,8 +29,8 @@ locals {
       name = "API 5xx rate"
       type = "query alert"
       query = join("", [
-        "sum(last_10m):sum:${local.api_trace}.errors{${local.api_scope}}.as_count() / ",
-        "sum:${local.api_trace}.hits{${local.api_scope}}.as_count() > ${var.api_error_rate_critical}",
+        "sum(last_10m):sum:argus.http.requests{env:${var.env},status_class:5xx}.as_count() / ",
+        "sum:argus.http.requests{env:${var.env}}.as_count() > ${var.api_error_rate_critical}",
       ])
       service         = local.services.api
       priority        = 1
@@ -43,7 +39,7 @@ locals {
       message         = <<-EOT
         {{#is_alert}}{{value}} of API requests failed with a 5xx in the last 10 minutes.{{/is_alert}}
         {{#is_recovery}}The API error rate is back to normal.{{/is_recovery}}
-        Check the error traces in APM and the node: kubectl get pods on the k3s node (SSM session).
+        "Argus · App" names the failing routes, the traces in APM hold the error.
       EOT
       on_missing_data = "resolve"
     }
@@ -74,7 +70,7 @@ locals {
       message  = <<-EOT
         {{#is_alert}}The oldest ready job has waited {{value}} s (alert above ${var.jobs_ready_age_critical_s} s).{{/is_alert}}
         {{#is_recovery}}The jobs backlog is draining again.{{/is_recovery}}
-        Workers are down, all busy, or one tenant is at its cap. `argus-platform jobs stats`; the worker's logs.
+        Workers are down, all busy, or one tenant is at its cap. See `argus-platform jobs stats` and the worker's logs.
       EOT
     }
 
@@ -89,7 +85,7 @@ locals {
         {{#is_alert}}{{value}} jobs are parked as dead (out of attempts, no handler, or an upload never
         completed).{{/is_alert}}
         {{#is_recovery}}No more dead jobs than the threshold.{{/is_recovery}}
-        Read last_error in the jobs table; fix, then `argus-platform jobs requeue --id ...`.
+        Read last_error in the jobs table, fix the cause, then `argus-platform jobs requeue --id ...`.
       EOT
     }
 
@@ -103,12 +99,12 @@ locals {
       warning  = var.tap_age_warning_s
       message  = <<-EOT
         {{#is_alert}}The last Wikipedia event arrived {{value}} s ago (alert: ${var.tap_age_critical_s} s),
-        or the tap reports nothing.{{/is_alert}}
+        or nothing reports it any more.{{/is_alert}}
         {{#is_recovery}}Wikipedia events are arriving again.{{/is_recovery}}
         Check the tap Durable Object's logs (Workers trace events in Logs) and stream.wikimedia.org.
       EOT
-      # Liveness: silence means the tap is down.
-      notify_no_data    = true
+      # Silence means the tap is down, but only once something is deployed.
+      notify_no_data    = var.live
       no_data_timeframe = 20
     }
 
@@ -142,7 +138,7 @@ locals {
       message  = <<-EOT
         {{#is_alert}}RDS ${local.rds_identifier} has {{value}} bytes free.{{/is_alert}}
         {{#is_recovery}}RDS free storage is back above the threshold.{{/is_recovery}}
-        Storage autoscaling grows the volume up to rds_max_allocated_storage_gb (aws stack); raise it or clean up.
+        Storage autoscaling grows the volume up to rds_max_allocated_storage_gb (aws stack). Raise it or clean up.
       EOT
     }
 
@@ -156,7 +152,7 @@ locals {
       message  = <<-EOT
         {{#is_alert}}OpenSearch ${local.opensearch_domain} is red: a primary shard is unassigned.{{/is_alert}}
         {{#is_recovery}}OpenSearch is no longer red.{{/is_recovery}}
-        Search fails for the affected indexes. Check the domain in the AWS console; restore from a snapshot if needed.
+        Search fails for the affected indexes. Check the domain in the AWS console and restore from a snapshot if needed.
       EOT
     }
 
@@ -180,7 +176,7 @@ locals {
       type = "query alert"
       query = join("", [
         "sum(last_15m):sum:argus.llm.calls{env:${var.env},outcome:error}.as_count() / ",
-        "sum:argus.llm.calls{env:${var.env}}.as_count() > 0.2",
+        "sum:argus.llm.calls{env:${var.env}}.as_count() > ${var.llm_error_rate_critical}",
       ])
       service         = local.services.worker
       priority        = 2
@@ -189,7 +185,7 @@ locals {
       message         = <<-EOT
         {{#is_alert}}{{value}} of model calls failed in the last 15 minutes.{{/is_alert}}
         {{#is_recovery}}Model calls succeed again.{{/is_recovery}}
-        LLM Observability (ml_app argus) has the failing calls with their error; check the provider status and quota.
+        LLM Observability (ml_app argus) has the failing calls with their error. Check the provider status and quota.
       EOT
       on_missing_data = "resolve"
     }
@@ -204,7 +200,7 @@ locals {
       message         = <<-EOT
         {{#is_alert}}The process budget (ARGUS_BUDGET_USD) refused {{value}} model calls in the last hour.{{/is_alert}}
         {{#is_recovery}}No calls refused in the last hour.{{/is_recovery}}
-        Extraction stops when the cap is reached. Raise it only after checking the spend widget on "Argus · App".
+        Extraction stops when the cap is reached. Raise it only after checking the spend on "Argus · LLM Gateway".
       EOT
       on_missing_data = "resolve"
     }
@@ -219,7 +215,7 @@ locals {
       message         = <<-EOT
         {{#is_alert}}{{value}} discovery or population runs failed in the last hour.{{/is_alert}}
         {{#is_recovery}}No failed runs in the last hour.{{/is_recovery}}
-        The run row holds the error (GET /runs/<id>); the trace of the run is in APM under argus.run.
+        The run row holds the error (GET /runs/<id>), and the trace of the run is in APM under argus.run.
       EOT
       on_missing_data = "resolve"
     }
@@ -250,7 +246,7 @@ locals {
       message         = <<-EOT
         {{#is_alert}}Ask answers take {{value}} s at p95 (alert: ${var.ask_p95_critical_s} s).{{/is_alert}}
         {{#is_recovery}}Ask is fast again.{{/is_recovery}}
-        A slow answer is usually the model writer; see argus.llm.latency for step answer.
+        A slow answer is usually the model. See the call time by step on "Argus · LLM Gateway".
       EOT
       on_missing_data = "resolve"
     }
@@ -273,13 +269,15 @@ locals {
   }
 
   monitors = {
-    for slug, m in local.monitor_definitions : slug => merge(m, {
-      full_name = "${local.name_prefix} ${m.name}"
-      body = join("", [
-        trimspace(m.message), "\n\n",
-        m.priority <= var.notify_max_priority ? var.notify : "",
-      ])
-      tags = concat(local.common_tags, ["service:${m.service}"])
+    for slug, m in merge(
+      local.monitor_definitions, local.monitor_definitions_more, local.monitor_definitions_silent,
+      ) : slug => merge(m, {
+        full_name = "${local.name_prefix} ${m.name}"
+        body = join("", [
+          trimspace(m.message), "\n\n",
+          m.priority <= var.notify_max_priority ? var.notify : "",
+        ])
+        tags = concat(local.common_tags, ["service:${m.service}"])
     }) if var.manage_monitors && !contains(var.monitors_skip, slug)
   }
 }
@@ -303,6 +301,7 @@ resource "datadog_monitor" "argus" {
   on_missing_data     = try(each.value.on_missing_data, null)
   notify_no_data      = try(each.value.on_missing_data, null) != null ? null : try(each.value.notify_no_data, false)
   no_data_timeframe   = try(each.value.on_missing_data, null) != null ? null : try(each.value.no_data_timeframe, null)
+  evaluation_delay    = strcontains(each.value.query, ":aws.") ? 900 : null
   require_full_window = false
   include_tags        = true
   notify_audit        = false

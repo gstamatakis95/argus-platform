@@ -180,13 +180,22 @@ func observed(ctx context.Context, name, resource string, tags map[string]string
 	case "argus.run", "argus.ask":
 		sp, ctx := llmobs.StartWorkflowSpan(ctx, title)
 		sp.Annotate(llmobs.WithAnnotatedTags(tags))
-		return ctx, func(err error) { sp.Finish(llmobs.WithError(err)) }
+		return ctx, func(err error) { sp.Finish(failure(err)...) }
 	case "argus.search":
 		sp, ctx := llmobs.StartRetrievalSpan(ctx, title)
 		sp.Annotate(llmobs.WithAnnotatedTags(tags))
-		return ctx, func(err error) { sp.Finish(llmobs.WithError(err)) }
+		return ctx, func(err error) { sp.Finish(failure(err)...) }
 	}
 	return ctx, nil
+}
+
+// failure is the option that marks a span as failed, and none without an error: dd-trace-go 2.12 wraps a nil error in a
+// pointer that is not nil and then crashes on it.
+func failure(err error) []llmobs.FinishSpanOption {
+	if err == nil {
+		return nil
+	}
+	return []llmobs.FinishSpanOption{llmobs.WithError(err)}
 }
 
 // LLM records a model call that just ended, under the run or the answer that made it. It carries the numbers, never

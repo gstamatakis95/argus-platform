@@ -1,7 +1,7 @@
 # Integrations that cost nothing on AWS or Cloudflare, beyond aws-integration.tf and cloudflare.tf:
 #
 #   RUM application       the workbench's Real User Monitoring and Session Replay (typed input masked). Its client
-#                         token is public by design; the app reads ARGUS_RUM_APPLICATION_ID and ARGUS_RUM_CLIENT_TOKEN
+#                         token is public by design. The app reads ARGUS_RUM_APPLICATION_ID and ARGUS_RUM_CLIENT_TOKEN
 #                         (argus-core internal/gateway/rum.go). One per environment.
 #   Anthropic usage/cost  Datadog reads the Anthropic organisation's usage and cost report (Admin API key, write-only,
 #                         never in state). Off until TF_VAR_anthropic_admin_key is set.
@@ -15,7 +15,7 @@ variable "manage_rum" {
 }
 
 variable "anthropic_admin_key" {
-  description = "Anthropic Admin API key for the usage and cost integration (TF_VAR_; write-only; null: none)."
+  description = "Anthropic Admin API key for the usage and cost integration (TF_VAR_, write-only, null: none)."
   type        = string
   default     = null
   sensitive   = true
@@ -34,18 +34,29 @@ variable "manage_anthropic_integration" {
   default     = false
 }
 
+variable "distributions_never_sent" {
+  description = "Histograms Datadog has not received yet. It sets percentiles only on a metric it knows, so take a name out once it was sent."
+  type        = list(string)
+  default = [
+    "argus.llm.latency", "argus.jobs.duration", "argus.rpc.latency", "argus.relay.batch.duration",
+    "argus.access.decision.latency",
+  ]
+}
+
 locals {
   # Histograms of the metric catalogue with their tags (internal/app/metrics keeps this in step).
   distributions = {
-    "argus.http.latency"         = ["route", "method", "status_class"]
-    "argus.llm.latency"          = ["step", "model", "provider"]
-    "argus.run.duration"         = ["kind", "outcome"]
-    "argus.search.latency"       = ["mode"]
-    "argus.search.results"       = ["mode"]
-    "argus.ask.latency"          = ["outcome"]
-    "argus.relay.batch.duration" = []
-    "argus.jobs.duration"        = ["kind"]
-    "argus.rpc.latency"          = ["service", "method", "code"]
+    "argus.http.latency"            = ["route", "method", "status_class"]
+    "argus.llm.latency"             = ["step", "model", "provider"]
+    "argus.run.duration"            = ["kind", "outcome"]
+    "argus.search.latency"          = ["mode"]
+    "argus.search.results"          = ["mode"]
+    "argus.ask.latency"             = ["outcome"]
+    "argus.relay.batch.duration"    = []
+    "argus.jobs.duration"           = ["kind"]
+    "argus.rpc.latency"             = ["service", "method", "code"]
+    "argus.access.latency"          = ["method"]
+    "argus.access.decision.latency" = ["engine"]
   }
 }
 
@@ -70,7 +81,10 @@ resource "datadog_integration_anthropic_usage_and_costs_account" "argus" {
 
 # Percentile configuration is per metric and organisation-wide: only the state that owns the catalogue sets it.
 resource "datadog_metric_tag_configuration" "distribution" {
-  for_each = local.manage_catalog ? local.distributions : {}
+  for_each = {
+    for name, tags in local.distributions : name => tags
+    if local.manage_catalog && !contains(var.distributions_never_sent, name)
+  }
 
   metric_name         = each.key
   metric_type         = "distribution"

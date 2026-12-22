@@ -12,7 +12,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/gstamatakis95/argus-core/ports/telemetry"
+
 	"github.com/gstamatakis95/argus-platform/internal/access/store"
+	_ "github.com/gstamatakis95/argus-platform/internal/app/metrics" // argus.access.*
 )
 
 // Target is where policies go.
@@ -75,7 +78,9 @@ func (r *Relay) Once(ctx context.Context) (int, error) {
 			return err
 		}
 		for _, c := range changes {
-			if err := r.apply(ctx, tx, c); err != nil {
+			err := r.apply(ctx, tx, c)
+			report(c, err)
+			if err != nil {
 				r.Log.Warn("policy change failed", "tenant", c.tenant, "grant", c.grant, "err", err)
 				if err := retry(ctx, tx, c, err); err != nil {
 					return err
@@ -87,6 +92,26 @@ func (r *Relay) Once(ctx context.Context) (int, error) {
 		return nil
 	})
 	return applied, err
+}
+
+// report counts one change sent to the target.
+func report(c change, err error) {
+	outcome := "applied"
+	if err != nil {
+		outcome = "failed"
+	}
+	telemetry.Count("argus.access.policy_changes", 1, map[string]string{"op": c.op, "outcome": outcome})
+}
+
+// Gauges reports how many changes wait for the target and for how long the oldest has.
+func (r *Relay) Gauges(ctx context.Context) error {
+	n, age, err := r.DB.Waiting(ctx)
+	if err != nil {
+		return err
+	}
+	telemetry.Gauge("argus.access.outbox.pending", float64(n), nil)
+	telemetry.Gauge("argus.access.outbox.oldest_age_seconds", age, nil)
+	return nil
 }
 
 // apply sends one change and drops it (and older rows of the grant) from the outbox.

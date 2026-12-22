@@ -29,11 +29,14 @@ type dogstatsd struct {
 	base []string
 }
 
-// newDogstatsd makes the client; it never waits for an Agent.
+// newDogstatsd makes the client, which never waits for an Agent. Of a name's addresses it takes the IPv4 one if there
+// is one, because an Agent may not listen on ::1 and UDP does not tell.
 func newDogstatsd(s settings) (dogstatsd, error) {
 	network, addr := "udp", strings.TrimPrefix(s.statsd, "udp://")
 	if p, ok := strings.CutPrefix(s.statsd, "unix://"); ok {
 		network, addr = "unixgram", p
+	} else if a, err := net.ResolveUDPAddr("udp", addr); err == nil {
+		addr = a.String()
 	}
 	c, err := net.Dial(network, addr)
 	return dogstatsd{c: c, base: s.tags()}, err

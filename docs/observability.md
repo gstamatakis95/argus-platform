@@ -6,13 +6,37 @@ The platform reports to Datadog by default. Set `ARGUS_TELEMETRY=none` to turn i
 
 ## Where to look
 
-| Question | Dashboard |
-| --- | --- |
-| Is everything up? | **Argus · Overview** |
-| How well does the app work, step by step? | **Argus · App** |
-| How is each cloud service doing? | **Argus · Platform** |
+Start with the overview. It is green when all is well, and it links to the others.
 
-Monitors watch for slow or failing requests, search falling behind, parked jobs, failing model calls, spend, and the health of the database and search. Each call to a model appears in LLM Observability with its cost, time and tokens.
+![Seven dashboards, from the overview to the details](diagrams/dashboards.svg)
+
+| Question | Dashboard | Numbers today |
+| --- | --- | --- |
+| Is anything wrong now? | **Argus · Overview** | from CI |
+| How well does each step work? | **Argus · App** | from CI |
+| What do the models cost, and do they answer? | **Argus · LLM Gateway** | none yet |
+| Who gets in, and who is refused? | **Argus · Access** | from CI, in part |
+| How is each cloud service doing? | **Argus · Platform** | the edge and jobs only |
+| Is a process slow, leaking or restarting? | **Argus · Runtime** | from CI |
+| Are changes getting to main? | **Argus · Delivery** | yes |
+
+Nothing is deployed yet, so there is nothing under `env:dev`. Every pull request runs the programs for a minute and reports under `env:ci`. Choose `ci` at the top of a dashboard to see it.
+
+## What alerts
+
+A number on a dashboard turns red at the same value that alerts, because both read it from one place.
+
+| Watched | Alerts when |
+| --- | --- |
+| Requests, search, Ask | they fail or get slow |
+| Jobs, agent runs, the relay | they fail, wait too long or fall behind |
+| Models | calls fail, get slow, or cost more than the daily limit |
+| Access | the service fails, the two permission engines disagree, or a policy change is not copied |
+| Postgres and OpenSearch | disk, memory, CPU or connections run out |
+| Programs | they restart, leak, log many errors, or go silent |
+| Tests | one fails on main |
+
+There are also five promises (SLOs), such as "99.5% of requests do not fail". Each alerts when it is being broken fast.
 
 ## Two ways to send
 
@@ -38,4 +62,4 @@ Argus picks the right one itself (`ARGUS_DD_MODE=auto`). If Datadog cannot be re
 
 What it costs outside Datadog: about $1 to $3 a month, for the four AWS services whose numbers only AWS has.
 
-Nothing has been sent from a deployed environment yet. The code is tested against a local stand-in for Datadog.
+Three numbers have a widget but no sender yet: Turnstile checks, feature flags and spend per tenant.

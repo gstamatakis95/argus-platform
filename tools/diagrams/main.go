@@ -24,6 +24,7 @@ var book = draw.Book{
 	"invite":          invite,
 	"permissions":     permissions,
 	"telemetry":       telemetry,
+	"dashboards":      dashboards,
 	"stacks":          stacks,
 	"credentials":     credentials,
 	"organization":    organization,

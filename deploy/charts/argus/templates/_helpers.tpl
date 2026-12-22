@@ -106,22 +106,7 @@ tags.datadoghq.com/version: {{ .ctx.Chart.AppVersion | quote }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_DATABASE_URL") }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_SEARCH_URL") }}
 {{- end }}
-{{- if $ctx.Values.datadog.enabled }}
-- name: ARGUS_TELEMETRY
-  value: datadog
-- name: DD_AGENT_HOST
-  valueFrom:
-    fieldRef:
-      fieldPath: status.hostIP
-- name: DD_DOGSTATSD_PORT
-  value: "8125"
-- name: DD_TRACE_AGENT_PORT
-  value: "8126"
-{{- else if $ctx.Values.local.enabled }}
-# No Agent in the cluster (up.sh installs one when DD_API_KEY is set), so nothing would take the telemetry.
-- name: ARGUS_TELEMETRY
-  value: none
-{{- end }}
+{{- include "argus.telemetryEnv" $ctx }}
 {{- with $ctx.Values.extraEnv }}
 {{ toYaml . }}
 {{- end }}
@@ -193,3 +178,23 @@ imagePullSecrets: {{- toYaml . | nindent 2 }}
     - { name: db-roles, mountPath: /db-roles, readOnly: true }
 {{- end }}
 {{- end -}}
+
+{{- /* Where a pod sends its telemetry: the Agent on its node, or nowhere on a local stack without one. */}}
+{{- define "argus.telemetryEnv" }}
+{{- if .Values.datadog.enabled }}
+- name: ARGUS_TELEMETRY
+  value: datadog
+- name: DD_AGENT_HOST
+  valueFrom:
+    fieldRef:
+      fieldPath: status.hostIP
+- name: DD_DOGSTATSD_PORT
+  value: "8125"
+- name: DD_TRACE_AGENT_PORT
+  value: "8126"
+{{- else if .Values.local.enabled }}
+# No Agent in the cluster (up.sh installs one when DD_API_KEY is set), so nothing would take the telemetry.
+- name: ARGUS_TELEMETRY
+  value: none
+{{- end }}
+{{- end }}

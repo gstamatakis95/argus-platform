@@ -63,7 +63,7 @@ func TestAgentGetsClosedTags(t *testing.T) {
 	}
 	defer func() { _ = l.Close() }()
 	_, port, _ := net.SplitHostPort(l.LocalAddr().String())
-	for k, v := range map[string]string{"DD_AGENT_HOST": "127.0.0.1", "DD_DOGSTATSD_PORT": port, "DD_ENV": "test",
+	for k, v := range map[string]string{"DD_AGENT_HOST": "localhost", "DD_DOGSTATSD_PORT": port, "DD_ENV": "test",
 		"DD_TRACE_ENABLED": "false", "ARGUS_DD_LLMOBS": "0", "ARGUS_DD_LOGS": "0"} {
 		t.Setenv(k, v)
 	}
@@ -141,6 +141,12 @@ func TestAgentThatComesLater(t *testing.T) {
 			t.Fatal("LLM Observability did not start with the Agent")
 		}
 		time.Sleep(100 * time.Millisecond)
+	}
+	for _, name := range []string{"argus.run", "argus.ask", "argus.search"} {
+		for _, err := range []error{nil, io.ErrUnexpectedEOF} {
+			_, end := k.Span(context.Background(), name, "test", nil)
+			end(err)
+		}
 	}
 }
 

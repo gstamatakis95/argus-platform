@@ -12,6 +12,7 @@
  * Secrets (never in this file; `wrangler secret put` per environment, or .dev.vars locally):
  *   EDGE_API_TOKEN        bearer token for write routes and /mcp (unset in env local: auth off)
  *   ORIGIN_SHARED_SECRET  sent to the origin as `x-argus-edge-auth`; also guards /internal/*
+ *   DD_API_KEY            the Worker's own metrics go to Datadog with it (src/metrics.ts; unset: none are sent)
  *   WIKI_CONTACT          appended to WIKI_USER_AGENT (Wikimedia User-Agent policy)
  *
  * Nothing here creates resources. The R2 bucket and (later) the Workers VPC service are created by

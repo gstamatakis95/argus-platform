@@ -74,7 +74,7 @@ lint: ## Go (vet, golangci-lint, house rules), the Helm chart, the shell scripts
 	  --set images.app.repository=registry.invalid/argus-app --set images.app.tag=lint \
 	  --set images.access.repository=registry.invalid/argus-access --set images.access.tag=lint \
 	  --set uploadsBucket=lint-bucket >/dev/null
-	bash -n $(LOCAL)/*.sh tools/ui-on-services.sh deploy/images/edge-entrypoint.sh
+	bash -n $(LOCAL)/*.sh tools/ui-on-services.sh deploy/images/edge-entrypoint.sh tests/telemetry/traffic.sh
 	@if command -v shellcheck >/dev/null 2>&1; then shellcheck -x -P SCRIPTDIR $(LOCAL)/*.sh tools/ui-on-services.sh deploy/images/edge-entrypoint.sh; \
 	  else echo "shellcheck not installed: skipped"; fi
 	@if [ -d edge/node_modules ]; then cd edge && pnpm run lint; else echo "edge: pnpm install first (skipped)"; fi
