@@ -28,6 +28,8 @@ You can also make your own role from the same list of actions.
 
 **A role for an agent.** Make a role with **Read the graph**, **Ask the graph** and **Suggest facts**. An agent with it can use all the agent tools over MCP. It can suggest a fact or report a wrong answer, but a person still accepts or rejects it, and the agent cannot change anything itself.
 
+**Cloning a namespace.** Someone who may edit the ontology can [clone the namespace](https://github.com/gstamatakis95/argus-core/blob/main/docs/cloning.md). Rights given on one namespace do not carry over to its clones, so an admin has to give them there too. Rights on the whole workspace cover the clones as well.
+
 These rules always hold:
 
 - You can only give what you have yourself, and only an owner can make another owner.

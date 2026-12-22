@@ -15,6 +15,8 @@ An idle worker asks the table once a second whether anything is due. That is one
 
 The workbench does not use this path yet. It still sends files through the API, which stores them in the same place and writes the same kind of job.
 
+Cloning a namespace is a job as well, one for each clone.
+
 ## Whose turn it is
 
 ![Each workspace gets its turn](diagrams/fair-queue.svg)
