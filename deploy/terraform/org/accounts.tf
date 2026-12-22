@@ -1,6 +1,6 @@
 # OU layout (docs/hosting.md):
 #
-#   Root (management account: organisation, Identity Center, billing, trail; no workloads)
+#   Root (management account: organisation, Identity Center, billing, trail, no workloads)
 #   |-- Security    reserved for a log-archive / audit account when there is a second person or a compliance need
 #   |-- Workloads   every SCP of scps.tf is attached here
 #   |   |-- Dev     argus-dev

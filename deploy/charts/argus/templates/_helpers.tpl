@@ -58,7 +58,7 @@ tags.datadoghq.com/version: {{ .ctx.Chart.AppVersion | quote }}
 - name: {{ .name | default .key }}
   valueFrom:
     secretKeyRef:
-      name: {{ .ctx.Values.secrets.name }}
+      name: {{ .secret | default .ctx.Values.secrets.name }}
       key: {{ .key }}
       optional: {{ .optional | default false }}
 {{- end -}}
@@ -87,6 +87,7 @@ tags.datadoghq.com/version: {{ .ctx.Chart.AppVersion | quote }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_ORIGIN_SHARED_SECRET") }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_API_TOKEN" "optional" true) }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ANTHROPIC_API_KEY" "optional" true) }}
+{{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_SECRETS_KEY" "optional" true) }}
 {{- if $ctx.Values.local.enabled }}
 {{- /* The app's own role (local.postgres.appUser): no SUPERUSER, no BYPASSRLS, so row-level security applies.
      The admin role (local.postgres.user) reaches only the migrate Job's db-roles init container. */}}
@@ -105,6 +106,11 @@ tags.datadoghq.com/version: {{ .ctx.Chart.AppVersion | quote }}
 {{- else }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_DATABASE_URL") }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_SEARCH_URL") }}
+{{- with $ctx.Values.awsRegion }}
+# The AWS SDK (uploads, OpenSearch request signing) takes its credentials from the node's role and its region from here.
+- name: AWS_REGION
+  value: {{ . | quote }}
+{{- end }}
 {{- end }}
 {{- include "argus.telemetryEnv" $ctx }}
 {{- with $ctx.Values.extraEnv }}
@@ -156,12 +162,18 @@ imagePullSecrets: {{- toYaml . | nindent 2 }}
 {{- end -}}
 
 
-{{/* Local only: create or update the app's Postgres role as the admin role, before migrate runs as the app. */}}
+{{/* Create or update the app's Postgres role as the admin role, before migrate runs as the app (templates/db-roles.yaml).
+     Locally against the chart's own Postgres, on AWS against RDS (database.roles). */}}
 {{- define "argus.dbRoles" -}}
-{{- if .Values.local.enabled }}
 {{- $l := .Values.local.postgres }}
+{{- $r := .Values.database.roles }}
+{{- if or .Values.local.enabled $r.enabled }}
+{{- $local := .Values.local.enabled }}
+{{- $host := ternary (printf "%s-postgres" .Release.Name) $r.host $local }}
+{{- $secret := ternary .Values.secrets.name $r.secretName $local }}
+{{- $dd := and (not $local) $r.datadogUser }}
 - name: db-roles
-  image: {{ $l.image }}
+  image: {{ ternary $l.image $r.image $local }}
   securityContext: {{- toYaml .Values.containerSecurityContext | nindent 4 }}
     # The postgres image runs as root by default, which the pod's runAsNonRoot refuses: its postgres user (999).
     runAsUser: 999
@@ -169,11 +181,22 @@ imagePullSecrets: {{- toYaml . | nindent 2 }}
   command: ["sh", "-c"]
   args:
     - >-
-      psql -v ON_ERROR_STOP=1 -h {{ .Release.Name }}-postgres -U {{ $l.user | quote }} -d {{ $l.database | quote }}
-      -v app={{ $l.appUser | quote }} -v pw="$POSTGRES_APP_PASSWORD" -f /db-roles/roles.sql
+      psql -v ON_ERROR_STOP=1 -h {{ required "database.roles.host is required" $host | quote }}
+      -p {{ ternary 5432 $r.port $local }}
+      -U {{ ternary $l.user $r.adminUser $local | quote }} -d {{ ternary $l.database $r.database $local | quote }}
+      -v app={{ ternary $l.appUser $r.appUser $local | quote }} -v pw="$POSTGRES_APP_PASSWORD"
+      {{- if $dd }} -v dd={{ $dd | quote }} -v ddpw="$POSTGRES_DATADOG_PASSWORD"{{ end }}
+      -f /db-roles/roles.sql
   env:
-    {{- include "argus.secretEnv" (dict "ctx" . "key" "POSTGRES_PASSWORD" "name" "PGPASSWORD") | nindent 4 }}
-    {{- include "argus.secretEnv" (dict "ctx" . "key" "POSTGRES_APP_PASSWORD") | nindent 4 }}
+    {{- include "argus.secretEnv" (dict "ctx" . "secret" $secret "key" "POSTGRES_PASSWORD" "name" "PGPASSWORD") | nindent 4 }}
+    {{- include "argus.secretEnv" (dict "ctx" . "secret" $secret "key" "POSTGRES_APP_PASSWORD") | nindent 4 }}
+    {{- if $dd }}
+    {{- include "argus.secretEnv" (dict "ctx" . "secret" $secret "key" "POSTGRES_DATADOG_PASSWORD") | nindent 4 }}
+    {{- end }}
+    {{- if not $local }}
+    - name: PGSSLMODE
+      value: {{ $r.sslmode | quote }}
+    {{- end }}
   volumeMounts:
     - { name: db-roles, mountPath: /db-roles, readOnly: true }
 {{- end }}

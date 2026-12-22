@@ -15,6 +15,7 @@ One binary, one process per subcommand: `serve`, `relay`, `worker`, `migrate`, `
 | `ARGUS_REQUIRE_AUTH` | `1` | Every request needs the edge secret or the API token, except health checks. `0` only for local runs. |
 | `ARGUS_ORIGIN_SHARED_SECRET` | none | The secret the edge Worker sends in `x-argus-edge-auth` (the Worker's `ORIGIN_SHARED_SECRET`). From Secrets Manager in the cloud. |
 | `ARGUS_API_TOKEN` | none | A bearer token for callers that do not come through the edge (scripts, the worker's own checks). |
+| `ARGUS_SECRETS_KEY` | none | Core's setting: 32 bytes in base64 that seal the keys of [connections](https://github.com/gstamatakis95/argus-core/blob/main/docs/automations.md). From Secrets Manager (`secrets-key`) in the cloud, made by `make up` locally. `serve` and `worker` need the same one. |
 | `ARGUS_LOG_LEVEL` | `INFO` | Log level of the platform processes (JSON lines on stderr, or on stdout with the Datadog sink). |
 | `ARGUS_RELAY_INTERVAL_S` | `1.0` | How often the relay follows the version log into OpenSearch. |
 | `ARGUS_JOBS_BATCH` | `4` | Jobs a worker claims at once (at most one per tenant). |
@@ -74,3 +75,26 @@ Core alone: off unless `ARGUS_TELEMETRY` names a sink. The platform: every integ
 | `ARGUS_RUM_REPLAY_RATE` | `100` | Percent of RUM sessions with Session Replay. |
 
 Datadog's own variables are read by the sink, dd-trace-go and the Agent: `DD_API_KEY` (agentless only, from Secrets Manager or 1Password, never committed), `DD_SITE` (default `datadoghq.eu`), `DD_ENV` (default `ARGUS_ENV`), `DD_SERVICE` (default `argus-api`, `argus-relay`, `argus-worker` or `argus-access`), `DD_VERSION`, `DD_AGENT_HOST`, `DD_TRACE_AGENT_URL`, `DD_DOGSTATSD_URL`, `DD_DOGSTATSD_PORT`, `DD_TRACE_ENABLED`, `DD_RUNTIME_METRICS_ENABLED`, `DD_LLMOBS_ML_APP`.
+
+## The edge Worker
+
+Variables and secrets of the Worker are listed in [edge/README.md](../edge/README.md#configuration). These decide who gets in. The deploy sets them from Terraform's outputs, so there is nothing to fill in by hand.
+
+| Name | Default | What it does |
+| --- | --- | --- |
+| `ACCESS_TEAM_DOMAIN` | empty (*Terraform*) | Address of the Cloudflare Access team that signs the logins. Empty outside `local`: every route but `/healthz` answers 503. |
+| `ACCESS_AUD` | empty (*Terraform*) | The Access application a login must be for. Empty outside `local`: the same. |
+| `EDGE_API_TOKEN` | none (secret, *Terraform*) | Bearer token a machine needs to write, and anyone needs for `/mcp`. |
+| `ORIGIN_SHARED_SECRET` | none (secret, *Terraform*) | Sent to the app with each request. The app's `ARGUS_ORIGIN_SHARED_SECRET` is the same value. |
+
+## The deploy
+
+What `deploy/aws/deploy.sh` reads. GitHub holds these, and [the setup list](../deploy/terraform/README.md#first-time-setup) says where each comes from.
+
+| Name | Where | What it does |
+| --- | --- | --- |
+| `AWS_REGION`, `TF_STATE_BUCKET`, `TF_STATE_REGION`, `CLOUDFLARE_ACCOUNT_ID` | repository variables | Where Terraform's results are, and which accounts to use. |
+| `AWS_DEPLOY_ROLE_ARN` | variable of the environment `dev` | The role the deploy takes on, only after approval. |
+| `CLOUDFLARE_API_TOKEN`, `DD_API_KEY` | secrets of the environment `dev` | To publish the Worker, and to send numbers to Datadog. |
+
+The Helm values that only matter in the cloud are `awsRegion`, `ingress` and `database.roles`, explained in [values.yaml](../deploy/charts/argus/values.yaml).

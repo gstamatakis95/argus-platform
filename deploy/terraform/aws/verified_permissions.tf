@@ -1,6 +1,6 @@
 # Authorization (docs/access.md): one Amazon Verified Permissions policy store for every workspace, with the Cedar schema
 # of the Argus namespace that the access service generates (access/schema.cedarschema.json, kept current by
-# `go test ./internal/access/policy`; never edit it by hand). STRICT validation rejects any policy that does not fit
+# `go test ./internal/access/policy`, never edit it by hand). STRICT validation rejects any policy that does not fit
 # the schema.
 #
 # No policies here on purpose. Each grant a workspace admin makes in the Access screens is compiled by the access

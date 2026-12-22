@@ -108,7 +108,25 @@ variable "cloudflared_version" {
 variable "cloudflared_sha256" {
   description = "SHA-256 of the cloudflared-linux-arm64 asset of cloudflared_version (empty: not checked)."
   type        = string
-  default     = ""
+  default     = "4dcab96c353485a9b7f3919c2762f2875560553469460c821a696b6f16e2d947"
+}
+
+variable "ecr_credential_provider_version" {
+  description = "Release of the kubelet's ECR sign-in helper (kubernetes/cloud-provider-aws), installed on first boot."
+  type        = string
+  default     = "v1.37.0"
+}
+
+variable "ecr_credential_provider_sha256" {
+  description = "SHA-256 of ecr-credential-provider-linux-arm64 of that release (artifacts.k8s.io publishes it)."
+  type        = string
+  default     = "dd4748d167b0167cd4a66779dbbe4964e17a29a076aaa3d2b63cfc36ae84b52c"
+}
+
+variable "registry_keep_images" {
+  description = "How many images each registry repository keeps (older ones are removed)."
+  type        = number
+  default     = 15
 }
 
 variable "bedrock_model_ids" {
@@ -123,9 +141,12 @@ variable "secret_names" {
   default = [
     "cloudflare-tunnel-token",
     "origin-shared-secret",
+    "database-app-password",
+    "database-datadog-password",
     "datadog-api-key",
     "wikimedia-oauth-token",
     "wikimedia-contact",
+    "secrets-key",
   ]
 }
 

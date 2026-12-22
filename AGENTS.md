@@ -15,7 +15,7 @@ How to change argus-platform without breaking it. [README.md](README.md) says wh
 - **Every managed service is Terraform** under `deploy/terraform`. Where a provider lacks a resource, a Terraform-driven API call, documented next to it.
 - **Every setting is documented** in [docs/configuration.md](docs/configuration.md) (`internal/app/config` tests).
 - **No secrets, account ids or personal e-mail addresses in the repository.** Inputs are rendered from the 1Password vault `argus` (`op inject`, `tools/tf.sh`). GitHub secrets hold only the copies CI needs.
-- **The cloud is changed only from GitHub Actions**, and only on a person's instruction. There is one deployed environment, `dev`.
+- **The cloud is changed only from GitHub Actions**, and only on a person's instruction. While Actions is not available, the owner may allow a deploy from their own machine with `deploy/aws/from-machine.sh`, which runs the same steps on the same state. There is one deployed environment, `dev`.
 - **Diagrams are Go code** in `tools/diagrams`, drawn with argus-core's `tools/draw`. `make diagrams` redraws them, and `make check` fails when a picture is out of date, a text does not fit or a link is dead. Look at a new diagram before you commit it.
 - **Docs are short guides in plain words**, one per subject, in `docs/`. No em dashes and no semicolons in prose or comments (`make diagrams` checks). Long design notes go to `docs/archive/`.
 - Actions are pinned to commit SHAs (`tools/check-action-pins.sh`). The repository uses SHA-1 objects (recreated from the SHA-256 gstamatakis95/argus on 21 December 2026) so that Datadog Code Security can read it.

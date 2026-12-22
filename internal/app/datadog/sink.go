@@ -173,7 +173,7 @@ func traced(ctx context.Context, name string) bool {
 	return within || name != "postgres.query"
 }
 
-// observed opens the LLM Observability span of a run, an answer or a search; anything else has none.
+// observed opens the LLM Observability span of a run, an answer or a search. Anything else has none.
 func observed(ctx context.Context, name, resource string, tags map[string]string) (context.Context, func(error)) {
 	title := name + "." + resource
 	switch name {

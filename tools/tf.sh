@@ -12,14 +12,16 @@
 #   tools/tf.sh <stack> backup             write a history copy of the current state
 #   tools/tf.sh <owner stack> migrate      move an owner stack's state from the owner's disk into its bucket
 #
-# Stacks: org, bootstrap, aws, cloudflare, datadog. State key: <stack>.tfstate in the bootstrap stack's bucket; the org
+# Stacks: org, bootstrap, aws, cloudflare, datadog. State key: <stack>.tfstate in the bootstrap stack's bucket. The org
 # stack (management account) keeps its own bucket. Owner stacks (org, bootstrap) start with local state.
 #
 # Who may apply (docs/hosting.md): `apply` (and `migrate`) run only
 #   * for the owner stacks org and bootstrap, which the owner applies from their own machine, or
 #   * in GitHub Actions in a job of the protected environment dev, which the workflow declares by setting
-#     ARGUS_DEPLOY_ENVIRONMENT=dev in the job that has `environment: dev`. This guard stops mistakes; the real
-#     barrier is AWS: only that environment's OIDC token can assume argus-deploy, and only it holds the edit tokens.
+#     ARGUS_DEPLOY_ENVIRONMENT=dev in the job that has `environment: dev`. This guard stops mistakes. The real
+#     barrier is AWS: only that environment's OIDC token can assume argus-deploy, and only it holds the edit tokens, or
+#   * from the owner's machine through deploy/aws/from-machine.sh (it sets ARGUS_OWNER_DEPLOY=dev), for the times when
+#     GitHub Actions is not available.
 # Plans run anywhere with read credentials. TF_LOCK=false plans without taking the lock (read-only credentials).
 #
 # Environment (values are read here and never printed):
@@ -28,10 +30,10 @@
 #   AWS credentials                      the standard AWS_* / profile chain (OIDC in Actions)
 #   CLOUDFLARE_API_TOKEN                 cloudflare: provider credential (read token for plans, edit token for applies)
 #   CLOUDFLARE_ACCOUNT_ID                cloudflare: TF_VAR_account_id
-#   DD_API_KEY, DD_APP_KEY               datadog: provider credentials; cloudflare: TF_VAR_datadog_api_key (Logpush)
+#   DD_API_KEY, DD_APP_KEY               datadog: provider credentials, cloudflare: TF_VAR_datadog_api_key (Logpush)
 #   CLOUDFLARE_DATADOG_TOKEN             datadog: TF_VAR_cloudflare_integration_token (optional)
 #   TF_PLAN_DIR                          saved plans and provider dirs (default $RUNNER_TEMP/tf or a private temp dir)
-#   TERRAFORM                            terraform binary (default terraform; pinned in check-terraform.sh)
+#   TERRAFORM                            terraform binary (default terraform, pinned in check-terraform.sh)
 set -euo pipefail
 umask 077
 
@@ -56,12 +58,13 @@ KEY="${STACK}.tfstate"
 
 # --- The apply guard --------------------------------------------------------------------------------------------------
 owner_stack() { [[ "${STACK}" == "org" || "${STACK}" == "bootstrap" ]]; }
+from_owner() { [[ "${ARGUS_OWNER_DEPLOY:-}" == "dev" ]]; }
 in_deploy_job() { [[ "${GITHUB_ACTIONS:-}" == "true" && "${ARGUS_DEPLOY_ENVIRONMENT:-}" == "dev" ]]; }
 case "${CMD}" in
   apply|migrate)
-    if ! owner_stack && ! in_deploy_job; then
-      die "${CMD} on ${STACK} runs only in GitHub Actions, in the environment dev (.github/workflows/terraform.yml);" \
-        "from a machine only the owner stacks (org, bootstrap) are applied"
+    if ! owner_stack && ! in_deploy_job && ! from_owner; then
+      die "${CMD} on ${STACK} runs only in GitHub Actions, in the environment dev (.github/workflows/terraform.yml)," \
+        "or on the owner's machine through deploy/aws/from-machine.sh"
     fi ;;
 esac
 [[ "${CMD}" != "migrate" ]] || owner_stack || die "migrate is for the owner stacks (org, bootstrap) only"
@@ -76,7 +79,7 @@ export TF_DATA_DIR="${PLAN_DIR}/${STACK}.terraform"
 export TF_IN_AUTOMATION=1 TF_INPUT=0 CHECKPOINT_DISABLE=1
 
 # --- Backend ----------------------------------------------------------------------------------------------------------
-# The owner stacks keep local state until `migrate`; afterwards <stack>/backend.hcl exists and a git-ignored
+# The owner stacks keep local state until `migrate`, afterwards <stack>/backend.hcl exists and a git-ignored
 # backend_override.tf switches it to the bucket on every run.
 BACKEND_ARGS=()
 backend_args() {
@@ -128,6 +131,15 @@ provider_env() {
       [[ -n "${CLOUDFLARE_API_TOKEN:-}" || "${CMD}" == "output" ]] || die "CLOUDFLARE_API_TOKEN is not set"
       [[ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]] || export TF_VAR_account_id="${CLOUDFLARE_ACCOUNT_ID}"
       [[ -z "${DD_API_KEY:-}" ]] || export TF_VAR_datadog_api_key="${DD_API_KEY}"
+      # The account's workers.dev name is part of the edge's address. Nobody has to copy it: Cloudflare is asked.
+      if [[ "${CMD}" == "plan" && -z "${TF_VAR_workers_subdomain:-}" && -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]]; then
+        TF_VAR_workers_subdomain="$(printf 'header = "Authorization: Bearer %s"\n' "${CLOUDFLARE_API_TOKEN}" |
+          curl -sSf --max-time 20 --config - \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" |
+          jq -er '.result.subdomain')" ||
+          die "cannot read the account's workers.dev subdomain (token without Workers read access, or none registered)"
+        export TF_VAR_workers_subdomain
+      fi
       unset DD_APP_KEY ;;
     datadog)
       if [[ "${CMD}" != "output" ]]; then
@@ -178,7 +190,7 @@ write_summary() {
 }
 
 # A copy of the state after every apply: history/<key>/<utc>-<commit>.tfstate in the state bucket (the bucket is
-# versioned too; these copies are easy to find and survive a bucket without versioning, such as R2). Before
+# versioned too, these copies are easy to find and survive a bucket without versioning, such as R2). Before
 # `migrate`, an owner stack's state is local and the copy goes next to it (git-ignored).
 backup() {
   local stamp sha tmp bucket endpoint

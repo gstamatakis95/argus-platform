@@ -4,7 +4,7 @@
 // signed-in person also carries the person's token (x-argus-user-token): the access service (docs/access.md) is
 // asked, with that token, whether the person may do this in that workspace and namespace, and answers are kept for a
 // few seconds. The tenant a request names (x-argus-tenant) counts only when that question was asked, since whoever
-// calls the edge can write the header; everybody else works in the default tenant.
+// calls the edge can write the header. Everybody else works in the default tenant.
 //
 // REST and MCP requests are judged by method and path, RPCs by core's own action names, both in the scope the request
 // will really work in.
@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"connectrpc.com/connect"
@@ -57,8 +58,9 @@ type Checker interface {
 
 // Denied is a refusal, with the action that is missing.
 type Denied struct {
-	Reason string
-	Action string
+	Reason  string
+	Action  string
+	Expired bool
 }
 
 // Error is the reason.
@@ -82,14 +84,35 @@ type answer struct {
 
 // caller is who makes a request, as far as the gate could verify it.
 type caller struct {
-	edge   bool
-	token  string
-	tenant string
+	edge    bool
+	token   string
+	tenant  string
+	expired *atomic.Bool
+}
+
+// refused notes that the access service did not accept the person's token.
+func (c caller) refused(err error) {
+	var no *Denied
+	if c.expired != nil && errors.As(err, &no) && no.Expired {
+		c.expired.Store(true)
+	}
+}
+
+// count reports how the check of a person's token ended, which is known only once the request was answered.
+func (c caller) count() {
+	if c.token == "" {
+		return
+	}
+	outcome := "ok"
+	if c.expired.Load() {
+		outcome = "refused"
+	}
+	telemetry.Count("argus.auth.requests", 1, map[string]string{"method": "person", "outcome": outcome})
 }
 
 type callerKey struct{}
 
-// New makes the gate of a process; without an access service nobody's person is known.
+// New makes the gate of a process. Without an access service nobody's person is known.
 func New(cfg config.Config) *Gate {
 	g := &Gate{cfg: cfg, known: map[[32]byte]answer{}}
 	if cfg.AccessURL != "" {
@@ -103,7 +126,7 @@ func open(path string) bool {
 	return path == "/health" || path == "/healthz" || path == "/readyz"
 }
 
-// same compares secrets in constant time; an unset secret matches nothing.
+// same compares secrets in constant time. An unset secret matches nothing.
 func same(got, want string) bool {
 	a, b := sha256.Sum256([]byte(got)), sha256.Sum256([]byte(want))
 	return want != "" && subtle.ConstantTimeCompare(a[:], b[:]) == 1
@@ -122,6 +145,7 @@ func (g *Gate) Wrap(next http.Handler) http.Handler {
 			Answer(w, http.StatusUnauthorized, map[string]string{"detail": "missing or wrong credentials"})
 			return
 		}
+		defer c.count()
 		r = r.WithContext(context.WithValue(r.Context(), callerKey{}, c))
 		r.Header.Set(rpcTenant, c.tenant)
 		if c.token != "" && !strings.HasPrefix(r.URL.Path, rpcPrefix) {
@@ -163,17 +187,17 @@ func (g *Gate) identify(r *http.Request) (caller, bool) {
 	if g.cfg.RequireAuth && !c.edge && !same(bearer, g.cfg.APIToken) {
 		return c, false
 	}
-	method := "machine"
 	if g.check != nil {
 		c.token = r.Header.Get(PersonHeader)
 	}
-	if c.token != "" {
-		method = "person"
-		if t := r.Header.Get(TenantHeader); t != "" {
-			c.tenant = t
-		}
+	if c.token == "" {
+		telemetry.Count("argus.auth.requests", 1, map[string]string{"method": "machine", "outcome": "ok"})
+		return c, true
 	}
-	telemetry.Count("argus.auth.requests", 1, map[string]string{"method": method, "outcome": "ok"})
+	c.expired = &atomic.Bool{}
+	if t := r.Header.Get(TenantHeader); t != "" {
+		c.tenant = t
+	}
 	return c, true
 }
 
@@ -211,6 +235,7 @@ func (g *Gate) Allow(ctx context.Context, s scope.Scope, action string) error {
 	if !hit || time.Now().After(a.until) {
 		ok, err := g.check.Check(ctx, c.token, s, action)
 		if err != nil {
+			c.refused(err)
 			return err
 		}
 		a = answer{ok: ok, until: time.Now().Add(g.cfg.AccessCache)}
@@ -264,7 +289,7 @@ func (a remote) Check(ctx context.Context, token string, s scope.Scope, action s
 	res, err := a.c.Check(ctx, req)
 	switch connect.CodeOf(err) {
 	case connect.CodeUnauthenticated:
-		return false, &Denied{Reason: "sign in again", Action: action}
+		return false, &Denied{Reason: "sign in again", Action: action, Expired: true}
 	case connect.CodePermissionDenied, connect.CodeNotFound:
 		return false, nil
 	}

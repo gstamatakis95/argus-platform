@@ -34,8 +34,8 @@ func stacks() *canvas {
 	}{
 		{"1. org", "accounts and limits", draw.People},
 		{"2. bootstrap", "state bucket, roles for CI", draw.People},
-		{"3. aws", "network, database, search, sign-in", draw.Agent},
-		{"4. cloudflare", "tunnel, storage, bot checks", draw.Agent},
+		{"3. aws", "network, machine, database, search", draw.Agent},
+		{"4. cloudflare", "login, tunnel, storage", draw.Agent},
 		{"5. datadog", "dashboards, monitors", draw.Agent},
 	} {
 		x := 30 + float64(i)*184
@@ -50,6 +50,51 @@ func stacks() *canvas {
 		"A pull request shows the plan. After the merge, the owner approves the apply.")
 	c.Down("", pt{X: 204, Y: 200}, 140)
 	c.Down("", pt{X: 664, Y: 200}, 140)
+	return c
+}
+
+// deployment shows what one run of the deploy workflow does.
+func deployment() *canvas {
+	c := draw.New(960, 330, "One deploy: what happens after a person starts it")
+	for i, t := range []struct {
+		name, text string
+		tone       draw.Tone
+	}{
+		{"1. Approve", "a person starts it and says yes", draw.People},
+		{"2. Build", "two programs and the chart, for this commit", draw.Agent},
+		{"3. Install", "on our machine, database first", draw.Agent},
+		{"4. Publish", "the edge, with its secrets", draw.Agent},
+		{"5. Check", "from outside, as a stranger", draw.Agent},
+	} {
+		x := 30 + float64(i)*184
+		c.Box(x, 40, 164, 110, t.tone, t.name, t.text)
+		if i > 0 {
+			c.Across("", pt{X: x - 20, Y: 95}, x)
+		}
+	}
+	c.Box(30, 210, 348, 90, draw.Plain, "Nothing else starts it",
+		"No merge, no push and no timer changes the cloud.")
+	c.Box(398, 210, 532, 90, draw.Store, "It only counts as done when",
+		"a stranger is refused, and a machine with a token gets an answer from our machine.")
+	return c
+}
+
+// frontDoor shows who gets past the login in front of dev.
+func frontDoor() *canvas {
+	c := draw.New(960, 350, "Who gets in, and how often that is checked")
+	c.Area(30, 30, 250, 290, "Someone opens the address")
+	people := c.Box(50, 72, 210, 66, draw.People, "A person we know", "signs in first")
+	machine := c.Box(50, 154, 210, 66, draw.Agent, "A machine", "sends a token")
+	other := c.Box(50, 236, 210, 66, draw.Quiet, "Anyone else", "")
+	login := c.Box(360, 72, 160, 148, draw.Plain, "The login", "Cloudflare Access, in front of every page")
+	edge := c.Box(580, 72, 150, 148, draw.Plain, "The edge", "checks the login again, then signs the request")
+	app := c.Box(790, 72, 140, 148, draw.Store, "Our machine", "refuses anything the edge did not sign")
+	no := c.Box(360, 236, 370, 66, draw.Quiet, "Refused", "only the health check answers")
+	c.Across("", people.Right(0), login.X)
+	c.Across("", machine.Right(0), login.X)
+	c.Across("", other.Right(0), no.X)
+	c.Across("", login.Right(0), edge.X)
+	c.Across("", edge.Right(0), app.X)
 	return c
 }
 

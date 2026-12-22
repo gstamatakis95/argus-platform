@@ -37,6 +37,7 @@ go run ./cmd/argus-platform demo --gold ../argus-core/benchmarks/gold     # http
 | `internal/app/datadog`, `metrics` | Telemetry ([guide](docs/observability.md)) |
 | `edge` | The Cloudflare Worker ([guide](edge/README.md)) |
 | `deploy/local`, `deploy/charts` | The local cluster and the Helm chart |
+| `deploy/aws` | Installs it in the cloud, run by the `deploy` workflow ([guide](docs/hosting.md#a-deploy)) |
 | `deploy/terraform` | Everything in the cloud ([guide](deploy/terraform/README.md)) |
 | `deploy/pages` | The page on GitHub Pages that forwards to the service ([guide](docs/hosting.md#the-github-pages-address)) |
 | `tests/telemetry`, `tests/ui` | Traffic for the dashboards, and browser tests of the access screens |

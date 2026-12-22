@@ -12,6 +12,7 @@ import (
 
 	"github.com/gstamatakis95/argus-core/ports/access"
 	"github.com/gstamatakis95/argus-core/ports/scope"
+	"github.com/gstamatakis95/argus-core/ports/telemetry"
 
 	"github.com/gstamatakis95/argus-platform/internal/access/policy"
 	"github.com/gstamatakis95/argus-platform/internal/app/config"
@@ -161,16 +162,20 @@ func TestRPC(t *testing.T) {
 func TestActionFor(t *testing.T) {
 	for _, c := range [][3]string{{"GET", "/ontology", "ontology.read"}, {"POST", "/ontology/classes", "ontology.edit"},
 		{"POST", "/ui/review/verdict", "review.decide"}, {"POST", "/ask", "ask.query"},
-		{"POST", "/temporal/sparql", "ontology.read"}, {"POST", "/competency-questions/run", "ontology.read"},
-		{"POST", "/competency-questions", "ontology.edit"},
+		{"POST", "/temporal/sparql", "ontology.read"},
 		{"POST", "/platform/uploads", "sources.upload"}, {"DELETE", "/ui/sources/42", "sources.delete"},
 		{"GET", "/export/owl", "export.run"}, {"PUT", "/settings/namespace", "settings.manage"},
+		{"GET", "/ui/automations/runs", "ontology.read"}, {"POST", "/ui/automations/rules/r1/publish", "rules.manage"},
+		{"DELETE", "/ui/automations/rules/sources", "rules.manage"},
+		{"PUT", "/ui/automations/connections/ask", "settings.manage"},
+		{"DELETE", "/ui/automations/connections/source", "settings.manage"},
 		{"POST", "/mcp", "ontology.edit"}} {
 		if got := ActionFor(c[0], c[1]); got != c[2] {
 			t.Errorf("%s %s needs %s, want %s", c[0], c[1], got, c[2])
 		}
 	}
-	for _, r := range rules {
+	for _, r := range append(rules, rule{automations, automationRight("", false), automationRight("", true)},
+		rule{automations, automationRight("/connections", true), automationRight("/connections", false)}) {
 		for _, a := range []string{r.read, r.write} {
 			if !slices.ContainsFunc(policy.Actions, func(x policy.Action) bool { return x.ID == a }) {
 				t.Errorf("%s is not a right people can be given", a)
@@ -203,6 +208,22 @@ func TestAgentsMaySuggestWithoutEditing(t *testing.T) {
 	for _, a := range agentRights {
 		if _, ok := policy.ActionByID(a); !ok {
 			t.Errorf("%s is not a right people can be given", a)
+		}
+	}
+}
+
+// TestARefusedPersonIsCounted checks that a token the access service does not accept counts as refused, once, and that
+// a person without the right does not.
+func TestARefusedPersonIsCounted(t *testing.T) {
+	mem := &telemetry.Memory{}
+	telemetry.Use(mem)
+	defer telemetry.Use(telemetry.Null{})
+	person := []string{EdgeHeader, "edge", PersonHeader, "token", TenantHeader, "acme"}
+	send(guarded(&fake{err: &Denied{Reason: "sign in again", Expired: true}}), "GET", "/ontology", person...)
+	send(guarded(&fake{}), "GET", "/ontology", person...)
+	for outcome, want := range map[string]float64{"refused": 1, "ok": 1} {
+		if n := mem.Total("argus.auth.requests", map[string]string{"method": "person", "outcome": outcome}); n != want {
+			t.Errorf("%s: %v, want %v", outcome, n, want)
 		}
 	}
 }

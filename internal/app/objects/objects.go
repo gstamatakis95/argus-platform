@@ -5,7 +5,7 @@
 //
 // The browser sends its file straight to the bucket with a presigned POST whose policy pins the key, the content type
 // and the size, so the API never carries the bytes and the bucket refuses anything else. Credentials come from the
-// AWS SDK's usual chain; the bucket, its CORS, encryption and lifecycle are in deploy/terraform/aws/uploads.tf.
+// AWS SDK's usual chain. The bucket, its CORS, encryption and lifecycle are in deploy/terraform/aws/uploads.tf.
 package objects
 
 import (
@@ -48,7 +48,7 @@ type Store interface {
 	PresignPost(ctx context.Context, key, contentType string, size int64, ttl time.Duration) (Post, error)
 }
 
-// UploadName is the name of an upload inside its scope; the file name is cleaned of anything S3 or a shell may trip
+// UploadName is the name of an upload inside its scope. The file name is cleaned of anything S3 or a shell may trip
 // over.
 func UploadName(job int64, filename string) string {
 	name := filename[strings.LastIndexAny(filename, `/\`)+1:]
@@ -64,7 +64,7 @@ func UploadKey(s scope.Scope, job int64, filename string) (string, error) {
 	return blob.Key(s, UploadName(job, filename))
 }
 
-// Open opens a bucket; "memory" keeps the objects in the process, for tests.
+// Open opens a bucket, "memory" keeps the objects in the process, for tests.
 func Open(ctx context.Context, bucket string) (Store, error) {
 	if bucket == "memory" {
 		return NewMemory(), nil
@@ -152,7 +152,7 @@ func (b *S3) Stat(ctx context.Context, key string) (blob.Info, error) {
 		Modified: aws.ToTime(got.LastModified)}, nil
 }
 
-// Delete drops an object; one that is not there is fine.
+// Delete drops an object. One that is not there is fine.
 func (b *S3) Delete(ctx context.Context, key string) error {
 	_, err := b.c.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: &b.bucket, Key: aws.String(Root + key)})
 	if missing(err) {

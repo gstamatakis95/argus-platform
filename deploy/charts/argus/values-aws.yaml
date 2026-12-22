@@ -1,8 +1,8 @@
 # k3s on the AWS node (docs/hosting.md): RDS and OpenSearch Service, the edge on Cloudflare, Datadog on.
-# The Secret (secrets.name) is filled from Secrets Manager and must hold ARGUS_DATABASE_URL
-# (postgresql://argus:...@<rds endpoint>:5432/argus?sslmode=require), ARGUS_SEARCH_URL
-# (opensearch+https://<domain endpoint>:443?aws=<region>) and ARGUS_ORIGIN_SHARED_SECRET.
-# Images come from a registry (ECR or GHCR), pinned by tag; set images.app.repository/tag at deploy time.
+# deploy/aws/node-deploy.sh installs the chart with this file. It fills the Secret (secrets.name) from Secrets Manager:
+# ARGUS_DATABASE_URL (postgresql://argus_app:...@<rds endpoint>:5432/argus?sslmode=require), ARGUS_SEARCH_URL
+# (opensearch+https://<domain endpoint>:443?aws=<region>) and ARGUS_ORIGIN_SHARED_SECRET. The passwords of the
+# db-roles step are in a Secret of their own (database.roles.secretName). Every empty value below is set by that script from the aws stack's output `deploy`.
 env: dev
 local:
   enabled: false
@@ -10,6 +10,14 @@ edge:
   enabled: false
 datadog:
   enabled: true
+ingress:
+  enabled: true
+awsRegion: ""   # the aws stack's region
+database:
+  roles:
+    enabled: true
+    host: ""    # the RDS endpoint
+    datadogUser: datadog
 uploadsBucket: ""   # set at deploy time: the aws stack's output uploads_bucket
 images:
   app:
@@ -21,7 +29,7 @@ images:
     tag: ""
     pullPolicy: IfNotPresent
 # Sign-in through Cognito (Google only) and decisions by Verified Permissions. Every value comes from the aws stack's
-# output `access_env` at deploy time (--set access.env.X=...); the placeholders here are not real ids.
+# output `access_env` at deploy time (deploy/aws/deploy.sh). The placeholders here are not real ids.
 access:
   publicUrl: ""   # https://<edge host>
   env:

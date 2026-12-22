@@ -24,7 +24,7 @@ export function NewWorkspace({ refreshMe }) {
     <div class="page-head"><div><h1>New workspace</h1><p class="lede">A workspace holds your knowledge graphs and the people who work on them. You will be its owner.</p></div></div>
     <form class="panel form-panel" onSubmit=${submit}>
       <label>Name<input class="field" data-testid="workspace-name" required maxlength="80" placeholder="Acme Support" value=${name} onInput=${e => setName(e.currentTarget.value)}/></label>
-      <label><span class="lbl">Workspace key <span class="faint small">used in URLs and on every row; can't be changed later</span></span>
+      <label><span class="lbl">Workspace key <span class="faint small">used in URLs and on every row, can't be changed later</span></span>
         <input class="field mono" data-testid="workspace-id" value=${key} onInput=${e => { setTouched(true); setId(e.currentTarget.value); }}/></label>
       ${key && !ok ? html`<p class="err small">Use 1 to 63 lowercase letters, digits, dashes or underscores, starting with a letter or digit.</p>` : null}
       <div class="row"><button class="btn primary" type="submit" data-testid="create-workspace" disabled=${!ok || busy}>${Icon.plus} Create workspace</button>

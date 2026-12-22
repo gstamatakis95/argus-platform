@@ -123,6 +123,12 @@ func (a *app) serve(ctx context.Context, cfg config.Config) error {
 				slog.Error("dropped files are not read any more", "err", err)
 			}
 		}()
+	} else {
+		go func() {
+			if err := a.core.ResumeRules(ctx); err != nil && ctx.Err() == nil {
+				slog.Error("could not go on with every rule", "err", err)
+			}
+		}()
 	}
 	slog.Info("serving", "addr", cfg.Addr, "version", version, "search", cfg.SearchURL != "",
 		"bucket", cfg.Bucket != "")
@@ -177,7 +183,7 @@ func worker(ctx context.Context, cfg config.Config, args []string, out io.Writer
 }
 
 // migrate creates and upgrades the tables and the search indexes. The search documents of a scope are built by
-// whoever first looks at it; --reindex builds all of them again now.
+// whoever first looks at it, --reindex builds all of them again now.
 func migrate(ctx context.Context, cfg config.Config, args []string, out io.Writer) error {
 	reindex := false
 	if err := flags("migrate", args, func(fs *flag.FlagSet) {

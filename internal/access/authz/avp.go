@@ -93,7 +93,7 @@ func (a AVP) Put(ctx context.Context, tenant, grantID, existing, cedar string) (
 	return aws.ToString(out.PolicyId), nil
 }
 
-// Delete removes a policy; one already gone counts as removed.
+// Delete removes a policy. One already gone counts as removed.
 func (a AVP) Delete(ctx context.Context, policyID string) error {
 	_, err := a.Client.DeletePolicy(ctx, &vp.DeletePolicyInput{PolicyStoreId: aws.String(a.StoreID),
 		PolicyId: aws.String(policyID)})

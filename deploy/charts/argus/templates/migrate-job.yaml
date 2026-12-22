@@ -9,7 +9,7 @@ metadata:
   annotations:
     helm.sh/hook: post-install,post-upgrade
     helm.sh/hook-weight: "0"
-    # Keep the last run (for `kubectl logs job/<release>-migrate`); replace it on the next upgrade.
+    # Keep the last run (for `kubectl logs job/<release>-migrate`), replace it on the next upgrade.
     helm.sh/hook-delete-policy: before-hook-creation
 spec:
   backoffLimit: {{ .Values.migrate.backoffLimit }}
@@ -36,7 +36,7 @@ spec:
             readOnlyRootFilesystem: true
           volumeMounts: {{- include "argus.appVolumeMounts" . | nindent 12 }}
       volumes: {{- include "argus.appVolumes" . | nindent 8 }}
-        {{- if .Values.local.enabled }}
+        {{- if or .Values.local.enabled .Values.database.roles.enabled }}
         - name: db-roles
           configMap: { name: {{ .Release.Name }}-db-roles }
         {{- end }}

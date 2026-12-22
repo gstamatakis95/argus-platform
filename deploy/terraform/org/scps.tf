@@ -1,13 +1,13 @@
-# Service control policies. SCPs never apply to the management account, so these guard the member accounts only;
+# Service control policies. SCPs never apply to the management account, so these guard the member accounts only,
 # the management account is guarded by holding nothing and by Identity Center + MFA. Three policies on Workloads
 # (plus the default FullAWSAccess: five per target at most), one deny-all on Suspended.
 #
 #   argus-guardrails     no leaving the organisation, no closing accounts, no changing account settings or
 #                        regions, CloudTrail, GuardDuty and Config cannot be stopped or deleted
 #   argus-no-iam-users   no IAM users, access keys, passwords or SSH keys (people use Identity Center, CI uses OIDC)
-#   argus-regions        regional actions only in aws_region and allowed_regions; global services excepted
+#   argus-regions        regional actions only in aws_region and allowed_regions. Global services excepted
 #
-# The bootstrap stack's permissions boundary repeats some of these inside argus-dev; the SCP is the outer wall
+# The bootstrap stack's permissions boundary repeats some of these inside argus-dev. The SCP is the outer wall
 # that holds even for a role created without the boundary.
 
 data "aws_iam_policy_document" "guardrails" {

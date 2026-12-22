@@ -20,7 +20,8 @@ TOOL_MODULES := github.com/bufbuild/buf/cmd/buf@v1.76.0 \
 	github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 \
 	gotest.tools/gotestsum@v1.13.0
 CORE := github.com/gstamatakis95/argus-core
-PROSE := docs README.md AGENTS.md edge/README.md deploy/terraform/README.md deploy/terraform/*/README.md
+# Every file git knows, so that build output in edge/ is not read.
+PROSE = $(shell git ls-files -co --exclude-standard | grep -vE '(^|/)(gen|vendor|testdata|dist)/')
 
 # REPORT=1 also writes junit.xml and cover.out, which GitHub sends to Datadog.
 REPORT ?=
@@ -134,8 +135,9 @@ lint: lint-go ## The Go code, the Helm chart, the shell scripts and the edge Wor
 	helm template argus deploy/charts/argus -f deploy/charts/argus/values-aws.yaml \
 	  --set images.app.repository=registry.invalid/argus-app --set images.app.tag=lint \
 	  --set images.access.repository=registry.invalid/argus-access --set images.access.tag=lint \
-	  --set uploadsBucket=lint-bucket >/dev/null
-	bash -n $(LOCAL)/*.sh tools/*.sh deploy/images/edge-entrypoint.sh tests/telemetry/traffic.sh
-	@if command -v shellcheck >/dev/null 2>&1; then shellcheck -x -P SCRIPTDIR $(LOCAL)/*.sh tools/ui-on-services.sh tools/test-services.sh tools/access-e2e.sh deploy/images/edge-entrypoint.sh; \
+	  --set uploadsBucket=lint-bucket --set awsRegion=eu-central-1 --set database.roles.host=db.invalid >/dev/null
+	for f in $(LOCAL)/*.sh deploy/aws/*.sh tools/*.sh; do bash -n "$$f" || exit 1; done
+	bash -n deploy/images/edge-entrypoint.sh && bash -n tests/telemetry/traffic.sh
+	@if command -v shellcheck >/dev/null 2>&1; then shellcheck -x -P SCRIPTDIR $(LOCAL)/*.sh deploy/aws/*.sh tools/tf.sh tools/ui-on-services.sh tools/test-services.sh tools/access-e2e.sh deploy/images/edge-entrypoint.sh; \
 	  else echo "shellcheck not installed: skipped"; fi
 	@if [ -d edge/node_modules ]; then cd edge && pnpm run lint; else echo "edge: pnpm install first (skipped)"; fi

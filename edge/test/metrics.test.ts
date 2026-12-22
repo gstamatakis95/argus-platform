@@ -18,7 +18,10 @@ beforeEach(() => {
 		return new Response("{}", { status: 202 });
 	});
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+	vi.useRealTimers();
+	vi.unstubAllGlobals();
+});
 
 describe("edge metrics", () => {
 	it("sends nothing without a key", async () => {
@@ -27,10 +30,14 @@ describe("edge metrics", () => {
 		expect(bodies).toHaveLength(0);
 	});
 
-	it("gathers refused requests and sends them once per window", async () => {
+	it("gathers refused requests and sends them when the window ends, without another request", async () => {
+		vi.useFakeTimers();
 		await countRateLimited(env, "proxy", log, 100_000);
-		for (let i = 0; i < 50; i++) expect(countRateLimited(env, "mcp", log, 101_000)).toBeNull();
-		await countRateLimited(env, "mcp", log, 111_000);
+		const held = countRateLimited(env, "mcp", log, 101_000);
+		for (let i = 0; i < 50; i++) expect(countRateLimited(env, "mcp", log, 102_000)).toBeNull();
+		expect(bodies).toHaveLength(1);
+		await vi.advanceTimersByTimeAsync(9_000);
+		await held;
 		expect(bodies).toHaveLength(2);
 		expect(urls[0]).toBe("https://api.datadoghq.eu/api/v2/series");
 		expect(bodies[1]?.series[0]).toMatchObject({
@@ -38,6 +45,20 @@ describe("edge metrics", () => {
 			points: [{ value: 51 }],
 			tags: ["env:dev", "service:argus-edge", "route:mcp"],
 		});
+	});
+
+	it("leaves a new window alone when a request was faster than the timer", async () => {
+		vi.useFakeTimers();
+		await countRateLimited(env, "mcp", log, 100_000);
+		const late = countRateLimited(env, "mcp", log, 109_000);
+		await countRateLimited(env, "mcp", log, 110_000);
+		const next = countRateLimited(env, "mcp", log, 110_100);
+		await vi.advanceTimersByTimeAsync(1_000);
+		await late;
+		expect(bodies).toHaveLength(2);
+		await vi.advanceTimersByTimeAsync(9_000);
+		await next;
+		expect(bodies.map((b) => b.series[0]?.points[0]?.value)).toEqual([1, 2, 1]);
 	});
 
 	it("reports the tap's age, and nothing before the first event", async () => {

@@ -2,7 +2,8 @@
 # key and no inbound rule: administrators use SSM Session Manager. IMDSv2 only, with a hop limit of 2 so pods can
 # reach the instance role through the node. The root volume is encrypted.
 #
-# Instance role: SSM, the named Secrets Manager entries (plus the RDS-managed master secret), Bedrock InvokeModel on
+# Instance role: SSM, the named Secrets Manager entries (plus the RDS-managed master secret), pulls from our image
+# registry, Bedrock InvokeModel on
 # var.bedrock_model_ids only, OpenSearch HTTP on this domain (the role is the domain's master user), decisions and
 # per-grant policies on the access policy store (verified_permissions.tf), and PassRole on the snapshot role (to
 # register the snapshot repository).
@@ -56,6 +57,19 @@ data "aws_iam_policy_document" "node" {
       [for s in aws_secretsmanager_secret.app : s.arn],
       [for s in aws_db_instance.main.master_user_secret : s.secret_arn],
     )
+  }
+
+  # The registry gives one sign-in token for the whole account, the pull itself is limited to our repositories.
+  statement {
+    sid       = "RegistrySignIn"
+    actions   = ["ecr:GetAuthorizationToken"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid       = "PullOurImages"
+    actions   = ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer", "ecr:BatchCheckLayerAvailability"]
+    resources = [for r in aws_ecr_repository.main : r.arn]
   }
 
   dynamic "statement" {
@@ -124,7 +138,7 @@ resource "aws_instance" "node" {
   vpc_security_group_ids = [aws_security_group.node.id]
   iam_instance_profile   = aws_iam_instance_profile.node.name
 
-  # A public IPv4 for outbound traffic only (no NAT gateway); the security group admits nothing inbound.
+  # A public IPv4 for outbound traffic only (no NAT gateway). The security group admits nothing inbound.
   associate_public_ip_address = true
 
   metadata_options {
@@ -142,18 +156,21 @@ resource "aws_instance" "node" {
   }
 
   user_data = templatefile("${path.module}/user-data.sh.tftpl", {
-    aws_region          = var.aws_region
-    k3s_version         = var.k3s_version
-    cloudflared_version = var.cloudflared_version
-    cloudflared_sha256  = var.cloudflared_sha256
-    tunnel_secret_id    = local.secret_names["cloudflare-tunnel-token"]
+    aws_region           = var.aws_region
+    k3s_version          = var.k3s_version
+    cloudflared_version  = var.cloudflared_version
+    cloudflared_sha256   = var.cloudflared_sha256
+    ecr_provider_version = var.ecr_credential_provider_version
+    ecr_provider_sha256  = var.ecr_credential_provider_sha256
+    registry_host        = local.registry_host
+    tunnel_secret_id     = local.secret_names["cloudflare-tunnel-token"]
   })
   user_data_replace_on_change = false
 
   tags = { Name = "${local.name}-k3s" }
 
   lifecycle {
-    # A newer AMI must not replace the running node on every plan; replace it deliberately (-replace).
+    # A newer AMI must not replace the running node on every plan, replace it deliberately (-replace).
     ignore_changes = [ami, user_data]
 
     precondition {

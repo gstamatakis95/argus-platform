@@ -86,8 +86,8 @@ Console or one-off API steps that Terraform cannot express, so a new account rep
   built-in authenticators, users without a device must register one at sign-in). No API sets these.
 - The owner's first password: an administrator reset from the console (*Users > Reset password > Send an email*).
   Self-service *Forgot password* fails for a user with no MFA device yet.
-- Clean-up of the pre-existing personal account: root's unused 2019 access key deleted, the 2020 IAM user
-  `Administrator` kept with its access key deactivated (the SCPs do not cover the management account).
+- Clean-up of a management account that existed before: delete root's access keys and deactivate those of old IAM users.
+  The SCPs do not cover the management account.
 
 ## Not verified
 

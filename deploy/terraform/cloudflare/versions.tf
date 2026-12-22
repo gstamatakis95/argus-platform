@@ -1,5 +1,5 @@
 terraform {
-  # use_lockfile (native S3 state locking) needs Terraform >= 1.11; tools/check-terraform.sh pins the CLI.
+  # use_lockfile (native S3 state locking) needs Terraform >= 1.11, tools/check-terraform.sh pins the CLI.
   required_version = ">= 1.11.0"
 
   # Partial configuration (backend.hcl.example): the AWS state bucket by default, or the R2 bucket argus-tfstate.
@@ -17,7 +17,7 @@ terraform {
       version = "3.9.1"
     }
     aws = {
-      # Only to write the tunnel token and the origin secret into Secrets Manager (secrets.tf, write_secrets_to_aws).
+      # Only to look up the k3s node's private address (tunnel.tf).
       source  = "hashicorp/aws"
       version = "6.75.0"
     }

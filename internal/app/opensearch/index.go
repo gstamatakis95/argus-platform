@@ -46,7 +46,7 @@ var (
 	_ search.Keeper = (*Index)(nil)
 )
 
-// Open reads the URL; the cluster is first asked when something is written or searched.
+// Open reads the URL. The cluster is first asked when something is written or searched.
 func Open(ctx context.Context, raw string) (*Index, error) {
 	c, prefix, err := parseURL(ctx, raw)
 	if err != nil {
@@ -65,7 +65,7 @@ func (x *Index) name(kind string) string {
 	return x.prefix + "-" + kind
 }
 
-// Setup creates the indexes that are missing; processes may race to do it.
+// Setup creates the indexes that are missing. Processes may race to do it.
 func (x *Index) Setup(ctx context.Context) error {
 	x.mu.Lock()
 	defer x.mu.Unlock()
@@ -111,7 +111,7 @@ var analysis = obj{
 		"filter": []string{"greek", "asciifolding"}}},
 }
 
-// mapping is the mapping of a kind; vector fields are added when the first vector of a size is written.
+// mapping is the mapping of a kind, vector fields are added when the first vector of a size is written.
 func mapping(kind string) obj {
 	settings := obj{"number_of_shards": 1, "number_of_replicas": 0, "refresh_interval": "1s",
 		"analysis": analysis}
@@ -200,7 +200,7 @@ func (x *Index) put(ctx context.Context, s search.Scope, kind, gen string, docs 
 	return b.flush()
 }
 
-// Remove drops documents; one that is not there is fine.
+// Remove drops documents. One that is not there is fine.
 func (x *Index) Remove(ctx context.Context, s search.Scope, kind string, ids []string) error {
 	if len(ids) == 0 {
 		return nil
@@ -386,7 +386,7 @@ func (x *Index) Rank(ctx context.Context, s search.Scope, q search.Query) (searc
 	return out, nil
 }
 
-// plan decides which searches a query needs and names the lists they fill; a list without a search stays empty.
+// plan decides which searches a query needs and names the lists they fill. A list without a search stays empty.
 func (x *Index) plan(ctx context.Context, s search.Scope, q search.Query, out *search.Ranked) ([]string, []request,
 	error) {
 	if err := x.Setup(ctx); err != nil {
@@ -421,7 +421,7 @@ func (x *Index) plan(ctx context.Context, s search.Scope, q search.Query, out *s
 	return names, reqs, nil
 }
 
-// State reads where the documents of one layer of a scope stand; false when they were never built or the index is gone.
+// State reads where the documents of one layer of a scope stand, false when they were never built or the index is gone.
 func (x *Index) State(ctx context.Context, s search.Scope, layer string) (search.State, bool, error) {
 	var got struct {
 		Source search.State `json:"_source"`

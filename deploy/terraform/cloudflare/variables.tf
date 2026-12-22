@@ -21,15 +21,9 @@ variable "env" {
 }
 
 variable "aws_region" {
-  description = "AWS region of the Secrets Manager entries (secrets.tf)."
+  description = "AWS region of the k3s node, whose private address is looked up (tunnel.tf)."
   type        = string
   default     = "eu-central-1"
-}
-
-variable "write_secrets_to_aws" {
-  description = "Write the tunnel token and the origin secret into the aws stack's Secrets Manager entries."
-  type        = bool
-  default     = false
 }
 
 variable "worker_name" {
@@ -39,7 +33,7 @@ variable "worker_name" {
 }
 
 variable "workers_subdomain" {
-  description = "The account's workers.dev subdomain (null with gateway_host null: Access and Turnstile stay off)."
+  description = "The account's workers.dev subdomain (tools/tf.sh asks Cloudflare for it when it is not set)."
   type        = string
   default     = null
 }
@@ -75,9 +69,9 @@ variable "manage_vpc_service" {
 }
 
 variable "origin_ipv4" {
-  description = "Address cloudflared connects to for the Workers VPC service (the node's own HTTP listener)."
+  description = "Address cloudflared connects to for the Workers VPC service (null: the k3s node's private address)."
   type        = string
-  default     = "127.0.0.1"
+  default     = null
 }
 
 variable "origin_http_port" {
@@ -87,45 +81,13 @@ variable "origin_http_port" {
 }
 
 variable "manage_access" {
-  description = "Put Cloudflare Access in front of the admin and reviewer paths."
+  description = "Put the Cloudflare Access login in front of the whole edge hostname. Off: the Worker refuses everything."
   type        = bool
   default     = true
 }
 
-variable "access_admin_paths" {
-  description = "Paths (on gateway_host) of the admin application; a trailing * covers what follows."
-  type        = list(string)
-  default     = ["/admin*", "/curator*", "/api/admin/*"]
-
-  validation {
-    condition = length(var.access_admin_paths) > 0 && alltrue([
-      for p in var.access_admin_paths : startswith(p, "/")
-    ])
-    error_message = "access_admin_paths must hold at least one path, each starting with /."
-  }
-}
-
-variable "access_reviewer_paths" {
-  description = "Paths (on gateway_host) of the reviewer application."
-  type        = list(string)
-  default     = ["/review*", "/api/review/*"]
-
-  validation {
-    condition = length(var.access_reviewer_paths) > 0 && alltrue([
-      for p in var.access_reviewer_paths : startswith(p, "/")
-    ])
-    error_message = "access_reviewer_paths must hold at least one path, each starting with /."
-  }
-}
-
-variable "access_admin_emails" {
-  description = "Extra people allowed on admin and reviewer paths besides account members (tfvars, never committed)."
-  type        = list(string)
-  default     = []
-}
-
-variable "access_reviewer_emails" {
-  description = "People allowed on reviewer paths only (tfvars, never committed)."
+variable "access_emails" {
+  description = "People let in with a one-time code by mail, besides the account's members (tfvars, never committed)."
   type        = list(string)
   default     = []
 }
