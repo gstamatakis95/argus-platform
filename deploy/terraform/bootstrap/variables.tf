@@ -20,8 +20,25 @@ variable "github_repository" {
   type        = string
 }
 
+variable "github_owner_id" {
+  description = "Numeric id of the owner, for a repository created or renamed after 2026-07-15 (null: older one)."
+  type        = string
+  default     = null
+}
+
+variable "github_repository_id" {
+  description = "Numeric id of the repository, set together with github_owner_id (null: older repository)."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = (var.github_repository_id == null) == (var.github_owner_id == null)
+    error_message = "Set github_owner_id and github_repository_id together, or neither."
+  }
+}
+
 variable "deploy_environment" {
-  description = "GitHub environment the deploy role trusts (its subject is repo:<owner>/<repo>:environment:<this>)."
+  description = "GitHub environment the deploy role trusts (its subject is <repository>:environment:<this>)."
   type        = string
   default     = "dev"
 }

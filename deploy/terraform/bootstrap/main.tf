@@ -29,7 +29,12 @@ data "aws_partition" "current" {}
 locals {
   account_id = data.aws_caller_identity.current.account_id
   partition  = data.aws_partition.current.partition
-  repo       = "${var.github_owner}/${var.github_repository}"
+
+  # GitHub names a repository created or renamed after 2026-07-15 with its ids too: owner@id/repository@id. A later
+  # repository that takes over the name has another id, so it cannot assume the roles.
+  repo = var.github_repository_id == null ? "${var.github_owner}/${var.github_repository}" : (
+    "${var.github_owner}@${var.github_owner_id}/${var.github_repository}@${var.github_repository_id}"
+  )
 
   state_bucket = coalesce(var.state_bucket_name, "argus-tfstate-${local.account_id}-${var.aws_region}")
 

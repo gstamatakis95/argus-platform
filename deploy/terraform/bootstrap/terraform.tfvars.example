@@ -4,6 +4,10 @@
 aws_region        = "eu-central-1"
 github_owner      = "your-github-user"
 github_repository = "argus"
+# The two ids are for a repository created or renamed after 2026-07-15. Both are in the prefix that the repository's
+# page Settings > Actions > OIDC shows: repo:<owner>@<owner id>/<repository>@<repository id>.
+# github_owner_id      = "1234567"
+# github_repository_id = "123456789"
 budget_email      = "you@example.com"
 # account_id        = "123456789012"   # argus-dev: the provider refuses any other account
 # budget_amount_usd = 150
