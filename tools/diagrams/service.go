@@ -168,3 +168,22 @@ func fairQueue() *canvas {
 		"If a worker dies, its job goes back in the queue when its time runs out.")
 	return c
 }
+
+// dashboards shows which dashboard answers which question.
+func dashboards() *canvas {
+	c := draw.New(960, 380, "Seven dashboards, from the overview to the details")
+	o := c.Box(330, 24, 300, 84, draw.Agent, "Argus · Overview", "Is anything wrong now?")
+	c.Down("which part?", o.Bottom(0), 158)
+	c.Area(30, 158, 900, 200, "One dashboard for each question")
+	for i, r := range [][2]string{
+		{"App", "How well does each step work?"},
+		{"LLM Gateway", "What do the models cost?"},
+		{"Access", "Who gets in, who is refused?"},
+		{"Platform", "How is each cloud service?"},
+		{"Runtime", "Is a process slow or leaking?"},
+		{"Delivery", "Do changes get to main?"},
+	} {
+		c.Box(50+float64(i%3)*290, 192+float64(i/3)*78, 280, 68, draw.Plain, r[0], r[1])
+	}
+	return c
+}

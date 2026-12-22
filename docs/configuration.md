@@ -62,7 +62,7 @@ Core alone: off unless `ARGUS_TELEMETRY` names a sink. The platform: every integ
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `ARGUS_TELEMETRY` | `none` for core alone, `datadog` for `argus-platform` | The sink of core's telemetry port (`none` opts out anywhere): `none` (also `off`), `log` (JSON lines), `memory` (tests), `datadog`. A sink that cannot start leaves telemetry off with one warning. On the local stack the chart sets `none` unless an Agent is installed (`DD_API_KEY=... make up`). |
+| `ARGUS_TELEMETRY` | `none` for core alone, `datadog` for `argus-platform` and `argus-access` | The sink of core's telemetry port (`none` opts out anywhere): `none` (also `off`), `log` (JSON lines), `memory` (tests), `datadog`. A sink that cannot start leaves telemetry off with one warning. On the local stack the chart sets `none` unless an Agent is installed (`DD_API_KEY=... make up`). |
 | `ARGUS_DD_MODE` | `auto` | `agent` (an Agent at `DD_AGENT_HOST` or `DD_TRACE_AGENT_URL`: APM, profiler, DogStatsD), `agentless` (straight to the Datadog API with `DD_API_KEY`: metrics, logs, LLM Observability, no APM traces), `auto` (agentless when there is a key and no Agent address). |
 | `ARGUS_DD_LLMOBS` | `1` | LLM Observability (ml app `DD_LLMOBS_ML_APP`, default `argus`). In agent mode it starts once the Agent answers. |
 | `ARGUS_DD_LOGS` | `1` | JSON logs on stdout with trace ids, agentless also posts them to the logs intake. |
@@ -73,4 +73,4 @@ Core alone: off unless `ARGUS_TELEMETRY` names a sink. The platform: every integ
 | `ARGUS_RUM_SITE` | `datadoghq.eu` | Datadog site of the browser SDK. |
 | `ARGUS_RUM_REPLAY_RATE` | `100` | Percent of RUM sessions with Session Replay. |
 
-Datadog's own variables are read by the sink, dd-trace-go and the Agent: `DD_API_KEY` (agentless only, from Secrets Manager or 1Password, never committed), `DD_SITE` (default `datadoghq.eu`), `DD_ENV` (default `ARGUS_ENV`), `DD_SERVICE` (default `argus-api`, `argus-relay` or `argus-worker`), `DD_VERSION`, `DD_AGENT_HOST`, `DD_TRACE_AGENT_URL`, `DD_DOGSTATSD_URL`, `DD_DOGSTATSD_PORT`, `DD_TRACE_ENABLED`, `DD_RUNTIME_METRICS_ENABLED`, `DD_LLMOBS_ML_APP`.
+Datadog's own variables are read by the sink, dd-trace-go and the Agent: `DD_API_KEY` (agentless only, from Secrets Manager or 1Password, never committed), `DD_SITE` (default `datadoghq.eu`), `DD_ENV` (default `ARGUS_ENV`), `DD_SERVICE` (default `argus-api`, `argus-relay`, `argus-worker` or `argus-access`), `DD_VERSION`, `DD_AGENT_HOST`, `DD_TRACE_AGENT_URL`, `DD_DOGSTATSD_URL`, `DD_DOGSTATSD_PORT`, `DD_TRACE_ENABLED`, `DD_RUNTIME_METRICS_ENABLED`, `DD_LLMOBS_ML_APP`.

@@ -40,6 +40,9 @@ spec:
               value: {{ .Values.env | quote }}
             - name: DD_SERVICE
               value: argus-access
+            - name: DD_VERSION
+              value: {{ .Chart.AppVersion | quote }}
+            {{- include "argus.telemetryEnv" . | nindent 12 }}
             - name: ARGUS_ACCESS_ADDR
               value: ":{{ .Values.access.port }}"
             {{- with .Values.access.publicUrl }}

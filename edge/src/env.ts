@@ -31,6 +31,10 @@ export interface Env {
 	EDGE_API_TOKEN?: string;
 	/** Secret: sent as `x-argus-edge-auth` to the origin; guards /internal/*. */
 	ORIGIN_SHARED_SECRET?: string;
+	/** Secret: Datadog API key for the Worker's own metrics (src/metrics.ts). Unset: none are sent. */
+	DD_API_KEY?: string;
+	/** Datadog site. Default datadoghq.eu. */
+	DD_SITE?: string;
 	/** Secret: contact (email or URL) appended to WIKI_USER_AGENT. */
 	WIKI_CONTACT?: string;
 

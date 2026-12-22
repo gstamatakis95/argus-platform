@@ -9,15 +9,14 @@ Argus observability as code on the Datadog EU site (docs/observability.md), adap
 | --- | --- |
 | AWS integration | `datadog_integration_aws_external_id`, then the IAM role `DatadogIntegrationRole` (trusts Datadog's account `464622532012` with that external id, carries `argus-boundary`), Datadog's own permission list from `datadog_integration_aws_iam_permissions` split into managed policies, `SecurityAudit` for resource collection, then `datadog_integration_aws_account` for `aws_region` and us-east-1, namespaces RDS, ES, EC2, EBS, S3, Bedrock, PrivateLink endpoints, Cloud Security scanning on (`aws_cspm`) |
 | Cloudflare integration | Workers metrics. Only when `cloudflare_integration_token` is set |
-| Monitors | API p95 latency and 5xx rate (APM trace metrics `trace.http.request.*` of `argus-api`), relay lag `argus.relay.lag_seconds` (W9), stream freshness `argus.tap.last_event_age_seconds` (W5, W6, alerts on no data too), LLM spend per day `argus.llm.cost_usd` (W7), RDS free storage, OpenSearch red and yellow |
-| SLO | API availability: requests without a 5xx, 99.5 % over 30 and 7 days |
-| Dashboard | "Argus · Overview": edge requests, API, relay lag, tap freshness, LLM spend, RDS, OpenSearch |
+| Monitors | 39, in `monitors.tf` and `monitors_more.tf`: requests, search, Ask, jobs, runs, model calls and spend, the access service, the edge, tool calls, Postgres, OpenSearch, goroutines, restarts, error logs, new errors and the tests on main. Four more alert when a service goes silent, once `live = true` |
+| SLOs | Five promises over 7 and 30 days (`slos.tf`): requests do not fail, requests are fast, Ask answers in time, access answers, search is up to date. Each has a burn rate alert |
+| Dashboards | Seven. `dashboards.tf` draws them, one `dashboard*.tf` file each says what is on them |
 | Log pipeline | "Argus app (JSON)": date, status, message, service, trace id remappers, `route` -> `http.route` |
-| Software Catalog | system `argus` and services `argus-edge`, `-api`, `-worker`, `-relay` (v3 entities, lifecycle experimental, owner team `argus`, links to docs, monitors and the dashboard), organisation-wide, so only the state of `catalog_env` creates them (`manage_catalog`) |
+| Software Catalog | system `argus` and services `argus-edge`, `-api`, `-worker`, `-relay`, `-access` (v3 entities, lifecycle experimental, owner team `argus`, links to docs, monitors and the dashboard), organisation-wide, so only the state of `catalog_env` creates them (`manage_catalog`) |
 | Synthetics | API test on `/health` every 5 minutes from two EU locations, only when `synthetics_health_url` is set |
 
-Metric tags of Argus's own metrics are the closed set `env`, `service`, `version`, `route`. The monitors filter
-Argus's metrics by `env` only, and the APM ones by `env` and `service`.
+The tags of Argus's own metrics are a closed list (`internal/app/metrics`). The monitors filter them by `env`.
 
 ## Cost
 
@@ -40,10 +39,10 @@ Apply after the aws stack: monitors and the dashboard name the RDS instance and 
 
 ## Not verified
 
-The old argus catalog entities (`argus-engine`, `-ingester`, `-lake`, `-backfill`, `-gateway`, `-web`) were archived in
-the UI on 2026-12-21 and its `argus` system definition deleted. They are not in any state.
+Never planned or applied. Checked so far: every monitor query and each kind of widget with Datadog's own validators, and
+the app, access and runtime metrics with real data under `env:ci` (the `telemetry` job of the `datadog` workflow). Still
+open until something is deployed: `aws.*`, `postgresql.*`, `elasticsearch.*` and `container.*` numbers, the SLOs, and
+that the permission list fits the chunk size of 120 actions per managed policy.
 
-
-Never planned or applied. Unproven: the monitor and SLO queries against real data (the app does not emit the
-`argus.*` metrics or JSON logs yet), Datadog's acceptance of the dashboard JSON, and that the permission list fits the
-chunk size of 120 actions per managed policy.
+The first apply must import the Cloudflare integration that already exists in the organisation, not create a second one:
+`terraform import 'datadog_integration_cloudflare_account.argus[0]' <id>`.

@@ -289,6 +289,16 @@ func Synced(ctx context.Context, tx pgx.Tx, tenant string) (bool, error) {
 	return n == 0, err
 }
 
+// Waiting counts the policy changes of every tenant that have not reached Verified Permissions, and the age in seconds
+// of the oldest.
+func (d *DB) Waiting(ctx context.Context) (n int, age float64, err error) {
+	err = d.Tx(ctx, Bind{}, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT count(*), COALESCE(EXTRACT(EPOCH FROM now() - min(created_at)), 0)::float8
+			FROM policy_outbox`).Scan(&n, &age)
+	})
+	return n, age, err
+}
+
 // Audit appends one event.
 func Audit(ctx context.Context, tx pgx.Tx, tenant string, e AuditEvent) error {
 	if len(e.Details) == 0 {

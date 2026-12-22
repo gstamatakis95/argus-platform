@@ -85,6 +85,9 @@ does nothing on `*.workers.dev`. It needs a custom domain.
   and recently seen event ids, are ignored, so replays after a crash add nothing. A failed send throws, and the
   runtime retries the alarm.
 
+**Numbers in Datadog.** With the secret `DD_API_KEY` the Worker sends `argus.edge.rate_limited` (refused requests by
+route, gathered for ten seconds) and, from the cron, `argus.tap.last_event_age_seconds`. Without it nothing is sent.
+
 **recentchange or page_change.** `recentchange` (the configured default, as briefed) carries neither the page id nor
 the revision sha1. So with it `page_id` comes only from the tracked entry, `sha1` is null, and the sha1 no-op drop
 never fires. `mediawiki.page_change.v1` carries both (and the parent's sha1). The tap parses either, chosen per

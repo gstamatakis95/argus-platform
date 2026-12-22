@@ -1,31 +1,133 @@
-# API availability (docs/observability.md): the share of API requests that did not fail with a 5xx, from the APM trace
-# metrics of the API, over 30 days (and 7 days for a faster view).
+# The promises (SLOs): what users should be able to count on, over 30 days and, for a faster view, 7 days. Each gets an
+# alert when the allowed failures are being used up fast: 14.4 times too fast spends a 30 day budget in about 2 days.
+#
+# good over total counts events. slice is for a number that is sampled: every five minutes is either fine or not.
 
-resource "datadog_service_level_objective" "api_availability" {
-  count = var.manage_slos ? 1 : 0
+locals {
+  slo_scope = "env:${var.env}"
 
-  name        = "${local.name_prefix} API availability"
-  type        = "metric"
-  description = "Share of API requests without a 5xx (APM trace metrics of ${local.services.api})."
-  tags        = concat(local.common_tags, ["service:${local.services.api}"])
+  slo_definitions = {
+    "api-availability" = {
+      name        = "Requests do not fail"
+      description = "Share of API requests that did not end in a 5xx."
+      service     = local.services.api
+      target      = 99.5
+      warning     = 99.8
+      good = join("", [
+        "sum:argus.http.requests{${local.slo_scope}}.as_count() - ",
+        "default_zero(sum:argus.http.requests{${local.slo_scope},status_class:5xx}.as_count())",
+      ])
+      total = "sum:argus.http.requests{${local.slo_scope}}.as_count()"
+    }
+    "api-latency" = {
+      name        = "Requests are fast"
+      description = "Share of API requests answered within ${var.api_p95_critical_s} s."
+      service     = local.services.api
+      target      = 95
+      warning     = 98
+      good        = "count(v: v<=${var.api_p95_critical_s}):argus.http.latency{${local.slo_scope}}.as_count()"
+      total       = "count:argus.http.latency{${local.slo_scope}}.as_count()"
+    }
+    "ask-latency" = {
+      name        = "Ask answers in time"
+      description = "Share of questions answered within ${var.ask_p95_critical_s} s."
+      service     = local.services.api
+      target      = 95
+      warning     = 98
+      good        = "count(v: v<=${var.ask_p95_critical_s}):argus.ask.latency{${local.slo_scope}}.as_count()"
+      total       = "count:argus.ask.latency{${local.slo_scope}}.as_count()"
+    }
+    "access-availability" = {
+      name        = "Access answers"
+      description = "Share of calls to the access service that did not fail on our side."
+      service     = local.services.access
+      target      = 99.5
+      warning     = 99.8
+      good = join("", [
+        "sum:argus.access.requests{${local.slo_scope}}.as_count() - ",
+        "default_zero(sum:argus.access.requests{${local.slo_scope} AND ${local.our_fault}}.as_count())",
+      ])
+      total = "sum:argus.access.requests{${local.slo_scope}}.as_count()"
+    }
+    "search-freshness" = {
+      name        = "Search is up to date"
+      description = "Share of five minute slices in which search was at most ${var.relay_lag_warning_s} s behind."
+      service     = local.services.relay
+      target      = 99
+      warning     = 99.5
+      slice       = "max:argus.relay.lag_seconds{${local.slo_scope}}"
+      at_most     = var.relay_lag_warning_s
+    }
+  }
+}
 
-  query {
-    numerator = join("", [
-      "sum:${local.api_trace}.hits{${local.api_scope}}.as_count() - ",
-      "sum:${local.api_trace}.errors{${local.api_scope}}.as_count()",
-    ])
-    denominator = "sum:${local.api_trace}.hits{${local.api_scope}}.as_count()"
+resource "datadog_service_level_objective" "argus" {
+  for_each = { for slug, s in local.slo_definitions : slug => s if var.manage_slos }
+
+  name        = "${local.name_prefix} ${each.value.name}"
+  type        = can(each.value.slice) ? "time_slice" : "metric"
+  description = each.value.description
+  tags        = concat(local.common_tags, ["service:${each.value.service}"])
+
+  dynamic "query" {
+    for_each = can(each.value.good) ? [1] : []
+    content {
+      numerator   = each.value.good
+      denominator = each.value.total
+    }
   }
 
-  thresholds {
-    timeframe = "30d"
-    target    = var.slo_availability_target
-    warning   = var.slo_availability_warning
+  dynamic "sli_specification" {
+    for_each = can(each.value.slice) ? [1] : []
+    content {
+      time_slice {
+        comparator             = "<="
+        threshold              = each.value.at_most
+        query_interval_seconds = 300
+        query {
+          formula {
+            formula_expression = "q"
+          }
+          query {
+            metric_query {
+              name  = "q"
+              query = each.value.slice
+            }
+          }
+        }
+      }
+    }
   }
 
-  thresholds {
-    timeframe = "7d"
-    target    = var.slo_availability_target
-    warning   = var.slo_availability_warning
+  dynamic "thresholds" {
+    for_each = ["7d", "30d"]
+    content {
+      timeframe = thresholds.value
+      target    = each.value.target
+      warning   = each.value.warning
+    }
   }
+}
+
+resource "datadog_monitor" "slo_burn" {
+  for_each = datadog_service_level_objective.argus
+
+  name = "${each.value.name}: being broken fast"
+  type = "slo alert"
+  query = join("", [
+    "burn_rate(\"${each.value.id}\").over(\"30d\").long_window(\"1h\").short_window(\"5m\") > 14.4",
+  ])
+  message = join("", [
+    "{{#is_alert}}At this rate the 30 day allowance is gone in 2 days.{{/is_alert}}",
+    "{{#is_recovery}}Back to normal.{{/is_recovery}}\n\n", var.notify,
+  ])
+  tags     = concat(local.common_tags, ["service:${local.slo_definitions[each.key].service}"])
+  priority = 2
+
+  monitor_thresholds {
+    critical = 14.4
+  }
+
+  include_tags      = true
+  renotify_interval = var.notify != "" ? var.renotify_minutes : 0
 }

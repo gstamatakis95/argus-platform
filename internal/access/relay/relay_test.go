@@ -60,6 +60,14 @@ func freshDB(t *testing.T) *store.DB {
 	return db
 }
 
+// waiting checks how many changes the outbox still holds.
+func waiting(t *testing.T, db *store.DB, want int) {
+	t.Helper()
+	if n, age, err := db.Waiting(context.Background()); err != nil || n != want || age < 0 {
+		t.Fatalf("%d waiting for %f s, want %d, err %v", n, age, want, err)
+	}
+}
+
 // TestRelay applies the newest change per grant and backs off on failure.
 func TestRelay(t *testing.T) {
 	ctx := context.Background()
@@ -71,6 +79,7 @@ func TestRelay(t *testing.T) {
 	}
 	f := &fakeTarget{}
 	r := &Relay{DB: db, Target: f, Log: slog.Default()}
+	waiting(t, db, 3)
 	if n, err := r.Once(ctx); err != nil || n != 2 || len(f.puts) != 2 || f.puts[0] == "old" {
 		t.Fatalf("applied %d, puts %v, err %v", n, f.puts, err)
 	}

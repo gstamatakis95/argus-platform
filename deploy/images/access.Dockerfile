@@ -11,6 +11,7 @@ ARG GO_IMAGE=mirror.gcr.io/library/golang:1.26.12-trixie
 ARG RUNTIME_IMAGE=gcr.io/distroless/static-debian12:nonroot
 
 FROM ${GO_IMAGE} AS build
+ARG VERSION=dev
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOFLAGS=-mod=readonly
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -23,7 +24,7 @@ COPY gen gen
 RUN --mount=type=secret,id=ca,required=false --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     if [ -s /run/secrets/ca ]; then export SSL_CERT_FILE=/run/secrets/ca GIT_SSL_CAINFO=/run/secrets/ca; fi; \
-    go build -trimpath -ldflags "-s -w" -o /out/argus-access ./cmd/argus-access \
+    go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/argus-access ./cmd/argus-access \
     && /out/argus-access schema > /dev/null
 
 FROM ${RUNTIME_IMAGE}
