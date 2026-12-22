@@ -1,4 +1,4 @@
-// In-platform invites: an admin invites a Google account address; nothing is sent. After signing in with that
+// In-platform invites: an admin invites a Google account address. Nothing is sent. After signing in with that
 // address the person sees the invite under Invites and accepts or rejects it. Admins see what they sent and can
 // revoke what is still pending. A pending invite past its expiry reads as expired and can no longer be accepted.
 

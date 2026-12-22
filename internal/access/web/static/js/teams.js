@@ -54,7 +54,7 @@ export function TeamsView({ tenant, ws, caps }) {
   const byId = Object.fromEntries((ws.members || []).map(m => [m.user.id, m.user]));
   const del = async t => { if (await act(() => call("DeleteTeam", { tenant, id: t.id }, tenant), `Team ${t.name} deleted`)) ws.reload(["teams", "members"]); };
   return html`<div class="page" data-testid="teams">
-    <div class="page-head"><div class="grow"><h1>Teams</h1><p class="lede">Group people, then give the whole group a role on a namespace. Everyone in a team gets its access; people keep their own workspace role too.</p></div>
+    <div class="page-head"><div class="grow"><h1>Teams</h1><p class="lede">Group people, then give the whole group a role on a namespace. Everyone in a team gets its access, and people keep their own workspace role too.</p></div>
       ${canManage ? html`<button class="btn primary" data-testid="team-new" onClick=${() => setEdit("new")}>${Icon.plus} New team</button>` : null}</div>
     ${teams.length === 0 ? html`<${Empty} title="No teams yet" icon=${Icon.team} testid="teams-empty">Teams let you give a group the same access in one step, say "Sales" editing the <i>calls</i> namespace.${canManage ? html` <button class="link" onClick=${() => setEdit("new")}>Create the first team</button>.` : null}</${Empty}>` : null}
     <div class="cards">${teams.map(t => { const users = (t.memberIds || []).map(id => byId[id]).filter(Boolean); return html`<article class="card team-card" key=${t.id} data-testid="team-card" data-name=${t.name}>

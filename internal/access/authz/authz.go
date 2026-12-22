@@ -1,4 +1,4 @@
-// Package authz decides requests. Postgres holds the truth (grants and their compiled Cedar); cedar-go evaluates it
+// Package authz decides requests. Postgres holds the truth (grants and their compiled Cedar), cedar-go evaluates it
 // in-process, and in the cloud Amazon Verified Permissions holds a copy of every grant's policy, written by the
 // outbox relay. The hybrid engine asks Verified Permissions only for tenants whose copy is current, so a change
 // (a revoke above all) takes effect at once, and it compares both answers to catch drift.

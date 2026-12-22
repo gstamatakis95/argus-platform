@@ -16,7 +16,7 @@ RELEASE="${ARGUS_RELEASE:-argus}"
 SECRET_NAME="${ARGUS_SECRET_NAME:-argus-secrets}"
 EDGE_URL="${ARGUS_EDGE_URL:-http://localhost:8787}"
 export KUBECONFIG="${ARGUS_KUBECONFIG:-$REPO_ROOT/.argus/kubeconfig}"
-# The cluster's API server and the edge are on loopback; never send them through an HTTP proxy.
+# The cluster's API server and the edge are on loopback, never send them through an HTTP proxy.
 export NO_PROXY="localhost,127.0.0.1,.svc,.cluster.local${NO_PROXY:+,$NO_PROXY}"
 export no_proxy="$NO_PROXY"
 export PATH="$BIN_DIR:$PATH"

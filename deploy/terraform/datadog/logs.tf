@@ -1,11 +1,11 @@
 # Log pipeline of the app's JSON logs (docs/observability.md). The app writes one JSON object per line
-# to stdout; the Agent on the k3s node ships them with source:go and the pod's service tag. Datadog parses JSON
-# itself; this pipeline maps the app's field names onto Datadog's reserved attributes:
+# to stdout, the Agent on the k3s node ships them with source:go and the pod's service tag. Datadog parses JSON
+# itself. This pipeline maps the app's field names onto Datadog's reserved attributes:
 #
 #   timestamp -> date, status (or level) -> status, message -> message, service -> service, dd.trace_id -> trace id,
-#   route -> http.route (a facet; never a metric tag beyond the closed set)
+#   route -> http.route (a facet, never a metric tag beyond the closed set)
 #
-# Query text may appear in log attributes (it is useful in logs); e-mails, IP addresses and tokens never do: the app
+# Query text may appear in log attributes (it is useful in logs). E-mails, IP addresses and tokens never do: the app
 # does not log them, and the pipeline scrubs any e-mail-shaped string from the message as a second line of defence.
 
 resource "datadog_logs_custom_pipeline" "app" {

@@ -1,6 +1,6 @@
 // Access: workspaces, members, teams, roles, per-namespace grants, in-platform invites and the audit log, and the
 // one question every other service asks: may this person do this action here? Identity comes from the sign-in
-// token (Cognito with Google in the cloud, the stub issuer locally); decisions are Cedar, evaluated by Amazon
+// token (Cognito with Google in the cloud, the stub issuer locally). Decisions are Cedar, evaluated by Amazon
 // Verified Permissions in the cloud and by cedar-go locally, from the same compiled policies (docs/access.md).
 syntax = "proto3";
 
@@ -11,7 +11,7 @@ import "google/protobuf/timestamp.proto";
 option go_package = "github.com/gstamatakis95/argus-platform/gen/go/argus/access/v1;accessv1";
 
 // AccessService is served over Connect, so the browser calls it with JSON and services call it with gRPC.
-// Every call but Check needs a signed-in person; workspace calls also need the Argus-Tenant header or a tenant field.
+// Every call but Check needs a signed-in person. Workspace calls also need the Argus-Tenant header or a tenant field.
 service AccessService {
   // Me is the signed-in person, their workspaces and how many invites wait for them.
   rpc Me(MeRequest) returns (MeResponse);
@@ -216,7 +216,7 @@ message CreateNamespaceRequest {
   string description = 3;
 }
 
-// Action is one thing a person can do; a role is a set of them.
+// Action is one thing a person can do. A role is a set of them.
 message Action {
   string id = 1;  // e.g. "ontology.edit"
   string label = 2;

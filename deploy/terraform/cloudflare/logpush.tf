@@ -4,7 +4,7 @@
 # HTTP request and firewall event datasets (without ClientIP).
 #
 # The destination holds the Datadog API key, so it comes in as the sensitive variable datadog_api_key
-# (TF_VAR_datadog_api_key, from the GitHub environment secret DD_API_KEY; never a tfvars file) and sits in state.
+# (TF_VAR_datadog_api_key, from the GitHub environment secret DD_API_KEY, never a tfvars file) and sits in state.
 # The intake path /v1/input is the one argus shipped with in 2026. Needs the token permission "Logs Write" and
 # `logpush: true` in the Worker's wrangler config.
 

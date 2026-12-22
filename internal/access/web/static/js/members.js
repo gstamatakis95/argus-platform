@@ -1,4 +1,4 @@
-// Members: who is in the workspace, their role and teams; invite, change roles, remove, see what each can do.
+// Members: who is in the workspace, their role and teams. Invite, change roles, remove, see what each can do.
 import { html, useState, Person, RoleSelect, RoleTag, Confirm, Time, Loading, Failure, Drawer, Icon, act, plural } from "./components.js";
 import { call } from "./api.js";
 import { InvitePanel } from "./invite.js";

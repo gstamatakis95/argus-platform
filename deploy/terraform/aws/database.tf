@@ -1,7 +1,7 @@
 # RDS for PostgreSQL 17 (docs/hosting.md): db.t4g.small, 20 GB gp3, encrypted, private, 7 days of backups
 # with point-in-time restore. The master password is an RDS-managed secret in Secrets Manager (rotated by RDS), so it
 # never passes through Terraform or its state. The parameter group loads pg_stat_statements and the settings Datadog
-# Database Monitoring asks for; the datadog user and its grants are created by the platform chart, not here.
+# Database Monitoring asks for. The datadog user and its grants are created by the platform chart, not here.
 
 resource "aws_db_subnet_group" "main" {
   name       = local.name

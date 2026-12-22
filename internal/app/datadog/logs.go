@@ -1,5 +1,5 @@
 // Logs: one JSON object per line with the service, the environment, the version and the trace it belongs to. The
-// Agent collects them from standard output; without an Agent they are also posted to Datadog's log intake.
+// Agent collects them from standard output. Without an Agent they are also posted to Datadog's log intake.
 
 package datadog
 
@@ -72,7 +72,7 @@ func jsonLogs(w io.Writer, level slog.Leveler, s settings) *slog.Logger {
 		slog.String("version", s.version), slog.String("host", host)})})
 }
 
-// shipper posts lines to the log intake from the background; lines it has no room for are dropped.
+// shipper posts lines to the log intake from the background, lines it has no room for are dropped.
 type shipper struct {
 	url, key string
 	lines    chan []byte

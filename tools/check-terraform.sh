@@ -10,7 +10,7 @@
 # Environment:
 #   TERRAFORM             terraform binary (default: terraform on PATH). OpenTofu reads the same files but formats
 #                         and validates slightly differently, so the check pins Terraform.
-#   TFLINT                tflint binary (default: tflint on PATH; skipped with a note when missing)
+#   TFLINT                tflint binary (default: tflint on PATH, skipped with a note when missing)
 #   TF_PLUGIN_CACHE_DIR   provider cache (default ${XDG_CACHE_HOME:-~/.cache}/argus/terraform-plugins)
 #
 # The Terraform version is pinned (TERRAFORM_VERSION below, the same as .github/workflows/terraform.yml): fmt output and
@@ -69,7 +69,7 @@ fail=0
 for dir in "${stacks[@]}"; do
   rel="${dir#"${ROOT}/"}"
   if [[ -f "${dir}/backend_override.tf" ]]; then
-    echo "check-terraform: ${rel}: backend_override.tf present (git-ignored; written by tf.sh migrate), ignored" >&2
+    echo "check-terraform: ${rel}: backend_override.tf present (git-ignored, written by tf.sh migrate), ignored" >&2
   fi
   if ! "${TF}" -chdir="${dir}" fmt -check -diff; then
     echo "check-terraform: ${rel}: terraform fmt would change files (run terraform fmt)" >&2

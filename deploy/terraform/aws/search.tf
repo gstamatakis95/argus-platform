@@ -89,7 +89,7 @@ resource "aws_opensearch_domain" "main" {
 
 # --- Snapshots -------------------------------------------------------------------------------------------------------
 # Manual snapshots go to S3 (OpenSearch Service snapshots only to S3). The node registers the repository once with a
-# signed request that passes the snapshot role (iam:PassRole below); automated hourly snapshots exist regardless.
+# signed request that passes the snapshot role (iam:PassRole below). Automated hourly snapshots exist regardless.
 
 resource "aws_s3_bucket" "snapshots" {
   bucket = "${local.name}-os-snapshots-${local.account_id}"

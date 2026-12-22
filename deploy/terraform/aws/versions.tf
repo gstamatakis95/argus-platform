@@ -1,5 +1,5 @@
 terraform {
-  # use_lockfile (native S3 state locking) needs Terraform >= 1.11; tools/check-terraform.sh pins the CLI.
+  # use_lockfile (native S3 state locking) needs Terraform >= 1.11, tools/check-terraform.sh pins the CLI.
   required_version = ">= 1.11.0"
 
   # Partial configuration: bucket, key, region come from backend.hcl or from tools/tf.sh (backend.hcl.example).

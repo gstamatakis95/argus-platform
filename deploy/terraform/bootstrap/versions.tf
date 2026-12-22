@@ -1,5 +1,5 @@
 terraform {
-  # use_lockfile (native S3 state locking) needs Terraform >= 1.11; tools/check-terraform.sh pins the CLI.
+  # use_lockfile (native S3 state locking) needs Terraform >= 1.11, tools/check-terraform.sh pins the CLI.
   required_version = ">= 1.11.0"
 
   # The bootstrap stack creates the state bucket, so its first apply keeps state on the owner's machine (local

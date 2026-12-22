@@ -153,7 +153,7 @@ resource "aws_vpc_security_group_ingress_rule" "endpoints_from_node" {
 
 # --- VPC endpoints ---------------------------------------------------------------------------------------------------
 
-# S3 gateway endpoint: free; snapshot and state traffic stays on the AWS network.
+# S3 gateway endpoint: free, snapshot and state traffic stays on the AWS network.
 resource "aws_vpc_endpoint" "s3" {
   vpc_id            = aws_vpc.main.id
   service_name      = "com.amazonaws.${var.aws_region}.s3"

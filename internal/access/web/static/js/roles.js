@@ -1,4 +1,4 @@
-// Roles: what each role can do, as one matrix; custom roles are made by ticking actions.
+// Roles: what each role can do, as one matrix. Custom roles are made by ticking actions.
 import { html, useState, Drawer, Confirm, Loading, Failure, Icon, act, plural } from "./components.js";
 import { call } from "./api.js";
 

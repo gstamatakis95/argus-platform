@@ -4,7 +4,7 @@
 // signed-in person also carries the person's token (x-argus-user-token): the access service (docs/access.md) is
 // asked, with that token, whether the person may do this in that workspace and namespace, and answers are kept for a
 // few seconds. The tenant a request names (x-argus-tenant) counts only when that question was asked, since whoever
-// calls the edge can write the header; everybody else works in the default tenant.
+// calls the edge can write the header. Everybody else works in the default tenant.
 //
 // REST and MCP requests are judged by method and path, RPCs by core's own action names, both in the scope the request
 // will really work in.
@@ -89,7 +89,7 @@ type caller struct {
 
 type callerKey struct{}
 
-// New makes the gate of a process; without an access service nobody's person is known.
+// New makes the gate of a process. Without an access service nobody's person is known.
 func New(cfg config.Config) *Gate {
 	g := &Gate{cfg: cfg, known: map[[32]byte]answer{}}
 	if cfg.AccessURL != "" {
@@ -103,7 +103,7 @@ func open(path string) bool {
 	return path == "/health" || path == "/healthz" || path == "/readyz"
 }
 
-// same compares secrets in constant time; an unset secret matches nothing.
+// same compares secrets in constant time. An unset secret matches nothing.
 func same(got, want string) bool {
 	a, b := sha256.Sum256([]byte(got)), sha256.Sum256([]byte(want))
 	return want != "" && subtle.ConstantTimeCompare(a[:], b[:]) == 1
