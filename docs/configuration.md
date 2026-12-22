@@ -8,8 +8,8 @@ One binary, one process per subcommand: `serve`, `relay`, `worker`, `migrate`, `
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `ARGUS_DATABASE_URL` | none (required) | Postgres of every process: core's tables, the settings and the jobs queue, each in a schema of its own. The role must not be a superuser or have `BYPASSRLS`. `ONTOSVC_DATABASE_URL` still works. |
-| `ARGUS_SEARCH_URL` | none | OpenSearch, as `opensearch+http(s)://host:port[?prefix=...&aws=<region>]` (`aws` signs requests for OpenSearch Service). Without it, search runs inside the process and there is no relay. `ONTOSVC_SEARCH_URL` still works. |
+| `ARGUS_DATABASE_URL` | none (required) | Postgres of every process: core's tables, the settings and the jobs queue, each in a schema of its own. The role must not be a superuser or have `BYPASSRLS`. |
+| `ARGUS_SEARCH_URL` | none | OpenSearch, as `opensearch+http(s)://host:port[?prefix=...&aws=<region>]` (`aws` signs requests for OpenSearch Service). Without it, search runs inside the process and there is no relay. |
 | `ARGUS_ADDR` | `:8000` | Where `serve` listens (`--addr` wins). `demo` listens on `127.0.0.1:8000`. |
 | `ARGUS_ENV` | `local` | Where it runs: `local`, `dev`, `test`, or a cloud environment name. Tags telemetry; auth can be off only for `local`, `dev` and `test`. |
 | `ARGUS_REQUIRE_AUTH` | `1` | Every request needs the edge secret or the API token, except health checks. `0` only for local runs. |

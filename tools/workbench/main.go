@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/gstamatakis95/argus-core/src/ontosvc/static"
+	"github.com/gstamatakis95/argus-core/workbench"
 )
 
 // main writes the files and exits with 1 on failure.
@@ -19,7 +19,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "usage: go run ./tools/workbench DIR")
 		os.Exit(2)
 	}
-	if err := os.CopyFS(os.Args[1], static.App()); err != nil {
+	if err := os.CopyFS(os.Args[1], workbench.App()); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

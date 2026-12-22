@@ -161,6 +161,8 @@ func TestRPC(t *testing.T) {
 func TestActionFor(t *testing.T) {
 	for _, c := range [][3]string{{"GET", "/ontology", "ontology.read"}, {"POST", "/ontology/classes", "ontology.edit"},
 		{"POST", "/ui/review/verdict", "review.decide"}, {"POST", "/ask", "ask.query"},
+		{"POST", "/temporal/sparql", "ontology.read"}, {"POST", "/competency-questions/run", "ontology.read"},
+		{"POST", "/competency-questions", "ontology.edit"},
 		{"POST", "/platform/uploads", "sources.upload"}, {"DELETE", "/ui/sources/42", "sources.delete"},
 		{"GET", "/export/owl", "export.run"}, {"PUT", "/settings/namespace", "settings.manage"},
 		{"POST", "/mcp", "ontology.edit"}} {

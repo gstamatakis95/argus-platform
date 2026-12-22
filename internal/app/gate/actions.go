@@ -18,6 +18,8 @@ var rules = []rule{
 	{"/review", "ontology.read", "review.decide"},
 	{"/verdict", "ontology.read", "review.decide"},
 	{"/upload", "ontology.read", "sources.upload"},
+	{"/sparql", "ontology.read", "ontology.read"},
+	{"/competency-questions/run", "ontology.read", "ontology.read"},
 	{"/settings", "workspace.read", "settings.manage"},
 }
 

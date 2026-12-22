@@ -94,7 +94,7 @@ func launch(t *testing.T) *platform {
 	t.Cleanup(access.Close)
 	set := map[string]string{"ARGUS_DATABASE_URL": database(t), "ARGUS_ENV": "test", "ARGUS_API_TOKEN": "tok",
 		"ARGUS_ORIGIN_SHARED_SECRET": "edge", "ARGUS_UPLOADS_BUCKET": "memory", "ARGUS_TELEMETRY": "none",
-		"ARGUS_ACCESS_URL": access.URL, "ARGUS_SEARCH_URL": "", "ONTOSVC_SEARCH_URL": ""}
+		"ARGUS_ACCESS_URL": access.URL, "ARGUS_SEARCH_URL": ""}
 	if os.Getenv("ARGUS_TEST_OS_URL") != "" {
 		set["ARGUS_SEARCH_URL"] = os.Getenv("ARGUS_TEST_OS_URL") + "?prefix=argus-" + strings.ToLower(rand.Text()[:8])
 	}
@@ -343,7 +343,6 @@ func TestProbesAndMCP(t *testing.T) {
 func TestWaitAndCheck(t *testing.T) {
 	t.Setenv("ARGUS_DATABASE_URL", database(t))
 	t.Setenv("ARGUS_SEARCH_URL", "")
-	t.Setenv("ONTOSVC_SEARCH_URL", "")
 	t.Setenv("ARGUS_UPLOADS_BUCKET", "memory")
 	t.Setenv("ARGUS_TELEMETRY", "none")
 	ctx := context.Background()

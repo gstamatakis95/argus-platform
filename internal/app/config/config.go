@@ -55,9 +55,9 @@ func (r *reader) text(name, def string) string {
 	return def
 }
 
-// core reads a setting core has too, by its new name and by the one the Python package used.
+// core reads a setting core has too, empty when unset.
 func (r *reader) core(name string) string {
-	return r.text("ARGUS_"+name, r.text("ONTOSVC_"+name, ""))
+	return r.text("ARGUS_"+name, "")
 }
 
 // flag reads a yes or no.
