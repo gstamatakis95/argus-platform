@@ -5,6 +5,8 @@ provider "registry.terraform.io/datadog/datadog" {
   version     = "4.34.0"
   constraints = "4.34.0"
   hashes = [
+    "h1:9W7a0h5mTUHGpBSyswuYy4o9+AZfC2XtHSrz4CqBVfs=",
+    "h1:Iyx/eIPc8RVIyZ1fu5aBVCzd1qEkEGW2jrG3YiPKhX8=",
     "h1:ySKm+vdqbbSolA+8ap/sfK3hWxU2r8nKmwemWHCeVyg=",
     "zh:1bbdbfc7dd812186dd6020c4ee78142c6228499c708cb78e7cc4301ecdb6e865",
     "zh:22af427f8802ce74052b476e29b22ed64d9130791420679517180c79fb8add6f",
@@ -28,6 +30,8 @@ provider "registry.terraform.io/hashicorp/aws" {
   constraints = "6.75.0"
   hashes = [
     "h1:/FPftqWq3R9DtdAAJ4i5E9xT6H8i1VIrvueU4alm0EY=",
+    "h1:Pe5Gi5kqiPJT+iyswyufgK/KgH6GMYw4avtaEwERMwU=",
+    "h1:WhybARXKav+PiyfmKF54s3ezJ/7t7hIn1OQ8Rqr6pDI=",
     "zh:116da9e475b3ea531f3bece1554acd8cd0ef3818df67101306be80873d835d7e",
     "zh:1225d42b18586a681f8d87f0c2e5ec20c3af2c2baf6be0460ad8a01dab333563",
     "zh:197b01e9da2f81f324edbd646af4dbeae870979922c5c17cd3fc97df49874992",
