@@ -69,10 +69,6 @@ func enqueue(ctx context.Context, tx pgx.Tx, tenant, grantID, op, cedar string) 
 		return err
 	}
 	_, err = tx.Exec(ctx, `UPDATE workspaces SET policy_version = policy_version + 1 WHERE tenant = $1`, tenant)
-	if err != nil {
-		return err
-	}
-	_, err = tx.Exec(ctx, `SELECT pg_notify('argus_access_policies', $1)`, tenant)
 	return err
 }
 

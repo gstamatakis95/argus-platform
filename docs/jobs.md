@@ -9,7 +9,9 @@ Work that takes time, such as reading a file, is a **job**: one row in a Postgre
 1. The browser asks to send a file. The API checks its type and size, writes a job that is `waiting`, and returns an address that accepts this one file for 15 minutes.
 2. The browser sends the file to S3.
 3. The browser says it is done. The API checks that the file is there and is the one that was announced. The job becomes `ready`.
-4. A worker takes the job, reads the file and extracts the facts.
+4. A worker takes the job, reads the file and extracts the facts. It notices the job within about a second.
+
+An idle worker asks the table once a second whether anything is due. That is one indexed read, and it takes no lock.
 
 The workbench does not use this path yet. It still sends files through the API, which stores them in the same place and writes the same kind of job.
 
