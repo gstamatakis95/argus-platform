@@ -102,11 +102,19 @@ func (x *Index) create(ctx context.Context, kind string, body obj) error {
 	return err
 }
 
+// analysis folds words as core's own index does: no case, no accents (Greek ones included, which asciifolding leaves,
+// and those written as a character of their own) and one form of sigma.
+var analysis = obj{
+	"char_filter": obj{"accents": obj{"type": "pattern_replace", "pattern": "[\\u0300-\\u036f]", "replacement": ""}},
+	"filter":      obj{"greek": obj{"type": "lowercase", "language": "greek"}},
+	"analyzer": obj{"folding": obj{"tokenizer": "standard", "char_filter": []string{"accents"},
+		"filter": []string{"greek", "asciifolding"}}},
+}
+
 // mapping is the mapping of a kind; vector fields are added when the first vector of a size is written.
 func mapping(kind string) obj {
 	settings := obj{"number_of_shards": 1, "number_of_replicas": 0, "refresh_interval": "1s",
-		"analysis": obj{"analyzer": obj{"folding": obj{"tokenizer": "standard",
-			"filter": []string{"lowercase", "asciifolding"}}}}}
+		"analysis": analysis}
 	if search.HasVector(kind) {
 		settings["knn"] = true
 	}

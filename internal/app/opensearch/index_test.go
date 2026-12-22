@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/rand"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -36,6 +37,30 @@ func open(t *testing.T) *Index {
 // TestContract runs core's contract.
 func TestContract(t *testing.T) {
 	searchtest.Run(t, open(t))
+}
+
+// TestLanguages checks that words of any alphabet are found, with or without their accents and in either case.
+// Fuzzy matching forgives one letter from the second on, so the names that need the folding are Γιώργος in capitals (two
+// letters) and Έδεσσα (the first).
+func TestLanguages(t *testing.T) {
+	x, ctx, s := open(t), context.Background(), search.Scope{Tenant: "a", Namespace: "n"}
+	var docs []search.Doc
+	for _, name := range []string{"Αθήνα", "Θεσσαλονίκη", "Γιώργος Παπαδόπουλος", "Café Zürich", "Москва",
+		"Έδεσσα"} {
+		docs = append(docs, search.Doc{"id": name, "name": name, "status": "active"})
+	}
+	if err := x.Put(ctx, s, "entities", docs); err != nil {
+		t.Fatal(err)
+	}
+	for text, name := range map[string]string{"Αθήνα": "Αθήνα", "αθηνα": "Αθήνα", "ΑΘΗΝΑ": "Αθήνα",
+		"θεσσαλ": "Θεσσαλονίκη", "γιωργος": "Γιώργος Παπαδόπουλος", "ΠΑΠΑΔΟΠΟΥΛΟΣ": "Γιώργος Παπαδόπουλος",
+		"cafe": "Café Zürich", "ZÜRICH": "Café Zürich", "Cafe\u0301": "Café Zürich", "москва": "Москва",
+		"ΓΙΩΡΓΟΣ": "Γιώργος Παπαδόπουλος", "εδεσσα": "Έδεσσα"} {
+		got, err := x.Rank(ctx, s, search.Query{Kind: "entities", Text: text, Size: 5})
+		if err != nil || !slices.Equal(got.Lists["lexical"], []string{name}) {
+			t.Errorf("%s finds %v %v, want %s", text, got.Lists["lexical"], err, name)
+		}
+	}
 }
 
 // TestTwoVectorSizes checks that tenants with different embedders share the indexes.
