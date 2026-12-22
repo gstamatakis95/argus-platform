@@ -344,6 +344,86 @@ func (x *MeResponse) GetCanCreateWorkspace() bool {
 	return false
 }
 
+type WhoAmIRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WhoAmIRequest) Reset() {
+	*x = WhoAmIRequest{}
+	mi := &file_argus_access_v1_access_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WhoAmIRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WhoAmIRequest) ProtoMessage() {}
+
+func (x *WhoAmIRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_argus_access_v1_access_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WhoAmIRequest.ProtoReflect.Descriptor instead.
+func (*WhoAmIRequest) Descriptor() ([]byte, []int) {
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{4}
+}
+
+type WhoAmIResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"` // the address the issuer verified, in lower case, as ListMembers shows it
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WhoAmIResponse) Reset() {
+	*x = WhoAmIResponse{}
+	mi := &file_argus_access_v1_access_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WhoAmIResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WhoAmIResponse) ProtoMessage() {}
+
+func (x *WhoAmIResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_argus_access_v1_access_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WhoAmIResponse.ProtoReflect.Descriptor instead.
+func (*WhoAmIResponse) Descriptor() ([]byte, []int) {
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *WhoAmIResponse) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
 type CreateWorkspaceRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"` // optional; derived from the name when empty
@@ -354,7 +434,7 @@ type CreateWorkspaceRequest struct {
 
 func (x *CreateWorkspaceRequest) Reset() {
 	*x = CreateWorkspaceRequest{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[4]
+	mi := &file_argus_access_v1_access_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -366,7 +446,7 @@ func (x *CreateWorkspaceRequest) String() string {
 func (*CreateWorkspaceRequest) ProtoMessage() {}
 
 func (x *CreateWorkspaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[4]
+	mi := &file_argus_access_v1_access_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -379,7 +459,7 @@ func (x *CreateWorkspaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateWorkspaceRequest.ProtoReflect.Descriptor instead.
 func (*CreateWorkspaceRequest) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{4}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CreateWorkspaceRequest) GetId() string {
@@ -406,7 +486,7 @@ type RenameWorkspaceRequest struct {
 
 func (x *RenameWorkspaceRequest) Reset() {
 	*x = RenameWorkspaceRequest{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[5]
+	mi := &file_argus_access_v1_access_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -418,7 +498,7 @@ func (x *RenameWorkspaceRequest) String() string {
 func (*RenameWorkspaceRequest) ProtoMessage() {}
 
 func (x *RenameWorkspaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[5]
+	mi := &file_argus_access_v1_access_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -431,7 +511,7 @@ func (x *RenameWorkspaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameWorkspaceRequest.ProtoReflect.Descriptor instead.
 func (*RenameWorkspaceRequest) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{5}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *RenameWorkspaceRequest) GetTenant() string {
@@ -463,7 +543,7 @@ type Member struct {
 
 func (x *Member) Reset() {
 	*x = Member{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[6]
+	mi := &file_argus_access_v1_access_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -475,7 +555,7 @@ func (x *Member) String() string {
 func (*Member) ProtoMessage() {}
 
 func (x *Member) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[6]
+	mi := &file_argus_access_v1_access_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -488,7 +568,7 @@ func (x *Member) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Member.ProtoReflect.Descriptor instead.
 func (*Member) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{6}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Member) GetUser() *User {
@@ -542,7 +622,7 @@ type ListMembersRequest struct {
 
 func (x *ListMembersRequest) Reset() {
 	*x = ListMembersRequest{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[7]
+	mi := &file_argus_access_v1_access_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -554,7 +634,7 @@ func (x *ListMembersRequest) String() string {
 func (*ListMembersRequest) ProtoMessage() {}
 
 func (x *ListMembersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[7]
+	mi := &file_argus_access_v1_access_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -567,7 +647,7 @@ func (x *ListMembersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMembersRequest.ProtoReflect.Descriptor instead.
 func (*ListMembersRequest) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{7}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListMembersRequest) GetTenant() string {
@@ -586,7 +666,7 @@ type ListMembersResponse struct {
 
 func (x *ListMembersResponse) Reset() {
 	*x = ListMembersResponse{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[8]
+	mi := &file_argus_access_v1_access_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -598,7 +678,7 @@ func (x *ListMembersResponse) String() string {
 func (*ListMembersResponse) ProtoMessage() {}
 
 func (x *ListMembersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[8]
+	mi := &file_argus_access_v1_access_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -611,7 +691,7 @@ func (x *ListMembersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMembersResponse.ProtoReflect.Descriptor instead.
 func (*ListMembersResponse) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{8}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListMembersResponse) GetMembers() []*Member {
@@ -632,7 +712,7 @@ type SetMemberRoleRequest struct {
 
 func (x *SetMemberRoleRequest) Reset() {
 	*x = SetMemberRoleRequest{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[9]
+	mi := &file_argus_access_v1_access_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -644,7 +724,7 @@ func (x *SetMemberRoleRequest) String() string {
 func (*SetMemberRoleRequest) ProtoMessage() {}
 
 func (x *SetMemberRoleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[9]
+	mi := &file_argus_access_v1_access_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -657,7 +737,7 @@ func (x *SetMemberRoleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMemberRoleRequest.ProtoReflect.Descriptor instead.
 func (*SetMemberRoleRequest) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{9}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SetMemberRoleRequest) GetTenant() string {
@@ -691,7 +771,7 @@ type RemoveMemberRequest struct {
 
 func (x *RemoveMemberRequest) Reset() {
 	*x = RemoveMemberRequest{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[10]
+	mi := &file_argus_access_v1_access_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -703,7 +783,7 @@ func (x *RemoveMemberRequest) String() string {
 func (*RemoveMemberRequest) ProtoMessage() {}
 
 func (x *RemoveMemberRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[10]
+	mi := &file_argus_access_v1_access_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -716,7 +796,7 @@ func (x *RemoveMemberRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveMemberRequest.ProtoReflect.Descriptor instead.
 func (*RemoveMemberRequest) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{10}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *RemoveMemberRequest) GetTenant() string {
@@ -741,7 +821,7 @@ type RemoveMemberResponse struct {
 
 func (x *RemoveMemberResponse) Reset() {
 	*x = RemoveMemberResponse{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[11]
+	mi := &file_argus_access_v1_access_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -753,7 +833,7 @@ func (x *RemoveMemberResponse) String() string {
 func (*RemoveMemberResponse) ProtoMessage() {}
 
 func (x *RemoveMemberResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[11]
+	mi := &file_argus_access_v1_access_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -766,7 +846,7 @@ func (x *RemoveMemberResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveMemberResponse.ProtoReflect.Descriptor instead.
 func (*RemoveMemberResponse) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{11}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{13}
 }
 
 // Team is a named group of members of one workspace.
@@ -783,7 +863,7 @@ type Team struct {
 
 func (x *Team) Reset() {
 	*x = Team{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[12]
+	mi := &file_argus_access_v1_access_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -795,7 +875,7 @@ func (x *Team) String() string {
 func (*Team) ProtoMessage() {}
 
 func (x *Team) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[12]
+	mi := &file_argus_access_v1_access_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -808,7 +888,7 @@ func (x *Team) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Team.ProtoReflect.Descriptor instead.
 func (*Team) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{12}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *Team) GetId() string {
@@ -855,7 +935,7 @@ type ListTeamsRequest struct {
 
 func (x *ListTeamsRequest) Reset() {
 	*x = ListTeamsRequest{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[13]
+	mi := &file_argus_access_v1_access_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -867,7 +947,7 @@ func (x *ListTeamsRequest) String() string {
 func (*ListTeamsRequest) ProtoMessage() {}
 
 func (x *ListTeamsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[13]
+	mi := &file_argus_access_v1_access_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -880,7 +960,7 @@ func (x *ListTeamsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTeamsRequest.ProtoReflect.Descriptor instead.
 func (*ListTeamsRequest) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{13}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ListTeamsRequest) GetTenant() string {
@@ -899,7 +979,7 @@ type ListTeamsResponse struct {
 
 func (x *ListTeamsResponse) Reset() {
 	*x = ListTeamsResponse{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[14]
+	mi := &file_argus_access_v1_access_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -911,7 +991,7 @@ func (x *ListTeamsResponse) String() string {
 func (*ListTeamsResponse) ProtoMessage() {}
 
 func (x *ListTeamsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[14]
+	mi := &file_argus_access_v1_access_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -924,7 +1004,7 @@ func (x *ListTeamsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTeamsResponse.ProtoReflect.Descriptor instead.
 func (*ListTeamsResponse) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{14}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListTeamsResponse) GetTeams() []*Team {
@@ -946,7 +1026,7 @@ type CreateTeamRequest struct {
 
 func (x *CreateTeamRequest) Reset() {
 	*x = CreateTeamRequest{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[15]
+	mi := &file_argus_access_v1_access_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -958,7 +1038,7 @@ func (x *CreateTeamRequest) String() string {
 func (*CreateTeamRequest) ProtoMessage() {}
 
 func (x *CreateTeamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[15]
+	mi := &file_argus_access_v1_access_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -971,7 +1051,7 @@ func (x *CreateTeamRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTeamRequest.ProtoReflect.Descriptor instead.
 func (*CreateTeamRequest) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{15}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *CreateTeamRequest) GetTenant() string {
@@ -1014,7 +1094,7 @@ type UpdateTeamRequest struct {
 
 func (x *UpdateTeamRequest) Reset() {
 	*x = UpdateTeamRequest{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[16]
+	mi := &file_argus_access_v1_access_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1026,7 +1106,7 @@ func (x *UpdateTeamRequest) String() string {
 func (*UpdateTeamRequest) ProtoMessage() {}
 
 func (x *UpdateTeamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[16]
+	mi := &file_argus_access_v1_access_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1039,7 +1119,7 @@ func (x *UpdateTeamRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateTeamRequest.ProtoReflect.Descriptor instead.
 func (*UpdateTeamRequest) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{16}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *UpdateTeamRequest) GetTenant() string {
@@ -1080,7 +1160,7 @@ type DeleteTeamRequest struct {
 
 func (x *DeleteTeamRequest) Reset() {
 	*x = DeleteTeamRequest{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[17]
+	mi := &file_argus_access_v1_access_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1092,7 +1172,7 @@ func (x *DeleteTeamRequest) String() string {
 func (*DeleteTeamRequest) ProtoMessage() {}
 
 func (x *DeleteTeamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[17]
+	mi := &file_argus_access_v1_access_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1105,7 +1185,7 @@ func (x *DeleteTeamRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteTeamRequest.ProtoReflect.Descriptor instead.
 func (*DeleteTeamRequest) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{17}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *DeleteTeamRequest) GetTenant() string {
@@ -1130,7 +1210,7 @@ type DeleteTeamResponse struct {
 
 func (x *DeleteTeamResponse) Reset() {
 	*x = DeleteTeamResponse{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[18]
+	mi := &file_argus_access_v1_access_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1142,7 +1222,7 @@ func (x *DeleteTeamResponse) String() string {
 func (*DeleteTeamResponse) ProtoMessage() {}
 
 func (x *DeleteTeamResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[18]
+	mi := &file_argus_access_v1_access_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1155,7 +1235,7 @@ func (x *DeleteTeamResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteTeamResponse.ProtoReflect.Descriptor instead.
 func (*DeleteTeamResponse) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{18}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{20}
 }
 
 type SetTeamMembersRequest struct {
@@ -1170,7 +1250,7 @@ type SetTeamMembersRequest struct {
 
 func (x *SetTeamMembersRequest) Reset() {
 	*x = SetTeamMembersRequest{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[19]
+	mi := &file_argus_access_v1_access_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1182,7 +1262,7 @@ func (x *SetTeamMembersRequest) String() string {
 func (*SetTeamMembersRequest) ProtoMessage() {}
 
 func (x *SetTeamMembersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[19]
+	mi := &file_argus_access_v1_access_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1195,7 +1275,7 @@ func (x *SetTeamMembersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetTeamMembersRequest.ProtoReflect.Descriptor instead.
 func (*SetTeamMembersRequest) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{19}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *SetTeamMembersRequest) GetTenant() string {
@@ -1238,7 +1318,7 @@ type Namespace struct {
 
 func (x *Namespace) Reset() {
 	*x = Namespace{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[20]
+	mi := &file_argus_access_v1_access_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1250,7 +1330,7 @@ func (x *Namespace) String() string {
 func (*Namespace) ProtoMessage() {}
 
 func (x *Namespace) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[20]
+	mi := &file_argus_access_v1_access_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1263,7 +1343,7 @@ func (x *Namespace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Namespace.ProtoReflect.Descriptor instead.
 func (*Namespace) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{20}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *Namespace) GetName() string {
@@ -1296,7 +1376,7 @@ type ListNamespacesRequest struct {
 
 func (x *ListNamespacesRequest) Reset() {
 	*x = ListNamespacesRequest{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[21]
+	mi := &file_argus_access_v1_access_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1308,7 +1388,7 @@ func (x *ListNamespacesRequest) String() string {
 func (*ListNamespacesRequest) ProtoMessage() {}
 
 func (x *ListNamespacesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[21]
+	mi := &file_argus_access_v1_access_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1321,7 +1401,7 @@ func (x *ListNamespacesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNamespacesRequest.ProtoReflect.Descriptor instead.
 func (*ListNamespacesRequest) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{21}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ListNamespacesRequest) GetTenant() string {
@@ -1340,7 +1420,7 @@ type ListNamespacesResponse struct {
 
 func (x *ListNamespacesResponse) Reset() {
 	*x = ListNamespacesResponse{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[22]
+	mi := &file_argus_access_v1_access_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1352,7 +1432,7 @@ func (x *ListNamespacesResponse) String() string {
 func (*ListNamespacesResponse) ProtoMessage() {}
 
 func (x *ListNamespacesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[22]
+	mi := &file_argus_access_v1_access_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1365,7 +1445,7 @@ func (x *ListNamespacesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNamespacesResponse.ProtoReflect.Descriptor instead.
 func (*ListNamespacesResponse) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{22}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListNamespacesResponse) GetNamespaces() []*Namespace {
@@ -1386,7 +1466,7 @@ type CreateNamespaceRequest struct {
 
 func (x *CreateNamespaceRequest) Reset() {
 	*x = CreateNamespaceRequest{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[23]
+	mi := &file_argus_access_v1_access_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1398,7 +1478,7 @@ func (x *CreateNamespaceRequest) String() string {
 func (*CreateNamespaceRequest) ProtoMessage() {}
 
 func (x *CreateNamespaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[23]
+	mi := &file_argus_access_v1_access_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1411,7 +1491,7 @@ func (x *CreateNamespaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateNamespaceRequest.ProtoReflect.Descriptor instead.
 func (*CreateNamespaceRequest) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{23}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *CreateNamespaceRequest) GetTenant() string {
@@ -1449,7 +1529,7 @@ type Action struct {
 
 func (x *Action) Reset() {
 	*x = Action{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[24]
+	mi := &file_argus_access_v1_access_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1461,7 +1541,7 @@ func (x *Action) String() string {
 func (*Action) ProtoMessage() {}
 
 func (x *Action) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[24]
+	mi := &file_argus_access_v1_access_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1474,7 +1554,7 @@ func (x *Action) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Action.ProtoReflect.Descriptor instead.
 func (*Action) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{24}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *Action) GetId() string {
@@ -1528,7 +1608,7 @@ type Role struct {
 
 func (x *Role) Reset() {
 	*x = Role{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[25]
+	mi := &file_argus_access_v1_access_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1540,7 +1620,7 @@ func (x *Role) String() string {
 func (*Role) ProtoMessage() {}
 
 func (x *Role) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[25]
+	mi := &file_argus_access_v1_access_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1553,7 +1633,7 @@ func (x *Role) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Role.ProtoReflect.Descriptor instead.
 func (*Role) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{25}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *Role) GetId() string {
@@ -1614,7 +1694,7 @@ type ListRolesRequest struct {
 
 func (x *ListRolesRequest) Reset() {
 	*x = ListRolesRequest{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[26]
+	mi := &file_argus_access_v1_access_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1626,7 +1706,7 @@ func (x *ListRolesRequest) String() string {
 func (*ListRolesRequest) ProtoMessage() {}
 
 func (x *ListRolesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[26]
+	mi := &file_argus_access_v1_access_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1639,7 +1719,7 @@ func (x *ListRolesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRolesRequest.ProtoReflect.Descriptor instead.
 func (*ListRolesRequest) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{26}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ListRolesRequest) GetTenant() string {
@@ -1659,7 +1739,7 @@ type ListRolesResponse struct {
 
 func (x *ListRolesResponse) Reset() {
 	*x = ListRolesResponse{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[27]
+	mi := &file_argus_access_v1_access_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1671,7 +1751,7 @@ func (x *ListRolesResponse) String() string {
 func (*ListRolesResponse) ProtoMessage() {}
 
 func (x *ListRolesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[27]
+	mi := &file_argus_access_v1_access_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1684,7 +1764,7 @@ func (x *ListRolesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRolesResponse.ProtoReflect.Descriptor instead.
 func (*ListRolesResponse) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{27}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ListRolesResponse) GetRoles() []*Role {
@@ -1713,7 +1793,7 @@ type CreateRoleRequest struct {
 
 func (x *CreateRoleRequest) Reset() {
 	*x = CreateRoleRequest{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[28]
+	mi := &file_argus_access_v1_access_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1725,7 +1805,7 @@ func (x *CreateRoleRequest) String() string {
 func (*CreateRoleRequest) ProtoMessage() {}
 
 func (x *CreateRoleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[28]
+	mi := &file_argus_access_v1_access_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1738,7 +1818,7 @@ func (x *CreateRoleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRoleRequest.ProtoReflect.Descriptor instead.
 func (*CreateRoleRequest) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{28}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *CreateRoleRequest) GetTenant() string {
@@ -1782,7 +1862,7 @@ type UpdateRoleRequest struct {
 
 func (x *UpdateRoleRequest) Reset() {
 	*x = UpdateRoleRequest{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[29]
+	mi := &file_argus_access_v1_access_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1794,7 +1874,7 @@ func (x *UpdateRoleRequest) String() string {
 func (*UpdateRoleRequest) ProtoMessage() {}
 
 func (x *UpdateRoleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[29]
+	mi := &file_argus_access_v1_access_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1807,7 +1887,7 @@ func (x *UpdateRoleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRoleRequest.ProtoReflect.Descriptor instead.
 func (*UpdateRoleRequest) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{29}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *UpdateRoleRequest) GetTenant() string {
@@ -1855,7 +1935,7 @@ type DeleteRoleRequest struct {
 
 func (x *DeleteRoleRequest) Reset() {
 	*x = DeleteRoleRequest{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[30]
+	mi := &file_argus_access_v1_access_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1867,7 +1947,7 @@ func (x *DeleteRoleRequest) String() string {
 func (*DeleteRoleRequest) ProtoMessage() {}
 
 func (x *DeleteRoleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[30]
+	mi := &file_argus_access_v1_access_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1880,7 +1960,7 @@ func (x *DeleteRoleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRoleRequest.ProtoReflect.Descriptor instead.
 func (*DeleteRoleRequest) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{30}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *DeleteRoleRequest) GetTenant() string {
@@ -1905,7 +1985,7 @@ type DeleteRoleResponse struct {
 
 func (x *DeleteRoleResponse) Reset() {
 	*x = DeleteRoleResponse{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[31]
+	mi := &file_argus_access_v1_access_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1917,7 +1997,7 @@ func (x *DeleteRoleResponse) String() string {
 func (*DeleteRoleResponse) ProtoMessage() {}
 
 func (x *DeleteRoleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[31]
+	mi := &file_argus_access_v1_access_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1930,7 +2010,7 @@ func (x *DeleteRoleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRoleResponse.ProtoReflect.Descriptor instead.
 func (*DeleteRoleResponse) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{31}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{33}
 }
 
 // Subject is who a grant is for.
@@ -1944,7 +2024,7 @@ type Subject struct {
 
 func (x *Subject) Reset() {
 	*x = Subject{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[32]
+	mi := &file_argus_access_v1_access_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1956,7 +2036,7 @@ func (x *Subject) String() string {
 func (*Subject) ProtoMessage() {}
 
 func (x *Subject) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[32]
+	mi := &file_argus_access_v1_access_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1969,7 +2049,7 @@ func (x *Subject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Subject.ProtoReflect.Descriptor instead.
 func (*Subject) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{32}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *Subject) GetKind() string {
@@ -2002,7 +2082,7 @@ type GrantRecord struct {
 
 func (x *GrantRecord) Reset() {
 	*x = GrantRecord{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[33]
+	mi := &file_argus_access_v1_access_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2014,7 +2094,7 @@ func (x *GrantRecord) String() string {
 func (*GrantRecord) ProtoMessage() {}
 
 func (x *GrantRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[33]
+	mi := &file_argus_access_v1_access_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2027,7 +2107,7 @@ func (x *GrantRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrantRecord.ProtoReflect.Descriptor instead.
 func (*GrantRecord) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{33}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *GrantRecord) GetId() string {
@@ -2090,7 +2170,7 @@ type ListGrantsRequest struct {
 
 func (x *ListGrantsRequest) Reset() {
 	*x = ListGrantsRequest{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[34]
+	mi := &file_argus_access_v1_access_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2102,7 +2182,7 @@ func (x *ListGrantsRequest) String() string {
 func (*ListGrantsRequest) ProtoMessage() {}
 
 func (x *ListGrantsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[34]
+	mi := &file_argus_access_v1_access_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2115,7 +2195,7 @@ func (x *ListGrantsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGrantsRequest.ProtoReflect.Descriptor instead.
 func (*ListGrantsRequest) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{34}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ListGrantsRequest) GetTenant() string {
@@ -2148,7 +2228,7 @@ type ListGrantsResponse struct {
 
 func (x *ListGrantsResponse) Reset() {
 	*x = ListGrantsResponse{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[35]
+	mi := &file_argus_access_v1_access_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2160,7 +2240,7 @@ func (x *ListGrantsResponse) String() string {
 func (*ListGrantsResponse) ProtoMessage() {}
 
 func (x *ListGrantsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[35]
+	mi := &file_argus_access_v1_access_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2173,7 +2253,7 @@ func (x *ListGrantsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGrantsResponse.ProtoReflect.Descriptor instead.
 func (*ListGrantsResponse) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{35}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ListGrantsResponse) GetGrants() []*GrantRecord {
@@ -2195,7 +2275,7 @@ type GrantRequest struct {
 
 func (x *GrantRequest) Reset() {
 	*x = GrantRequest{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[36]
+	mi := &file_argus_access_v1_access_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2207,7 +2287,7 @@ func (x *GrantRequest) String() string {
 func (*GrantRequest) ProtoMessage() {}
 
 func (x *GrantRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[36]
+	mi := &file_argus_access_v1_access_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2220,7 +2300,7 @@ func (x *GrantRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrantRequest.ProtoReflect.Descriptor instead.
 func (*GrantRequest) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{36}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *GrantRequest) GetTenant() string {
@@ -2261,7 +2341,7 @@ type RevokeRequest struct {
 
 func (x *RevokeRequest) Reset() {
 	*x = RevokeRequest{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[37]
+	mi := &file_argus_access_v1_access_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2273,7 +2353,7 @@ func (x *RevokeRequest) String() string {
 func (*RevokeRequest) ProtoMessage() {}
 
 func (x *RevokeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[37]
+	mi := &file_argus_access_v1_access_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2286,7 +2366,7 @@ func (x *RevokeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeRequest.ProtoReflect.Descriptor instead.
 func (*RevokeRequest) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{37}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *RevokeRequest) GetTenant() string {
@@ -2311,7 +2391,7 @@ type RevokeResponse struct {
 
 func (x *RevokeResponse) Reset() {
 	*x = RevokeResponse{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[38]
+	mi := &file_argus_access_v1_access_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2323,7 +2403,7 @@ func (x *RevokeResponse) String() string {
 func (*RevokeResponse) ProtoMessage() {}
 
 func (x *RevokeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[38]
+	mi := &file_argus_access_v1_access_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2336,7 +2416,7 @@ func (x *RevokeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeResponse.ProtoReflect.Descriptor instead.
 func (*RevokeResponse) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{38}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{40}
 }
 
 type EffectiveRequest struct {
@@ -2349,7 +2429,7 @@ type EffectiveRequest struct {
 
 func (x *EffectiveRequest) Reset() {
 	*x = EffectiveRequest{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[39]
+	mi := &file_argus_access_v1_access_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2361,7 +2441,7 @@ func (x *EffectiveRequest) String() string {
 func (*EffectiveRequest) ProtoMessage() {}
 
 func (x *EffectiveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[39]
+	mi := &file_argus_access_v1_access_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2374,7 +2454,7 @@ func (x *EffectiveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EffectiveRequest.ProtoReflect.Descriptor instead.
 func (*EffectiveRequest) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{39}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *EffectiveRequest) GetTenant() string {
@@ -2404,7 +2484,7 @@ type EffectiveCell struct {
 
 func (x *EffectiveCell) Reset() {
 	*x = EffectiveCell{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[40]
+	mi := &file_argus_access_v1_access_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2416,7 +2496,7 @@ func (x *EffectiveCell) String() string {
 func (*EffectiveCell) ProtoMessage() {}
 
 func (x *EffectiveCell) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[40]
+	mi := &file_argus_access_v1_access_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2429,7 +2509,7 @@ func (x *EffectiveCell) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EffectiveCell.ProtoReflect.Descriptor instead.
 func (*EffectiveCell) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{40}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *EffectiveCell) GetNamespace() string {
@@ -2469,7 +2549,7 @@ type EffectiveResponse struct {
 
 func (x *EffectiveResponse) Reset() {
 	*x = EffectiveResponse{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[41]
+	mi := &file_argus_access_v1_access_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2481,7 +2561,7 @@ func (x *EffectiveResponse) String() string {
 func (*EffectiveResponse) ProtoMessage() {}
 
 func (x *EffectiveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[41]
+	mi := &file_argus_access_v1_access_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2494,7 +2574,7 @@ func (x *EffectiveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EffectiveResponse.ProtoReflect.Descriptor instead.
 func (*EffectiveResponse) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{41}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *EffectiveResponse) GetCells() []*EffectiveCell {
@@ -2515,7 +2595,7 @@ type NamespaceGrant struct {
 
 func (x *NamespaceGrant) Reset() {
 	*x = NamespaceGrant{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[42]
+	mi := &file_argus_access_v1_access_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2527,7 +2607,7 @@ func (x *NamespaceGrant) String() string {
 func (*NamespaceGrant) ProtoMessage() {}
 
 func (x *NamespaceGrant) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[42]
+	mi := &file_argus_access_v1_access_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2540,7 +2620,7 @@ func (x *NamespaceGrant) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NamespaceGrant.ProtoReflect.Descriptor instead.
 func (*NamespaceGrant) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{42}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *NamespaceGrant) GetNamespace() string {
@@ -2582,7 +2662,7 @@ type Invite struct {
 
 func (x *Invite) Reset() {
 	*x = Invite{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[43]
+	mi := &file_argus_access_v1_access_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2594,7 +2674,7 @@ func (x *Invite) String() string {
 func (*Invite) ProtoMessage() {}
 
 func (x *Invite) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[43]
+	mi := &file_argus_access_v1_access_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2607,7 +2687,7 @@ func (x *Invite) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Invite.ProtoReflect.Descriptor instead.
 func (*Invite) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{43}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *Invite) GetId() string {
@@ -2737,7 +2817,7 @@ type CreateInviteRequest struct {
 
 func (x *CreateInviteRequest) Reset() {
 	*x = CreateInviteRequest{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[44]
+	mi := &file_argus_access_v1_access_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2749,7 +2829,7 @@ func (x *CreateInviteRequest) String() string {
 func (*CreateInviteRequest) ProtoMessage() {}
 
 func (x *CreateInviteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[44]
+	mi := &file_argus_access_v1_access_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2762,7 +2842,7 @@ func (x *CreateInviteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateInviteRequest.ProtoReflect.Descriptor instead.
 func (*CreateInviteRequest) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{44}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *CreateInviteRequest) GetTenant() string {
@@ -2824,7 +2904,7 @@ type ListSentInvitesRequest struct {
 
 func (x *ListSentInvitesRequest) Reset() {
 	*x = ListSentInvitesRequest{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[45]
+	mi := &file_argus_access_v1_access_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2836,7 +2916,7 @@ func (x *ListSentInvitesRequest) String() string {
 func (*ListSentInvitesRequest) ProtoMessage() {}
 
 func (x *ListSentInvitesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[45]
+	mi := &file_argus_access_v1_access_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2849,7 +2929,7 @@ func (x *ListSentInvitesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSentInvitesRequest.ProtoReflect.Descriptor instead.
 func (*ListSentInvitesRequest) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{45}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *ListSentInvitesRequest) GetTenant() string {
@@ -2875,7 +2955,7 @@ type ListMyInvitesRequest struct {
 
 func (x *ListMyInvitesRequest) Reset() {
 	*x = ListMyInvitesRequest{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[46]
+	mi := &file_argus_access_v1_access_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2887,7 +2967,7 @@ func (x *ListMyInvitesRequest) String() string {
 func (*ListMyInvitesRequest) ProtoMessage() {}
 
 func (x *ListMyInvitesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[46]
+	mi := &file_argus_access_v1_access_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2900,7 +2980,7 @@ func (x *ListMyInvitesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyInvitesRequest.ProtoReflect.Descriptor instead.
 func (*ListMyInvitesRequest) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{46}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *ListMyInvitesRequest) GetIncludeDecided() bool {
@@ -2919,7 +2999,7 @@ type ListInvitesResponse struct {
 
 func (x *ListInvitesResponse) Reset() {
 	*x = ListInvitesResponse{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[47]
+	mi := &file_argus_access_v1_access_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2931,7 +3011,7 @@ func (x *ListInvitesResponse) String() string {
 func (*ListInvitesResponse) ProtoMessage() {}
 
 func (x *ListInvitesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[47]
+	mi := &file_argus_access_v1_access_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2944,7 +3024,7 @@ func (x *ListInvitesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListInvitesResponse.ProtoReflect.Descriptor instead.
 func (*ListInvitesResponse) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{47}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *ListInvitesResponse) GetInvites() []*Invite {
@@ -2964,7 +3044,7 @@ type InviteRef struct {
 
 func (x *InviteRef) Reset() {
 	*x = InviteRef{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[48]
+	mi := &file_argus_access_v1_access_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2976,7 +3056,7 @@ func (x *InviteRef) String() string {
 func (*InviteRef) ProtoMessage() {}
 
 func (x *InviteRef) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[48]
+	mi := &file_argus_access_v1_access_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2989,7 +3069,7 @@ func (x *InviteRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InviteRef.ProtoReflect.Descriptor instead.
 func (*InviteRef) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{48}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *InviteRef) GetTenant() string {
@@ -3023,7 +3103,7 @@ type AuditEvent struct {
 
 func (x *AuditEvent) Reset() {
 	*x = AuditEvent{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[49]
+	mi := &file_argus_access_v1_access_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3035,7 +3115,7 @@ func (x *AuditEvent) String() string {
 func (*AuditEvent) ProtoMessage() {}
 
 func (x *AuditEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[49]
+	mi := &file_argus_access_v1_access_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3048,7 +3128,7 @@ func (x *AuditEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuditEvent.ProtoReflect.Descriptor instead.
 func (*AuditEvent) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{49}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *AuditEvent) GetId() int64 {
@@ -3120,7 +3200,7 @@ type ListAuditRequest struct {
 
 func (x *ListAuditRequest) Reset() {
 	*x = ListAuditRequest{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[50]
+	mi := &file_argus_access_v1_access_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3132,7 +3212,7 @@ func (x *ListAuditRequest) String() string {
 func (*ListAuditRequest) ProtoMessage() {}
 
 func (x *ListAuditRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[50]
+	mi := &file_argus_access_v1_access_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3145,7 +3225,7 @@ func (x *ListAuditRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAuditRequest.ProtoReflect.Descriptor instead.
 func (*ListAuditRequest) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{50}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *ListAuditRequest) GetTenant() string {
@@ -3193,7 +3273,7 @@ type ListAuditResponse struct {
 
 func (x *ListAuditResponse) Reset() {
 	*x = ListAuditResponse{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[51]
+	mi := &file_argus_access_v1_access_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3205,7 +3285,7 @@ func (x *ListAuditResponse) String() string {
 func (*ListAuditResponse) ProtoMessage() {}
 
 func (x *ListAuditResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[51]
+	mi := &file_argus_access_v1_access_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3218,7 +3298,7 @@ func (x *ListAuditResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAuditResponse.ProtoReflect.Descriptor instead.
 func (*ListAuditResponse) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{51}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ListAuditResponse) GetEvents() []*AuditEvent {
@@ -3247,7 +3327,7 @@ type CheckRequest struct {
 
 func (x *CheckRequest) Reset() {
 	*x = CheckRequest{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[52]
+	mi := &file_argus_access_v1_access_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3259,7 +3339,7 @@ func (x *CheckRequest) String() string {
 func (*CheckRequest) ProtoMessage() {}
 
 func (x *CheckRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[52]
+	mi := &file_argus_access_v1_access_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3272,7 +3352,7 @@ func (x *CheckRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckRequest.ProtoReflect.Descriptor instead.
 func (*CheckRequest) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{52}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *CheckRequest) GetUserId() string {
@@ -3314,7 +3394,7 @@ type CheckResponse struct {
 
 func (x *CheckResponse) Reset() {
 	*x = CheckResponse{}
-	mi := &file_argus_access_v1_access_proto_msgTypes[53]
+	mi := &file_argus_access_v1_access_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3326,7 +3406,7 @@ func (x *CheckResponse) String() string {
 func (*CheckResponse) ProtoMessage() {}
 
 func (x *CheckResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_argus_access_v1_access_proto_msgTypes[53]
+	mi := &file_argus_access_v1_access_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3339,7 +3419,7 @@ func (x *CheckResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckResponse.ProtoReflect.Descriptor instead.
 func (*CheckResponse) Descriptor() ([]byte, []int) {
-	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{53}
+	return file_argus_access_v1_access_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *CheckResponse) GetAllowed() bool {
@@ -3390,7 +3470,10 @@ const file_argus_access_v1_access_proto_rawDesc = "" +
 	"workspaces\x18\x02 \x03(\v2\x1a.argus.access.v1.WorkspaceR\n" +
 	"workspaces\x12'\n" +
 	"\x0fpending_invites\x18\x03 \x01(\x05R\x0ependingInvites\x120\n" +
-	"\x14can_create_workspace\x18\x04 \x01(\bR\x12canCreateWorkspace\"<\n" +
+	"\x14can_create_workspace\x18\x04 \x01(\bR\x12canCreateWorkspace\"\x0f\n" +
+	"\rWhoAmIRequest\"$\n" +
+	"\x0eWhoAmIResponse\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\"<\n" +
 	"\x16CreateWorkspaceRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"D\n" +
@@ -3618,9 +3701,10 @@ const file_argus_access_v1_access_proto_rawDesc = "" +
 	"\x15INVITE_STATE_ACCEPTED\x10\x02\x12\x19\n" +
 	"\x15INVITE_STATE_REJECTED\x10\x03\x12\x18\n" +
 	"\x14INVITE_STATE_REVOKED\x10\x04\x12\x18\n" +
-	"\x14INVITE_STATE_EXPIRED\x10\x052\xc2\x12\n" +
+	"\x14INVITE_STATE_EXPIRED\x10\x052\x8d\x13\n" +
 	"\rAccessService\x12=\n" +
-	"\x02Me\x12\x1a.argus.access.v1.MeRequest\x1a\x1b.argus.access.v1.MeResponse\x12V\n" +
+	"\x02Me\x12\x1a.argus.access.v1.MeRequest\x1a\x1b.argus.access.v1.MeResponse\x12I\n" +
+	"\x06WhoAmI\x12\x1e.argus.access.v1.WhoAmIRequest\x1a\x1f.argus.access.v1.WhoAmIResponse\x12V\n" +
 	"\x0fCreateWorkspace\x12'.argus.access.v1.CreateWorkspaceRequest\x1a\x1a.argus.access.v1.Workspace\x12V\n" +
 	"\x0fRenameWorkspace\x12'.argus.access.v1.RenameWorkspaceRequest\x1a\x1a.argus.access.v1.Workspace\x12X\n" +
 	"\vListMembers\x12#.argus.access.v1.ListMembersRequest\x1a$.argus.access.v1.ListMembersResponse\x12O\n" +
@@ -3670,157 +3754,161 @@ func file_argus_access_v1_access_proto_rawDescGZIP() []byte {
 }
 
 var file_argus_access_v1_access_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_argus_access_v1_access_proto_msgTypes = make([]protoimpl.MessageInfo, 54)
+var file_argus_access_v1_access_proto_msgTypes = make([]protoimpl.MessageInfo, 56)
 var file_argus_access_v1_access_proto_goTypes = []any{
 	(InviteState)(0),               // 0: argus.access.v1.InviteState
 	(*User)(nil),                   // 1: argus.access.v1.User
 	(*Workspace)(nil),              // 2: argus.access.v1.Workspace
 	(*MeRequest)(nil),              // 3: argus.access.v1.MeRequest
 	(*MeResponse)(nil),             // 4: argus.access.v1.MeResponse
-	(*CreateWorkspaceRequest)(nil), // 5: argus.access.v1.CreateWorkspaceRequest
-	(*RenameWorkspaceRequest)(nil), // 6: argus.access.v1.RenameWorkspaceRequest
-	(*Member)(nil),                 // 7: argus.access.v1.Member
-	(*ListMembersRequest)(nil),     // 8: argus.access.v1.ListMembersRequest
-	(*ListMembersResponse)(nil),    // 9: argus.access.v1.ListMembersResponse
-	(*SetMemberRoleRequest)(nil),   // 10: argus.access.v1.SetMemberRoleRequest
-	(*RemoveMemberRequest)(nil),    // 11: argus.access.v1.RemoveMemberRequest
-	(*RemoveMemberResponse)(nil),   // 12: argus.access.v1.RemoveMemberResponse
-	(*Team)(nil),                   // 13: argus.access.v1.Team
-	(*ListTeamsRequest)(nil),       // 14: argus.access.v1.ListTeamsRequest
-	(*ListTeamsResponse)(nil),      // 15: argus.access.v1.ListTeamsResponse
-	(*CreateTeamRequest)(nil),      // 16: argus.access.v1.CreateTeamRequest
-	(*UpdateTeamRequest)(nil),      // 17: argus.access.v1.UpdateTeamRequest
-	(*DeleteTeamRequest)(nil),      // 18: argus.access.v1.DeleteTeamRequest
-	(*DeleteTeamResponse)(nil),     // 19: argus.access.v1.DeleteTeamResponse
-	(*SetTeamMembersRequest)(nil),  // 20: argus.access.v1.SetTeamMembersRequest
-	(*Namespace)(nil),              // 21: argus.access.v1.Namespace
-	(*ListNamespacesRequest)(nil),  // 22: argus.access.v1.ListNamespacesRequest
-	(*ListNamespacesResponse)(nil), // 23: argus.access.v1.ListNamespacesResponse
-	(*CreateNamespaceRequest)(nil), // 24: argus.access.v1.CreateNamespaceRequest
-	(*Action)(nil),                 // 25: argus.access.v1.Action
-	(*Role)(nil),                   // 26: argus.access.v1.Role
-	(*ListRolesRequest)(nil),       // 27: argus.access.v1.ListRolesRequest
-	(*ListRolesResponse)(nil),      // 28: argus.access.v1.ListRolesResponse
-	(*CreateRoleRequest)(nil),      // 29: argus.access.v1.CreateRoleRequest
-	(*UpdateRoleRequest)(nil),      // 30: argus.access.v1.UpdateRoleRequest
-	(*DeleteRoleRequest)(nil),      // 31: argus.access.v1.DeleteRoleRequest
-	(*DeleteRoleResponse)(nil),     // 32: argus.access.v1.DeleteRoleResponse
-	(*Subject)(nil),                // 33: argus.access.v1.Subject
-	(*GrantRecord)(nil),            // 34: argus.access.v1.GrantRecord
-	(*ListGrantsRequest)(nil),      // 35: argus.access.v1.ListGrantsRequest
-	(*ListGrantsResponse)(nil),     // 36: argus.access.v1.ListGrantsResponse
-	(*GrantRequest)(nil),           // 37: argus.access.v1.GrantRequest
-	(*RevokeRequest)(nil),          // 38: argus.access.v1.RevokeRequest
-	(*RevokeResponse)(nil),         // 39: argus.access.v1.RevokeResponse
-	(*EffectiveRequest)(nil),       // 40: argus.access.v1.EffectiveRequest
-	(*EffectiveCell)(nil),          // 41: argus.access.v1.EffectiveCell
-	(*EffectiveResponse)(nil),      // 42: argus.access.v1.EffectiveResponse
-	(*NamespaceGrant)(nil),         // 43: argus.access.v1.NamespaceGrant
-	(*Invite)(nil),                 // 44: argus.access.v1.Invite
-	(*CreateInviteRequest)(nil),    // 45: argus.access.v1.CreateInviteRequest
-	(*ListSentInvitesRequest)(nil), // 46: argus.access.v1.ListSentInvitesRequest
-	(*ListMyInvitesRequest)(nil),   // 47: argus.access.v1.ListMyInvitesRequest
-	(*ListInvitesResponse)(nil),    // 48: argus.access.v1.ListInvitesResponse
-	(*InviteRef)(nil),              // 49: argus.access.v1.InviteRef
-	(*AuditEvent)(nil),             // 50: argus.access.v1.AuditEvent
-	(*ListAuditRequest)(nil),       // 51: argus.access.v1.ListAuditRequest
-	(*ListAuditResponse)(nil),      // 52: argus.access.v1.ListAuditResponse
-	(*CheckRequest)(nil),           // 53: argus.access.v1.CheckRequest
-	(*CheckResponse)(nil),          // 54: argus.access.v1.CheckResponse
-	(*timestamppb.Timestamp)(nil),  // 55: google.protobuf.Timestamp
+	(*WhoAmIRequest)(nil),          // 5: argus.access.v1.WhoAmIRequest
+	(*WhoAmIResponse)(nil),         // 6: argus.access.v1.WhoAmIResponse
+	(*CreateWorkspaceRequest)(nil), // 7: argus.access.v1.CreateWorkspaceRequest
+	(*RenameWorkspaceRequest)(nil), // 8: argus.access.v1.RenameWorkspaceRequest
+	(*Member)(nil),                 // 9: argus.access.v1.Member
+	(*ListMembersRequest)(nil),     // 10: argus.access.v1.ListMembersRequest
+	(*ListMembersResponse)(nil),    // 11: argus.access.v1.ListMembersResponse
+	(*SetMemberRoleRequest)(nil),   // 12: argus.access.v1.SetMemberRoleRequest
+	(*RemoveMemberRequest)(nil),    // 13: argus.access.v1.RemoveMemberRequest
+	(*RemoveMemberResponse)(nil),   // 14: argus.access.v1.RemoveMemberResponse
+	(*Team)(nil),                   // 15: argus.access.v1.Team
+	(*ListTeamsRequest)(nil),       // 16: argus.access.v1.ListTeamsRequest
+	(*ListTeamsResponse)(nil),      // 17: argus.access.v1.ListTeamsResponse
+	(*CreateTeamRequest)(nil),      // 18: argus.access.v1.CreateTeamRequest
+	(*UpdateTeamRequest)(nil),      // 19: argus.access.v1.UpdateTeamRequest
+	(*DeleteTeamRequest)(nil),      // 20: argus.access.v1.DeleteTeamRequest
+	(*DeleteTeamResponse)(nil),     // 21: argus.access.v1.DeleteTeamResponse
+	(*SetTeamMembersRequest)(nil),  // 22: argus.access.v1.SetTeamMembersRequest
+	(*Namespace)(nil),              // 23: argus.access.v1.Namespace
+	(*ListNamespacesRequest)(nil),  // 24: argus.access.v1.ListNamespacesRequest
+	(*ListNamespacesResponse)(nil), // 25: argus.access.v1.ListNamespacesResponse
+	(*CreateNamespaceRequest)(nil), // 26: argus.access.v1.CreateNamespaceRequest
+	(*Action)(nil),                 // 27: argus.access.v1.Action
+	(*Role)(nil),                   // 28: argus.access.v1.Role
+	(*ListRolesRequest)(nil),       // 29: argus.access.v1.ListRolesRequest
+	(*ListRolesResponse)(nil),      // 30: argus.access.v1.ListRolesResponse
+	(*CreateRoleRequest)(nil),      // 31: argus.access.v1.CreateRoleRequest
+	(*UpdateRoleRequest)(nil),      // 32: argus.access.v1.UpdateRoleRequest
+	(*DeleteRoleRequest)(nil),      // 33: argus.access.v1.DeleteRoleRequest
+	(*DeleteRoleResponse)(nil),     // 34: argus.access.v1.DeleteRoleResponse
+	(*Subject)(nil),                // 35: argus.access.v1.Subject
+	(*GrantRecord)(nil),            // 36: argus.access.v1.GrantRecord
+	(*ListGrantsRequest)(nil),      // 37: argus.access.v1.ListGrantsRequest
+	(*ListGrantsResponse)(nil),     // 38: argus.access.v1.ListGrantsResponse
+	(*GrantRequest)(nil),           // 39: argus.access.v1.GrantRequest
+	(*RevokeRequest)(nil),          // 40: argus.access.v1.RevokeRequest
+	(*RevokeResponse)(nil),         // 41: argus.access.v1.RevokeResponse
+	(*EffectiveRequest)(nil),       // 42: argus.access.v1.EffectiveRequest
+	(*EffectiveCell)(nil),          // 43: argus.access.v1.EffectiveCell
+	(*EffectiveResponse)(nil),      // 44: argus.access.v1.EffectiveResponse
+	(*NamespaceGrant)(nil),         // 45: argus.access.v1.NamespaceGrant
+	(*Invite)(nil),                 // 46: argus.access.v1.Invite
+	(*CreateInviteRequest)(nil),    // 47: argus.access.v1.CreateInviteRequest
+	(*ListSentInvitesRequest)(nil), // 48: argus.access.v1.ListSentInvitesRequest
+	(*ListMyInvitesRequest)(nil),   // 49: argus.access.v1.ListMyInvitesRequest
+	(*ListInvitesResponse)(nil),    // 50: argus.access.v1.ListInvitesResponse
+	(*InviteRef)(nil),              // 51: argus.access.v1.InviteRef
+	(*AuditEvent)(nil),             // 52: argus.access.v1.AuditEvent
+	(*ListAuditRequest)(nil),       // 53: argus.access.v1.ListAuditRequest
+	(*ListAuditResponse)(nil),      // 54: argus.access.v1.ListAuditResponse
+	(*CheckRequest)(nil),           // 55: argus.access.v1.CheckRequest
+	(*CheckResponse)(nil),          // 56: argus.access.v1.CheckResponse
+	(*timestamppb.Timestamp)(nil),  // 57: google.protobuf.Timestamp
 }
 var file_argus_access_v1_access_proto_depIdxs = []int32{
-	55, // 0: argus.access.v1.Workspace.created_at:type_name -> google.protobuf.Timestamp
+	57, // 0: argus.access.v1.Workspace.created_at:type_name -> google.protobuf.Timestamp
 	1,  // 1: argus.access.v1.MeResponse.user:type_name -> argus.access.v1.User
 	2,  // 2: argus.access.v1.MeResponse.workspaces:type_name -> argus.access.v1.Workspace
 	1,  // 3: argus.access.v1.Member.user:type_name -> argus.access.v1.User
-	55, // 4: argus.access.v1.Member.joined_at:type_name -> google.protobuf.Timestamp
-	55, // 5: argus.access.v1.Member.last_seen_at:type_name -> google.protobuf.Timestamp
-	7,  // 6: argus.access.v1.ListMembersResponse.members:type_name -> argus.access.v1.Member
-	55, // 7: argus.access.v1.Team.created_at:type_name -> google.protobuf.Timestamp
-	13, // 8: argus.access.v1.ListTeamsResponse.teams:type_name -> argus.access.v1.Team
-	55, // 9: argus.access.v1.Namespace.created_at:type_name -> google.protobuf.Timestamp
-	21, // 10: argus.access.v1.ListNamespacesResponse.namespaces:type_name -> argus.access.v1.Namespace
-	26, // 11: argus.access.v1.ListRolesResponse.roles:type_name -> argus.access.v1.Role
-	25, // 12: argus.access.v1.ListRolesResponse.actions:type_name -> argus.access.v1.Action
-	33, // 13: argus.access.v1.GrantRecord.subject:type_name -> argus.access.v1.Subject
-	55, // 14: argus.access.v1.GrantRecord.created_at:type_name -> google.protobuf.Timestamp
-	33, // 15: argus.access.v1.ListGrantsRequest.subject:type_name -> argus.access.v1.Subject
-	34, // 16: argus.access.v1.ListGrantsResponse.grants:type_name -> argus.access.v1.GrantRecord
-	33, // 17: argus.access.v1.GrantRequest.subject:type_name -> argus.access.v1.Subject
-	41, // 18: argus.access.v1.EffectiveResponse.cells:type_name -> argus.access.v1.EffectiveCell
-	43, // 19: argus.access.v1.Invite.grants:type_name -> argus.access.v1.NamespaceGrant
+	57, // 4: argus.access.v1.Member.joined_at:type_name -> google.protobuf.Timestamp
+	57, // 5: argus.access.v1.Member.last_seen_at:type_name -> google.protobuf.Timestamp
+	9,  // 6: argus.access.v1.ListMembersResponse.members:type_name -> argus.access.v1.Member
+	57, // 7: argus.access.v1.Team.created_at:type_name -> google.protobuf.Timestamp
+	15, // 8: argus.access.v1.ListTeamsResponse.teams:type_name -> argus.access.v1.Team
+	57, // 9: argus.access.v1.Namespace.created_at:type_name -> google.protobuf.Timestamp
+	23, // 10: argus.access.v1.ListNamespacesResponse.namespaces:type_name -> argus.access.v1.Namespace
+	28, // 11: argus.access.v1.ListRolesResponse.roles:type_name -> argus.access.v1.Role
+	27, // 12: argus.access.v1.ListRolesResponse.actions:type_name -> argus.access.v1.Action
+	35, // 13: argus.access.v1.GrantRecord.subject:type_name -> argus.access.v1.Subject
+	57, // 14: argus.access.v1.GrantRecord.created_at:type_name -> google.protobuf.Timestamp
+	35, // 15: argus.access.v1.ListGrantsRequest.subject:type_name -> argus.access.v1.Subject
+	36, // 16: argus.access.v1.ListGrantsResponse.grants:type_name -> argus.access.v1.GrantRecord
+	35, // 17: argus.access.v1.GrantRequest.subject:type_name -> argus.access.v1.Subject
+	43, // 18: argus.access.v1.EffectiveResponse.cells:type_name -> argus.access.v1.EffectiveCell
+	45, // 19: argus.access.v1.Invite.grants:type_name -> argus.access.v1.NamespaceGrant
 	0,  // 20: argus.access.v1.Invite.state:type_name -> argus.access.v1.InviteState
 	1,  // 21: argus.access.v1.Invite.invited_by:type_name -> argus.access.v1.User
-	55, // 22: argus.access.v1.Invite.created_at:type_name -> google.protobuf.Timestamp
-	55, // 23: argus.access.v1.Invite.expires_at:type_name -> google.protobuf.Timestamp
-	55, // 24: argus.access.v1.Invite.decided_at:type_name -> google.protobuf.Timestamp
-	43, // 25: argus.access.v1.CreateInviteRequest.grants:type_name -> argus.access.v1.NamespaceGrant
+	57, // 22: argus.access.v1.Invite.created_at:type_name -> google.protobuf.Timestamp
+	57, // 23: argus.access.v1.Invite.expires_at:type_name -> google.protobuf.Timestamp
+	57, // 24: argus.access.v1.Invite.decided_at:type_name -> google.protobuf.Timestamp
+	45, // 25: argus.access.v1.CreateInviteRequest.grants:type_name -> argus.access.v1.NamespaceGrant
 	0,  // 26: argus.access.v1.ListSentInvitesRequest.state:type_name -> argus.access.v1.InviteState
-	44, // 27: argus.access.v1.ListInvitesResponse.invites:type_name -> argus.access.v1.Invite
-	55, // 28: argus.access.v1.AuditEvent.at:type_name -> google.protobuf.Timestamp
+	46, // 27: argus.access.v1.ListInvitesResponse.invites:type_name -> argus.access.v1.Invite
+	57, // 28: argus.access.v1.AuditEvent.at:type_name -> google.protobuf.Timestamp
 	1,  // 29: argus.access.v1.AuditEvent.actor:type_name -> argus.access.v1.User
-	50, // 30: argus.access.v1.ListAuditResponse.events:type_name -> argus.access.v1.AuditEvent
+	52, // 30: argus.access.v1.ListAuditResponse.events:type_name -> argus.access.v1.AuditEvent
 	3,  // 31: argus.access.v1.AccessService.Me:input_type -> argus.access.v1.MeRequest
-	5,  // 32: argus.access.v1.AccessService.CreateWorkspace:input_type -> argus.access.v1.CreateWorkspaceRequest
-	6,  // 33: argus.access.v1.AccessService.RenameWorkspace:input_type -> argus.access.v1.RenameWorkspaceRequest
-	8,  // 34: argus.access.v1.AccessService.ListMembers:input_type -> argus.access.v1.ListMembersRequest
-	10, // 35: argus.access.v1.AccessService.SetMemberRole:input_type -> argus.access.v1.SetMemberRoleRequest
-	11, // 36: argus.access.v1.AccessService.RemoveMember:input_type -> argus.access.v1.RemoveMemberRequest
-	14, // 37: argus.access.v1.AccessService.ListTeams:input_type -> argus.access.v1.ListTeamsRequest
-	16, // 38: argus.access.v1.AccessService.CreateTeam:input_type -> argus.access.v1.CreateTeamRequest
-	17, // 39: argus.access.v1.AccessService.UpdateTeam:input_type -> argus.access.v1.UpdateTeamRequest
-	18, // 40: argus.access.v1.AccessService.DeleteTeam:input_type -> argus.access.v1.DeleteTeamRequest
-	20, // 41: argus.access.v1.AccessService.SetTeamMembers:input_type -> argus.access.v1.SetTeamMembersRequest
-	22, // 42: argus.access.v1.AccessService.ListNamespaces:input_type -> argus.access.v1.ListNamespacesRequest
-	24, // 43: argus.access.v1.AccessService.CreateNamespace:input_type -> argus.access.v1.CreateNamespaceRequest
-	27, // 44: argus.access.v1.AccessService.ListRoles:input_type -> argus.access.v1.ListRolesRequest
-	29, // 45: argus.access.v1.AccessService.CreateRole:input_type -> argus.access.v1.CreateRoleRequest
-	30, // 46: argus.access.v1.AccessService.UpdateRole:input_type -> argus.access.v1.UpdateRoleRequest
-	31, // 47: argus.access.v1.AccessService.DeleteRole:input_type -> argus.access.v1.DeleteRoleRequest
-	35, // 48: argus.access.v1.AccessService.ListGrants:input_type -> argus.access.v1.ListGrantsRequest
-	37, // 49: argus.access.v1.AccessService.Grant:input_type -> argus.access.v1.GrantRequest
-	38, // 50: argus.access.v1.AccessService.Revoke:input_type -> argus.access.v1.RevokeRequest
-	40, // 51: argus.access.v1.AccessService.Effective:input_type -> argus.access.v1.EffectiveRequest
-	45, // 52: argus.access.v1.AccessService.CreateInvite:input_type -> argus.access.v1.CreateInviteRequest
-	46, // 53: argus.access.v1.AccessService.ListSentInvites:input_type -> argus.access.v1.ListSentInvitesRequest
-	49, // 54: argus.access.v1.AccessService.RevokeInvite:input_type -> argus.access.v1.InviteRef
-	47, // 55: argus.access.v1.AccessService.ListMyInvites:input_type -> argus.access.v1.ListMyInvitesRequest
-	49, // 56: argus.access.v1.AccessService.AcceptInvite:input_type -> argus.access.v1.InviteRef
-	49, // 57: argus.access.v1.AccessService.RejectInvite:input_type -> argus.access.v1.InviteRef
-	51, // 58: argus.access.v1.AccessService.ListAudit:input_type -> argus.access.v1.ListAuditRequest
-	53, // 59: argus.access.v1.AccessService.Check:input_type -> argus.access.v1.CheckRequest
-	4,  // 60: argus.access.v1.AccessService.Me:output_type -> argus.access.v1.MeResponse
-	2,  // 61: argus.access.v1.AccessService.CreateWorkspace:output_type -> argus.access.v1.Workspace
-	2,  // 62: argus.access.v1.AccessService.RenameWorkspace:output_type -> argus.access.v1.Workspace
-	9,  // 63: argus.access.v1.AccessService.ListMembers:output_type -> argus.access.v1.ListMembersResponse
-	7,  // 64: argus.access.v1.AccessService.SetMemberRole:output_type -> argus.access.v1.Member
-	12, // 65: argus.access.v1.AccessService.RemoveMember:output_type -> argus.access.v1.RemoveMemberResponse
-	15, // 66: argus.access.v1.AccessService.ListTeams:output_type -> argus.access.v1.ListTeamsResponse
-	13, // 67: argus.access.v1.AccessService.CreateTeam:output_type -> argus.access.v1.Team
-	13, // 68: argus.access.v1.AccessService.UpdateTeam:output_type -> argus.access.v1.Team
-	19, // 69: argus.access.v1.AccessService.DeleteTeam:output_type -> argus.access.v1.DeleteTeamResponse
-	13, // 70: argus.access.v1.AccessService.SetTeamMembers:output_type -> argus.access.v1.Team
-	23, // 71: argus.access.v1.AccessService.ListNamespaces:output_type -> argus.access.v1.ListNamespacesResponse
-	21, // 72: argus.access.v1.AccessService.CreateNamespace:output_type -> argus.access.v1.Namespace
-	28, // 73: argus.access.v1.AccessService.ListRoles:output_type -> argus.access.v1.ListRolesResponse
-	26, // 74: argus.access.v1.AccessService.CreateRole:output_type -> argus.access.v1.Role
-	26, // 75: argus.access.v1.AccessService.UpdateRole:output_type -> argus.access.v1.Role
-	32, // 76: argus.access.v1.AccessService.DeleteRole:output_type -> argus.access.v1.DeleteRoleResponse
-	36, // 77: argus.access.v1.AccessService.ListGrants:output_type -> argus.access.v1.ListGrantsResponse
-	34, // 78: argus.access.v1.AccessService.Grant:output_type -> argus.access.v1.GrantRecord
-	39, // 79: argus.access.v1.AccessService.Revoke:output_type -> argus.access.v1.RevokeResponse
-	42, // 80: argus.access.v1.AccessService.Effective:output_type -> argus.access.v1.EffectiveResponse
-	44, // 81: argus.access.v1.AccessService.CreateInvite:output_type -> argus.access.v1.Invite
-	48, // 82: argus.access.v1.AccessService.ListSentInvites:output_type -> argus.access.v1.ListInvitesResponse
-	44, // 83: argus.access.v1.AccessService.RevokeInvite:output_type -> argus.access.v1.Invite
-	48, // 84: argus.access.v1.AccessService.ListMyInvites:output_type -> argus.access.v1.ListInvitesResponse
-	44, // 85: argus.access.v1.AccessService.AcceptInvite:output_type -> argus.access.v1.Invite
-	44, // 86: argus.access.v1.AccessService.RejectInvite:output_type -> argus.access.v1.Invite
-	52, // 87: argus.access.v1.AccessService.ListAudit:output_type -> argus.access.v1.ListAuditResponse
-	54, // 88: argus.access.v1.AccessService.Check:output_type -> argus.access.v1.CheckResponse
-	60, // [60:89] is the sub-list for method output_type
-	31, // [31:60] is the sub-list for method input_type
+	5,  // 32: argus.access.v1.AccessService.WhoAmI:input_type -> argus.access.v1.WhoAmIRequest
+	7,  // 33: argus.access.v1.AccessService.CreateWorkspace:input_type -> argus.access.v1.CreateWorkspaceRequest
+	8,  // 34: argus.access.v1.AccessService.RenameWorkspace:input_type -> argus.access.v1.RenameWorkspaceRequest
+	10, // 35: argus.access.v1.AccessService.ListMembers:input_type -> argus.access.v1.ListMembersRequest
+	12, // 36: argus.access.v1.AccessService.SetMemberRole:input_type -> argus.access.v1.SetMemberRoleRequest
+	13, // 37: argus.access.v1.AccessService.RemoveMember:input_type -> argus.access.v1.RemoveMemberRequest
+	16, // 38: argus.access.v1.AccessService.ListTeams:input_type -> argus.access.v1.ListTeamsRequest
+	18, // 39: argus.access.v1.AccessService.CreateTeam:input_type -> argus.access.v1.CreateTeamRequest
+	19, // 40: argus.access.v1.AccessService.UpdateTeam:input_type -> argus.access.v1.UpdateTeamRequest
+	20, // 41: argus.access.v1.AccessService.DeleteTeam:input_type -> argus.access.v1.DeleteTeamRequest
+	22, // 42: argus.access.v1.AccessService.SetTeamMembers:input_type -> argus.access.v1.SetTeamMembersRequest
+	24, // 43: argus.access.v1.AccessService.ListNamespaces:input_type -> argus.access.v1.ListNamespacesRequest
+	26, // 44: argus.access.v1.AccessService.CreateNamespace:input_type -> argus.access.v1.CreateNamespaceRequest
+	29, // 45: argus.access.v1.AccessService.ListRoles:input_type -> argus.access.v1.ListRolesRequest
+	31, // 46: argus.access.v1.AccessService.CreateRole:input_type -> argus.access.v1.CreateRoleRequest
+	32, // 47: argus.access.v1.AccessService.UpdateRole:input_type -> argus.access.v1.UpdateRoleRequest
+	33, // 48: argus.access.v1.AccessService.DeleteRole:input_type -> argus.access.v1.DeleteRoleRequest
+	37, // 49: argus.access.v1.AccessService.ListGrants:input_type -> argus.access.v1.ListGrantsRequest
+	39, // 50: argus.access.v1.AccessService.Grant:input_type -> argus.access.v1.GrantRequest
+	40, // 51: argus.access.v1.AccessService.Revoke:input_type -> argus.access.v1.RevokeRequest
+	42, // 52: argus.access.v1.AccessService.Effective:input_type -> argus.access.v1.EffectiveRequest
+	47, // 53: argus.access.v1.AccessService.CreateInvite:input_type -> argus.access.v1.CreateInviteRequest
+	48, // 54: argus.access.v1.AccessService.ListSentInvites:input_type -> argus.access.v1.ListSentInvitesRequest
+	51, // 55: argus.access.v1.AccessService.RevokeInvite:input_type -> argus.access.v1.InviteRef
+	49, // 56: argus.access.v1.AccessService.ListMyInvites:input_type -> argus.access.v1.ListMyInvitesRequest
+	51, // 57: argus.access.v1.AccessService.AcceptInvite:input_type -> argus.access.v1.InviteRef
+	51, // 58: argus.access.v1.AccessService.RejectInvite:input_type -> argus.access.v1.InviteRef
+	53, // 59: argus.access.v1.AccessService.ListAudit:input_type -> argus.access.v1.ListAuditRequest
+	55, // 60: argus.access.v1.AccessService.Check:input_type -> argus.access.v1.CheckRequest
+	4,  // 61: argus.access.v1.AccessService.Me:output_type -> argus.access.v1.MeResponse
+	6,  // 62: argus.access.v1.AccessService.WhoAmI:output_type -> argus.access.v1.WhoAmIResponse
+	2,  // 63: argus.access.v1.AccessService.CreateWorkspace:output_type -> argus.access.v1.Workspace
+	2,  // 64: argus.access.v1.AccessService.RenameWorkspace:output_type -> argus.access.v1.Workspace
+	11, // 65: argus.access.v1.AccessService.ListMembers:output_type -> argus.access.v1.ListMembersResponse
+	9,  // 66: argus.access.v1.AccessService.SetMemberRole:output_type -> argus.access.v1.Member
+	14, // 67: argus.access.v1.AccessService.RemoveMember:output_type -> argus.access.v1.RemoveMemberResponse
+	17, // 68: argus.access.v1.AccessService.ListTeams:output_type -> argus.access.v1.ListTeamsResponse
+	15, // 69: argus.access.v1.AccessService.CreateTeam:output_type -> argus.access.v1.Team
+	15, // 70: argus.access.v1.AccessService.UpdateTeam:output_type -> argus.access.v1.Team
+	21, // 71: argus.access.v1.AccessService.DeleteTeam:output_type -> argus.access.v1.DeleteTeamResponse
+	15, // 72: argus.access.v1.AccessService.SetTeamMembers:output_type -> argus.access.v1.Team
+	25, // 73: argus.access.v1.AccessService.ListNamespaces:output_type -> argus.access.v1.ListNamespacesResponse
+	23, // 74: argus.access.v1.AccessService.CreateNamespace:output_type -> argus.access.v1.Namespace
+	30, // 75: argus.access.v1.AccessService.ListRoles:output_type -> argus.access.v1.ListRolesResponse
+	28, // 76: argus.access.v1.AccessService.CreateRole:output_type -> argus.access.v1.Role
+	28, // 77: argus.access.v1.AccessService.UpdateRole:output_type -> argus.access.v1.Role
+	34, // 78: argus.access.v1.AccessService.DeleteRole:output_type -> argus.access.v1.DeleteRoleResponse
+	38, // 79: argus.access.v1.AccessService.ListGrants:output_type -> argus.access.v1.ListGrantsResponse
+	36, // 80: argus.access.v1.AccessService.Grant:output_type -> argus.access.v1.GrantRecord
+	41, // 81: argus.access.v1.AccessService.Revoke:output_type -> argus.access.v1.RevokeResponse
+	44, // 82: argus.access.v1.AccessService.Effective:output_type -> argus.access.v1.EffectiveResponse
+	46, // 83: argus.access.v1.AccessService.CreateInvite:output_type -> argus.access.v1.Invite
+	50, // 84: argus.access.v1.AccessService.ListSentInvites:output_type -> argus.access.v1.ListInvitesResponse
+	46, // 85: argus.access.v1.AccessService.RevokeInvite:output_type -> argus.access.v1.Invite
+	50, // 86: argus.access.v1.AccessService.ListMyInvites:output_type -> argus.access.v1.ListInvitesResponse
+	46, // 87: argus.access.v1.AccessService.AcceptInvite:output_type -> argus.access.v1.Invite
+	46, // 88: argus.access.v1.AccessService.RejectInvite:output_type -> argus.access.v1.Invite
+	54, // 89: argus.access.v1.AccessService.ListAudit:output_type -> argus.access.v1.ListAuditResponse
+	56, // 90: argus.access.v1.AccessService.Check:output_type -> argus.access.v1.CheckResponse
+	61, // [61:91] is the sub-list for method output_type
+	31, // [31:61] is the sub-list for method input_type
 	31, // [31:31] is the sub-list for extension type_name
 	31, // [31:31] is the sub-list for extension extendee
 	0,  // [0:31] is the sub-list for field type_name
@@ -3837,7 +3925,7 @@ func file_argus_access_v1_access_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_argus_access_v1_access_proto_rawDesc), len(file_argus_access_v1_access_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   54,
+			NumMessages:   56,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -289,6 +290,28 @@ func testTeamGrantsAndCustomRoles(t *testing.T, h *harness) {
 	if allowed()["calls|ontology.edit"] {
 		t.Fatal("deleting the team kept its grant")
 	}
+}
+
+// TestWhoAmI names a person by their verified address in lower case, never by the name they chose, and nobody else.
+func TestWhoAmI(t *testing.T) {
+	onEach(t, testWhoAmI)
+}
+
+// testWhoAmI is TestWhoAmI on one store.
+func testWhoAmI(t *testing.T, h *harness) {
+	ctx := context.Background()
+	for email, name := range map[string]string{"Ann@Example.com": "Same Name", "bob@example.com": "Same Name"} {
+		r := connect.NewRequest(&accessv1.WhoAmIRequest{})
+		r.Header().Set("Authorization", "Bearer "+must(h.stub.Sign(email, name, "test", time.Hour)))
+		if got := must(h.client.WhoAmI(ctx, r)).Msg.GetName(); got != strings.ToLower(email) {
+			t.Errorf("%s is named %q", email, got)
+		}
+	}
+	_, err := h.client.WhoAmI(ctx, connect.NewRequest(&accessv1.WhoAmIRequest{}))
+	code(t, err, connect.CodeUnauthenticated)
+	h.stub.Unverified = true
+	_, err = h.client.WhoAmI(ctx, as(h, "ann@example.com", &accessv1.WhoAmIRequest{}))
+	code(t, err, connect.CodePermissionDenied)
 }
 
 // TestCheckNeedsServiceToken refuses a person checking for someone else.

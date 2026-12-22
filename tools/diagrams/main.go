@@ -23,6 +23,7 @@ var book = draw.Book{
 	"fair-queue":      fairQueue,
 	"invite":          invite,
 	"permissions":     permissions,
+	"who-asks":        whoAsks,
 	"telemetry":       telemetry,
 	"dashboards":      dashboards,
 	"stacks":          stacks,

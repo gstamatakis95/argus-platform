@@ -21,11 +21,23 @@ import (
 // asked is one question the fake access service got.
 type asked struct{ token, scope, action string }
 
-// fake allows some actions and remembers the questions.
+// fake allows some actions and remembers the questions. The person of a token has the token's name at example.com,
+// unless nameErr says why they have none.
 type fake struct {
-	allow []string
-	seen  []asked
-	err   error
+	allow   []string
+	seen    []asked
+	err     error
+	named   int
+	nameErr error
+}
+
+// Name makes up an address from the token.
+func (f *fake) Name(_ context.Context, token string) (string, error) {
+	f.named++
+	if token == "blank" {
+		return " ", f.nameErr
+	}
+	return token + "@example.com", f.nameErr
 }
 
 // Check answers from the list.
@@ -169,7 +181,9 @@ func TestActionFor(t *testing.T) {
 		{"DELETE", "/ui/automations/rules/sources", "rules.manage"},
 		{"PUT", "/ui/automations/connections/ask", "settings.manage"},
 		{"DELETE", "/ui/automations/connections/source", "settings.manage"},
-		{"POST", "/mcp", "ontology.edit"}} {
+		{"POST", "/mcp", "ontology.edit"},
+		{"POST", "/ui/team/pulse", "ontology.read"}, {"POST", "/ui/team/notifications/read", "ontology.read"},
+		{"POST", "/ui/team/members", "ontology.edit"}} {
 		if got := ActionFor(c[0], c[1]); got != c[2] {
 			t.Errorf("%s %s needs %s, want %s", c[0], c[1], got, c[2])
 		}

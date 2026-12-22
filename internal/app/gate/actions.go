@@ -10,7 +10,8 @@ import (
 // rule says what reading and writing under a path need.
 type rule struct{ part, read, write string }
 
-// rules are tried in order. The first whose part is in the path decides.
+// rules are tried in order. The first whose part is in the path decides. The bell writes only what belongs to the
+// person who asks, so whoever may read has it.
 var rules = []rule{
 	{"/ask", "ask.query", "ask.query"},
 	{"/search", "ontology.read", "ask.query"},
@@ -20,6 +21,8 @@ var rules = []rule{
 	{"/upload", "ontology.read", "sources.upload"},
 	{"/sparql", "ontology.read", "ontology.read"},
 	{"/settings", "workspace.read", "settings.manage"},
+	{"/ui/team/pulse", "ontology.read", "ontology.read"},
+	{"/ui/team/notifications", "ontology.read", "ontology.read"},
 }
 
 // agentRights are what an agent needs together to use the tools over MCP when it may not edit: it looks things up,

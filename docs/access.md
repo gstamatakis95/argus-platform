@@ -38,18 +38,30 @@ These rules always hold:
 - Someone who is removed loses their roles and teams at once.
 - Every change is in the audit log, with who did it.
 
+## Whose name a request carries
+
+![What a request proves, the name it gets and the alerts it reaches](diagrams/who-asks.svg)
+
+[Alerts](https://github.com/gstamatakis95/argus-core/blob/main/docs/review.md#alerts), watches and the bell belong to one person. The app asks the access service who the person of a sign-in token is, and gives core that name. A name that the browser sends is replaced, so choosing somebody else under **Choose who you are** changes nothing.
+
+The name is the person's **verified address in lower case**, as the list of members shows it. Two people can have the same display name, but not the same address. To give someone work, a role in the workbench or a mention, add them to the team of the workbench under that address.
+
+- **Nobody can say who it is** (the access service is down, the token is refused, the address is not verified): the request is refused.
+- **A script** proves that it is a machine with `ARGUS_API_TOKEN`, or with `EDGE_API_TOKEN` when it comes through the edge. It says whom it acts for in `x-argus-actor`.
+- **Without an access service** (`ARGUS_ACCESS_URL` is not set) everybody says who they are, as on one machine.
+
 ## Under the hood
 
 The choices on the screens are saved in Postgres and turned into [Cedar](https://www.cedarpolicy.com) policies, one for each role given. The service decides with the library `cedar-go`. In the cloud it also asks Amazon Verified Permissions, which holds a copy of the policies. If the two ever disagree, the answer is no.
 
-A change counts right away in the access service. The app remembers an answer for 5 seconds (`ARGUS_ACCESS_CACHE_S`).
+A change counts right away in the access service. The app remembers an answer, and the name of a person, for 5 seconds (`ARGUS_ACCESS_CACHE_S`).
 
 | Where | What |
 | --- | --- |
 | `internal/access/policy/catalog.go` | The list of actions and the built-in roles |
 | `internal/access/service` | The rules above, with their tests |
 | `internal/access/store` | Where it is kept, as an interface: Postgres in `pg`, in memory in `mem`, and the tests both must pass in `storetest` |
-| `internal/app/gate` | The check in front of every request |
+| `internal/app/gate` | The check in front of every request, and the name it is made for |
 | `proto/argus/access/v1` | The API, over gRPC and JSON |
 
 ## Trying it
@@ -63,6 +75,8 @@ On a laptop a stand-in replaces Google, and any address signs in. It only starts
 
 ## Not there yet
 
-- The edge does not check the Google token or pass it on yet, so the app's check only sees callers that send the token themselves.
+- The edge does not check the Google token or pass it on yet, so the app's check only sees callers that send the token themselves. Until then everyone who opens the workbench through the edge is a visitor: alerts, the inbox, the bell and who else is here are refused to them (403).
+- A change is recorded under the name the workbench puts in it, when the person is not on the team of the workbench under their address. Core has to take the person's name there too.
+- The workbench still shows **Choose who you are** to someone who signed in.
 - Sign-in with Google through Cognito is written in Terraform but has never been applied.
 - There are no screens yet to delete a workspace or to rename a namespace.

@@ -62,6 +62,16 @@ describe("auth", () => {
 		expect(origin.seen.map((r) => new URL(r.url).pathname)).toEqual(["/ingest", "/ui/entities"]);
 	});
 
+	it("tells the origin which caller showed the API token, whatever the caller says", async () => {
+		const origin = fakeOrigin();
+		const o = { ORIGIN: origin.fetcher, EDGE_API_TOKEN: "s3cret", ORIGIN_SHARED_SECRET: "edge-secret" };
+		for (const authorization of ["Bearer s3cret", "Bearer nope", ""]) {
+			const headers = { "x-argus-edge-caller": "machine", ...(authorization ? { authorization } : {}) };
+			await call(new Request("https://edge.test/ui/team/alerts", { headers }), o);
+		}
+		expect(origin.seen.map((r) => r.headers.get("x-argus-edge-caller"))).toEqual(["machine", null, null]);
+	});
+
 	it("guards /internal/* with the shared secret when it is set", async () => {
 		const o = { ORIGIN_SHARED_SECRET: "edge-secret", EDGE_API_TOKEN: "api" };
 		const url = "https://edge.test/internal/tap/status";

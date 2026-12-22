@@ -15,6 +15,8 @@ option go_package = "github.com/gstamatakis95/argus-platform/gen/go/argus/access
 service AccessService {
   // Me is the signed-in person, their workspaces and how many invites wait for them.
   rpc Me(MeRequest) returns (MeResponse);
+  // WhoAmI is the name everything the signed-in person does is recorded under. The app asks with the person's token.
+  rpc WhoAmI(WhoAmIRequest) returns (WhoAmIResponse);
   // CreateWorkspace makes a workspace with the caller as its owner and a "default" namespace.
   rpc CreateWorkspace(CreateWorkspaceRequest) returns (Workspace);
   // RenameWorkspace changes a workspace's display name.
@@ -107,6 +109,12 @@ message MeResponse {
   repeated Workspace workspaces = 2;
   int32 pending_invites = 3;
   bool can_create_workspace = 4;
+}
+
+message WhoAmIRequest {}
+
+message WhoAmIResponse {
+  string name = 1;  // the address the issuer verified, in lower case, as ListMembers shows it
 }
 
 message CreateWorkspaceRequest {
