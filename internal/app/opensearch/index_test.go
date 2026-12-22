@@ -40,8 +40,8 @@ func TestContract(t *testing.T) {
 }
 
 // TestLanguages checks that words of any alphabet are found, with or without their accents and in either case.
-// Fuzzy matching forgives one letter from the second on, so the names that need the folding are Γιώργος in capitals (two
-// letters) and Έδεσσα (the first).
+// Fuzzy matching forgives one letter from the second on, so the names that need the folding are Γιώργος in capitals
+// (two letters) and Έδεσσα (the first).
 func TestLanguages(t *testing.T) {
 	x, ctx, s := open(t), context.Background(), search.Scope{Tenant: "a", Namespace: "n"}
 	var docs []search.Doc
