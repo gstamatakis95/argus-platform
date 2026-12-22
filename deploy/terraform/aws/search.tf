@@ -8,7 +8,8 @@
 # app creates its indexes with number_of_replicas = 0, or the cluster stays yellow.
 
 # OpenSearch needs its service-linked role to place a domain in a VPC. An account that already has it (any earlier VPC
-# domain) sets create_opensearch_service_linked_role = false.
+# domain) sets create_opensearch_service_linked_role = false. AWS can take a minute to notice a new role: if the first
+# apply stops with "you must enable a service-linked role", plan and apply once more.
 resource "aws_iam_service_linked_role" "opensearch" {
   count = var.create_opensearch_service_linked_role ? 1 : 0
 
