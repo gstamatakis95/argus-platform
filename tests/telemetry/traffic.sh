@@ -32,7 +32,7 @@ ready() {
   return 1
 }
 
-up argus-api "$out/argus-platform" demo --gold "$core/data/gold"
+up argus-api "$out/argus-platform" demo --gold "$core/benchmarks/gold"
 ready http://localhost:8000/health
 up argus-worker "$out/argus-platform" worker
 up argus-access env ARGUS_ACCESS_DATABASE_URL="$ARGUS_DATABASE_URL" "$out/argus-access" serve
