@@ -101,7 +101,7 @@ locals {
   widget_definitions = { for dk, groups in local.widgets_read : dk => [
     for rows in groups : [
       for row in rows : [
-        for w in row : jsondecode(lookup({
+        for w in row : jsondecode({
           timeseries = jsonencode({
             type          = "timeseries"
             title         = w.title
@@ -209,7 +209,7 @@ locals {
               query = { data_source = "logs_stream", query_string = w.search, indexes = [], storage = "hot" }
             }]
           })
-        }, w.kind))
+        }[w.kind])
       ]
     ]
   ] }

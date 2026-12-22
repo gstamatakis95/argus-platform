@@ -2,7 +2,6 @@
 # a request travels. The colours of the numbers are the monitors' thresholds.
 
 locals {
-  dash_api = "env:$env.value,service:${local.services.api}"
   dash_rds = "dbinstanceidentifier:${local.rds_identifier}"
   # The cluster-checks Agent's elastic check tags OpenSearch with opensearch_domain (AWS/ES is not polled).
   dash_os = "opensearch_domain:${local.opensearch_domain}"

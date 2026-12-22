@@ -6,11 +6,11 @@ set -euo pipefail
 
 seconds="${1:-75}"
 out="$(mktemp -d)"
-core="$(go list -m -f '{{.Dir}}' github.com/gstamatakis95/argus-core)"
 export ARGUS_ENV=test ARGUS_TELEMETRY=datadog ARGUS_DD_GAUGE_INTERVAL_S=10 ARGUS_REQUIRE_AUTH=0
 export DD_ENV="${DD_ENV:-ci}"
 
 go build -o "$out/" ./cmd/argus-platform ./cmd/argus-access
+core="$(go list -m -f '{{.Dir}}' github.com/gstamatakis95/argus-core)"
 pids=()
 trap 'kill "${pids[@]}" 2>/dev/null || true; wait || true; tail -n 5 "$out"/*.log' EXIT
 
