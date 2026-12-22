@@ -26,8 +26,8 @@ The AWS integration polls CloudWatch for four namespaces only (Cognito, Bedrock 
 
 ## How to plan and apply
 
-Applies only from GitHub Actions in the environment `dev`. Credentials: `DD_API_KEY` and `DD_APP_KEY` (read-only app
-key for plans), AWS credentials (OIDC) for the IAM role and the state bucket, optional `CLOUDFLARE_DATADOG_TOKEN`.
+Applies only from GitHub Actions in the environment `dev`. Credentials: `DD_API_KEY` and `DD_APP_KEY` (a read-only app
+key for plans, one that can write for applies), AWS credentials (OIDC) for the IAM role and the state bucket, optional `CLOUDFLARE_DATADOG_TOKEN`.
 
 ```sh
 export TF_STATE_BUCKET=<bucket> TF_LOCK=false DD_API_KEY=<key> DD_APP_KEY=<read-only app key>
@@ -37,15 +37,29 @@ tools/tf.sh datadog plan
 Apply after the aws stack: the monitors and dashboards name the RDS instance and OpenSearch domain `argus-<env>`
 (override with `rds_identifier`, `opensearch_domain`).
 
+## If Datadog times out
+
+Datadog can answer a create with a 503 and still keep the dashboard. Terraform then does not know about it, and the next
+apply makes a second one. Before running the apply again, look for a dashboard with the same title in the dashboard list
+and delete the copy that the state does not know. Datadog keeps deleted dashboards for 30 days.
+
+The list of recently used dashboards can also name copies that no longer exist. Open one to be sure.
+
 ## Not verified
 
-Never planned or applied. Checked so far: every monitor query and each kind of widget with Datadog's own validators, and
-the app, access and runtime metrics with real data under `env:ci` (the `telemetry` job of the `datadog` workflow). Still
-open until something is deployed: `aws.*`, `postgresql.*`, `elasticsearch.*` and `container.*` numbers, the SLOs, and
-that the permission list fits the chunk size of 120 actions per managed policy.
+Applied to the Datadog organisation on 2026-12-22 with everything on, the AWS integration included. The monitors, SLOs,
+dashboards, log pipeline, catalog and percentiles are in place, and the 120 actions per managed policy fit in 8 policies.
+
+Still open:
+
+- That the AWS integration collects anything. No `aws.*` metric had arrived right after the apply, and there is no
+  database or search domain yet to report on.
+- `aws.*`, `postgresql.*`, `elasticsearch.*` and `container.*` numbers and the SLOs, until something is deployed. The
+  app, access and runtime metrics were seen with real data under `env:ci` (the `telemetry` job of the `datadog` workflow).
+- The Cloudflare integration. One made by hand already exists and works, so `cloudflare_integration_token` is not set.
+  To move it into Terraform, import it instead of creating a second one:
+  `terraform import 'datadog_integration_cloudflare_account.argus[0]' <id>`.
+- A read-only plan in CI. It needs the repository secret `DD_APP_KEY_READ`.
 
 Percentiles can be set only on a metric Datadog has received. Five histograms have never been sent
 (`distributions_never_sent`), so their "slowest 5%" stays empty until they are, and are taken off that list.
-
-The first apply must import the Cloudflare integration that already exists in the organisation, not create a second one:
-`terraform import 'datadog_integration_cloudflare_account.argus[0]' <id>`.
