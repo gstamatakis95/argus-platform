@@ -4,7 +4,7 @@
 #                 GitHub issues no OIDC token to pull requests from forks, so a fork's PR never gets it. Plans run
 #                 with -lock=false (tools/tf.sh, TF_LOCK=false), so the role needs no write on the bucket.
 #                 It can read state, and state can hold secret values: only collaborators can open in-repo PRs.
-#   argus-deploy  applies. Trusted only for the GitHub environment `prod` (repo:<owner>/<repo>:environment:prod),
+#   argus-deploy  applies. Trusted only for the GitHub environment `dev` (repo:<owner>/<repo>:environment:dev),
 #                 which requires the owner's approval. Administrator inside argus-boundary.
 
 resource "aws_iam_openid_connect_provider" "github" {

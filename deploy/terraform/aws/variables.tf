@@ -7,7 +7,7 @@ variable "aws_region" {
 variable "env" {
   description = "Environment name: part of every resource name (argus-<env>) and of the secret paths (argus/<env>/...)."
   type        = string
-  default     = "prod"
+  default     = "dev"
 
   validation {
     condition     = can(regex("^[a-z][a-z0-9]{1,11}$", var.env))

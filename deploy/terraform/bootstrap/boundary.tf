@@ -155,7 +155,9 @@ data "aws_iam_policy_document" "boundary" {
 }
 
 resource "aws_iam_policy" "boundary" {
-  name        = local.boundary_name
-  description = "Permissions boundary of every Argus role (deploy/terraform/bootstrap/boundary.tf)."
+  name = local.boundary_name
+  # AWS cannot change a policy description in place: any edit here replaces the boundary under every role. The old path
+  # (before the repository split) therefore stays.
+  description = "Permissions boundary of every Argus role (platform/deploy/terraform/bootstrap/boundary.tf)."
   policy      = data.aws_iam_policy_document.boundary.json
 }

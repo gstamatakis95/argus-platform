@@ -41,12 +41,12 @@ Rebuilding from nothing therefore means: clone, fill in the example files, set t
 
 | Step | Who | Notes |
 | --- | --- | --- |
-| Environment `prod`, required reviewer George, deployments from `main` only | George by hand (or the bootstrap stack with the `integrations/github` provider and a short-lived token he creates) | the AWS deploy role trusts only this environment |
+| Environment `dev`, required reviewer George, deployments from `main` only | George by hand (or the bootstrap stack with the `integrations/github` provider and a short-lived token he creates) | the AWS deploy role trusts only this environment |
 | Environment secrets: Cloudflare tokens, Datadog keys (section 6) | George by hand | environment secrets are not given to pull requests from forks |
 | Repository variables: AWS account id, region, the role ARNs printed by the bootstrap | George by hand | not secret, but kept out of the code so forks can use their own |
 | Branch protection on `main`: CI required, no force pushes | George by hand or bootstrap | already the practice |
 | Secret scanning and push protection, Dependabot alerts and updates, private vulnerability reporting | George by hand (repository settings) | free for public repositories |
-| Workflows: CI (exists), `plan` on pull requests, `apply` on `main` behind `prod`, `wrangler deploy` | code in `.github/workflows/` | actions pinned by commit SHA (argus's pin check, [24](24-core-and-platform.md) section 2a) |
+| Workflows: CI (exists), `plan` on pull requests, `apply` on `main` behind `dev`, `wrangler deploy` | code in `.github/workflows/` | actions pinned by commit SHA (argus's pin check, [24](24-core-and-platform.md) section 2a) |
 
 ### AWS
 
@@ -128,10 +128,10 @@ New, because we now have AWS, which argus did not: the **AWS integration** (Clou
 | Secret | Created by | Stored in | Used by |
 | --- | --- | --- | --- |
 | Cloudflare read token | George | GitHub environment secret (and a repository secret for plans on branches) | Terraform plan |
-| Cloudflare edit token | George | GitHub environment secret `prod` | Terraform apply, `wrangler deploy` |
+| Cloudflare edit token | George | GitHub environment secret `dev` | Terraform apply, `wrangler deploy` |
 | (retired 2026-12-21) Cloudflare queue pull token: no queue service any more (docs/28) | | | |
-| Cloudflare token for the Datadog integration (read-only analytics) | George | GitHub environment secret `prod` | the datadog stack |
-| Datadog API key and app key | George (service account) | GitHub environment secret `prod`; the API key also in Secrets Manager | Terraform, CI Visibility, the Agent, Logpush |
+| Cloudflare token for the Datadog integration (read-only analytics) | George | GitHub environment secret `dev` | the datadog stack |
+| Datadog API key and app key | George (service account) | GitHub environment secret `dev`; the API key also in Secrets Manager | Terraform, CI Visibility, the Agent, Logpush |
 | Tunnel token | Terraform (cloudflare stack) | written straight to Secrets Manager by the apply job | `cloudflared` on the node |
 | RDS master password | RDS (managed secret) | Secrets Manager, rotated by RDS | the app, through the node role |
 | Wikimedia OAuth token and contact address | George | Secrets Manager and a Worker secret | the tap |
@@ -186,10 +186,10 @@ George's goal: delete the old argus repository and give this project its name. I
 | 3 | George | archive `gstamatakis95/argus`, then delete it once nothing points at it | done 2026-12-21: backed up on George's Mac, deleted |
 | 4 | George, or Claude with his go-ahead | rename `gstamatakis95/ontology-1` to `gstamatakis95/argus` | GitHub redirects the old URL, clones and API calls, as long as no new repository takes the name `ontology-1`; done 2026-12-21 |
 | 5 | Claude | rename in code: packages `ontosvc` to `argus` and `ontoplatform` to `argus_platform`, the CLI `ontosvc` to `argus`, environment variables `ONTOSVC_*` to `ARGUS_*` (the old names read for one release, with a warning), Datadog `service` and `system` tags, Terraform resource names | one PR; breaking changes are acceptable (George) |
-| 6 | Claude | update the GitHub OIDC trust (`repo:gstamatakis95/argus:environment:prod`) and the Datadog Source Code Integration | the OIDC subject contains the repository name, so CI deploys fail until this is changed |
+| 6 | Claude | update the GitHub OIDC trust (`repo:gstamatakis95/argus-platform:environment:dev`) and the Datadog Source Code Integration | the OIDC subject contains the repository name, so CI deploys fail until this is changed |
 | 7 | Claude | split into `gstamatakis95/argus-core` and `gstamatakis95/argus-platform`; the platform is recreated with SHA-1 objects (history converted) so Datadog Code Security can read it; the OIDC roles trust both `argus` and `argus-platform` until the old repository is retired | done 2026-12-21 |
 
-The renames in step 5 come after the platform exists (step M3 of [24](24-core-and-platform.md)), so the code moves only once. Steps 1 to 4 are done: this repository is now `gstamatakis95/argus`, and the old name redirects. Step 6 is done for the OIDC trust (the AWS org thread created the deploy role for `repo:gstamatakis95/argus:environment:prod`).
+The renames in step 5 come after the platform exists (step M3 of [24](24-core-and-platform.md)), so the code moves only once. Steps 1 to 4 are done: this repository is now `gstamatakis95/argus`, and the old name redirects. Step 6 is done for the OIDC trust (the AWS org thread created the deploy role for `repo:gstamatakis95/argus-platform:environment:dev`).
 
 ## 9. Open questions for George
 

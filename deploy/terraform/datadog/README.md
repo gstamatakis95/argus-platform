@@ -13,7 +13,7 @@ Argus observability as code on the Datadog EU site (docs/24 section 6c, docs/25 
 | SLO | API availability: requests without a 5xx, 99.5 % over 30 and 7 days |
 | Dashboard | "Argus · Overview": edge requests, API, relay lag, tap freshness, LLM spend, RDS, OpenSearch |
 | Log pipeline | "Argus app (JSON)": date, status, message, service, trace id remappers, `route` -> `http.route` |
-| Software Catalog | system `argus` and services `argus-edge`, `-api`, `-worker`, `-relay` (v3 entities, lifecycle experimental, owner team `argus`, links to docs, monitors and the dashboard); organisation-wide, so only the prod state creates them (`manage_catalog`) |
+| Software Catalog | system `argus` and services `argus-edge`, `-api`, `-worker`, `-relay` (v3 entities, lifecycle experimental, owner team `argus`, links to docs, monitors and the dashboard); organisation-wide, so only the state of `catalog_env` creates them (`manage_catalog`) |
 | Synthetics | API test on `/health` every 5 minutes from two EU locations, only when `synthetics_health_url` is set |
 
 Metric tags of Argus's own metrics are the closed set `env`, `service`, `version`, `route`. The monitors filter
@@ -27,7 +27,7 @@ The AWS integration polls CloudWatch for four namespaces only (Cognito, Bedrock 
 
 ## How to plan and apply
 
-Applies only from GitHub Actions in the environment `prod`. Credentials: `DD_API_KEY` and `DD_APP_KEY` (read-only app
+Applies only from GitHub Actions in the environment `dev`. Credentials: `DD_API_KEY` and `DD_APP_KEY` (read-only app
 key for plans), AWS credentials (OIDC) for the IAM role and the state bucket, optional `CLOUDFLARE_DATADOG_TOKEN`.
 
 ```sh

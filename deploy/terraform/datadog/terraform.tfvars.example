@@ -1,8 +1,8 @@
 # Copy to terraform.tfvars (git-ignored). Keys are never here: DD_API_KEY and DD_APP_KEY come from the environment,
 # the Cloudflare integration token from TF_VAR_cloudflare_integration_token (GitHub environment secret).
 datadog_site = "datadoghq.eu"
-env          = "prod"
+env          = "dev"
 aws_region   = "eu-central-1"
 # notify                = "@your-handle"
-# synthetics_health_url = "https://argus-edge-prod.your-subdomain.workers.dev/health"
+# synthetics_health_url = "https://argus-edge-dev.your-subdomain.workers.dev/health"
 # llm_daily_budget_usd  = 5

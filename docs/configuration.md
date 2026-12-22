@@ -11,7 +11,7 @@ One binary, one process per subcommand: `serve`, `relay`, `worker`, `migrate`, `
 | `ARGUS_DATABASE_URL` | none (required) | Postgres of every process: core's tables, the settings and the jobs queue, each in a schema of its own. The role must not be a superuser or have `BYPASSRLS`. |
 | `ARGUS_SEARCH_URL` | none | OpenSearch, as `opensearch+http(s)://host:port[?prefix=...&aws=<region>]` (`aws` signs requests for OpenSearch Service). Without it, search runs inside the process and there is no relay. |
 | `ARGUS_ADDR` | `:8000` | Where `serve` listens (`--addr` wins). `demo` listens on `127.0.0.1:8000`. |
-| `ARGUS_ENV` | `local` | Where it runs: `local`, `dev`, `test`, or a cloud environment name. Tags telemetry; auth can be off only for `local`, `dev` and `test`. |
+| `ARGUS_ENV` | `local` | Where it runs: `local`, `test`, or the name of a deployed environment (today only `dev`). Tags telemetry; auth can be off only for `local` and `test`. |
 | `ARGUS_REQUIRE_AUTH` | `1` | Every request needs the edge secret or the API token, except health checks. `0` only for local runs. |
 | `ARGUS_ORIGIN_SHARED_SECRET` | none | The secret the edge Worker sends in `x-argus-edge-auth` (the Worker's `ORIGIN_SHARED_SECRET`). From Secrets Manager in the cloud. |
 | `ARGUS_API_TOKEN` | none | A bearer token for callers that do not come through the edge (scripts, the worker's own checks). |
@@ -44,10 +44,10 @@ The in-platform workspaces, members, teams, roles, grants, invites and audit log
 | `ARGUS_ACCESS_PUBLIC_URL` | `http://localhost` + the port | The address browsers use; the sign-in redirect is this plus `/access/`. |
 | `ARGUS_ACCESS_DATABASE_URL` | `ARGUS_DATABASE_URL` | Postgres of the access schema. The role must not be a superuser or have `BYPASSRLS`. |
 | `ARGUS_ACCESS_SCHEMA` | `argus_access` | Schema of the access tables; migrations run at start. |
-| `ARGUS_ACCESS_ISSUER` | none (*Terraform*) | OIDC issuer of the sign-in tokens: `https://cognito-idp.<region>.amazonaws.com/<pool id>`. Unset in `local`, `dev` or `test`: the stub issuer. |
+| `ARGUS_ACCESS_ISSUER` | none (*Terraform*) | OIDC issuer of the sign-in tokens: `https://cognito-idp.<region>.amazonaws.com/<pool id>`. Unset in `local` or `test`: the stub issuer. |
 | `ARGUS_ACCESS_CLIENT_ID` | `argus-local` (*Terraform*) | The app client the ID tokens are for (their audience). |
 | `ARGUS_ACCESS_AUTHORIZE_URL`, `ARGUS_ACCESS_TOKEN_URL`, `ARGUS_ACCESS_LOGOUT_URL` | none (*Terraform*) | Cognito managed login endpoints the browser uses (authorization code with PKCE, Google only). |
-| `ARGUS_ACCESS_STUB_ISSUER` | `1` when no issuer is set in `local`, `dev`, `test` | The local stand-in for Cognito at `/stub-idp`: any address signs in as a verified Google account. Refused in any other environment. |
+| `ARGUS_ACCESS_STUB_ISSUER` | `1` when no issuer is set in `local`, `test` | The local stand-in for Cognito at `/stub-idp`: any address signs in as a verified Google account. Refused in any other environment. |
 | `ARGUS_ACCESS_ENGINE` | `cedar-go` (*Terraform*: `verified-permissions`) | `cedar-go` evaluates in-process; `verified-permissions` asks Amazon Verified Permissions for tenants whose policies are synced and cedar-go otherwise, and runs the policy relay. |
 | `ARGUS_ACCESS_POLICY_STORE_ID` | none (*Terraform*) | The Verified Permissions policy store. |
 | `ARGUS_ACCESS_SERVICE_TOKEN` | none | A bearer token other services present to `Check` on behalf of a person (from Secrets Manager; copy in 1Password `argus-access/service-token`). |

@@ -74,7 +74,7 @@ func load() (settings, error) {
 		s.publicURL = "http://localhost" + s.addr
 	}
 	s.publicURL = strings.TrimRight(s.publicURL, "/")
-	if s.issuer == "" && !s.stub && slices.Contains([]string{"local", "dev", "test"}, s.env) {
+	if s.issuer == "" && !s.stub && slices.Contains([]string{"local", "test"}, s.env) {
 		s.stub = true
 	}
 	return s, s.check()
@@ -85,8 +85,8 @@ func (s settings) check() error {
 	switch {
 	case s.dbURL == "":
 		return errors.New("ARGUS_ACCESS_DATABASE_URL (or ARGUS_DATABASE_URL) is required")
-	case s.stub && !slices.Contains([]string{"local", "dev", "test"}, s.env):
-		return errors.New("the stub issuer signs in anyone: it runs only with ARGUS_ENV local, dev or test")
+	case s.stub && !slices.Contains([]string{"local", "test"}, s.env):
+		return errors.New("the stub issuer signs in anyone: it runs only with ARGUS_ENV local or test")
 	case !s.stub && s.issuer == "":
 		return errors.New("ARGUS_ACCESS_ISSUER is required without the stub issuer")
 	case s.engine == "verified-permissions" && s.storeID == "":

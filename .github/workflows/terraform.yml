@@ -4,7 +4,7 @@
 #                      datadog run too once the repository variable ARGUS_CLOUD_READY is 'true', and only for pull
 #                      requests from branches of this repository: GitHub gives fork pull requests no OIDC token and no
 #                      secrets, and plans must not run their code with credentials.
-#   workflow_dispatch  stack + action. plan runs with the read-only role argus-plan; apply runs in the environment prod
+#   workflow_dispatch  stack + action. plan runs with the read-only role argus-plan; apply runs in the environment dev
 #                      (required reviewer, deployments from main only) with argus-deploy, the only role that can write.
 #
 # The bootstrap stack is never run here: the owner applies it once from their machine (tools/tf.sh).
@@ -13,7 +13,7 @@
 #   CLOUDFLARE_ACCOUNT_ID, and optionally TFVARS_AWS / TFVARS_CLOUDFLARE / TFVARS_DATADOG (non-personal tfvars text).
 # Repository secrets (plans): CLOUDFLARE_READ_TOKEN, DD_API_KEY, DD_APP_KEY_READ, and optionally TFVARS_<STACK>
 #   (tfvars text with personal values such as e-mail addresses: workflow logs of a public repository are public).
-# Environment prod: variable AWS_DEPLOY_ROLE_ARN; secrets CLOUDFLARE_API_TOKEN (edit), DD_API_KEY, DD_APP_KEY,
+# Environment dev: variable AWS_DEPLOY_ROLE_ARN; secrets CLOUDFLARE_API_TOKEN (edit), DD_API_KEY, DD_APP_KEY,
 #   CLOUDFLARE_DATADOG_TOKEN, and optionally TFVARS_<STACK>.
 #
 # Every action is pinned to a full commit SHA (tools/check-action-pins.sh).
@@ -35,7 +35,7 @@ on:
         options: [aws, cloudflare, datadog]
         required: true
       action:
-        description: "plan (read-only role) or apply (environment prod, needs approval)"
+        description: "plan (read-only role) or apply (environment dev, needs approval)"
         type: choice
         options: [plan, apply]
         default: plan
@@ -193,7 +193,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     # The approval gate: the environment's required reviewer approves before this job gets any credential.
-    environment: prod
+    environment: dev
     permissions:
       contents: read
       id-token: write
@@ -201,8 +201,8 @@ jobs:
       STACK: ${{ inputs.stack }}
       TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
       TF_STATE_REGION: ${{ vars.TF_STATE_REGION }}
-      # tools/tf.sh refuses apply outside a job that declares this (with `environment: prod` above).
-      ARGUS_DEPLOY_ENVIRONMENT: prod
+      # tools/tf.sh refuses apply outside a job that declares this (with `environment: dev` above).
+      ARGUS_DEPLOY_ENVIRONMENT: dev
       TF_ALLOW_DESTROY: ${{ inputs.allow_destroy && '1' || '0' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -213,7 +213,7 @@ jobs:
           echo "${TERRAFORM_SHA256}  $RUNNER_TEMP/tf.zip" | sha256sum -c -
           unzip -oq "$RUNNER_TEMP/tf.zip" -d "$RUNNER_TEMP/bin"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-      - name: AWS credentials (OIDC, deploy role of environment prod)
+      - name: AWS credentials (OIDC, deploy role of environment dev)
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
