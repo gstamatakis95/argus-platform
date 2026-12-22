@@ -1,5 +1,5 @@
 variable "aws_region" {
-  description = "Region of every resource of this stack (docs/25 section 7: eu-central-1, Frankfurt, by default)."
+  description = "Region of every resource of this stack (docs/hosting.md: eu-central-1, Frankfurt, by default)."
   type        = string
   default     = "eu-central-1"
 }
@@ -64,7 +64,7 @@ variable "opensearch_engine_version" {
 }
 
 variable "opensearch_instance_type" {
-  description = "OpenSearch data node type (t3.small.search saves about $26 a month if the vectors fit, docs/24 6a)."
+  description = "OpenSearch data node type (t3.small.search saves about $26 a month if the vectors fit, docs/hosting.md)."
   type        = string
   default     = "t3.medium.search"
 }

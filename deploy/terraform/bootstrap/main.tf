@@ -1,5 +1,5 @@
-# Bootstrap: the only stack a person applies by hand, once, from their own machine (docs/24 section 6b,
-# docs/25 section 7 step 4). It creates what every other stack and every CI run needs before it can start:
+# Bootstrap: the only stack a person applies by hand, once, from their own machine
+# (docs/hosting.md). It creates what every other stack and every CI run needs before it can start:
 #
 #   state.tf     the Terraform state bucket (versioned, encrypted, public access blocked, TLS only, native lock files)
 #   github.tf    the GitHub OIDC provider and the roles argus-plan (read-only) and argus-deploy (environment dev)

@@ -1,0 +1,58 @@
+# How the service is built
+
+Argus reads documents and turns them into a graph of facts that people can check. [argus-core](https://github.com/gstamatakis95/argus-core) does that work. This repository runs it as a service for many teams at once.
+
+![The whole service: Cloudflare in front, one Go program, and data in AWS](diagrams/overview.svg)
+
+There is one Go program, `argus-platform`, started in different roles.
+
+| Role | What it does |
+| --- | --- |
+| `serve` | Answers the web UI, REST, gRPC and MCP |
+| `worker` | Takes jobs, reads files, extracts facts |
+| `relay` | Copies what is new in Postgres to OpenSearch |
+| `migrate` | Brings the tables up to date, then stops |
+
+Next to it, `argus-access` knows who is in which workspace and what they may do. It is a program of its own.
+
+## What is core and what is platform
+
+![What is in argus-core and what is in argus-platform](diagrams/two-repos.svg)
+
+Core works alone and knows nothing about this repository. It offers interfaces, for example for search, files and telemetry, and this repository plugs in OpenSearch, S3 and Datadog. `go.mod` names the exact version of core in use.
+
+## What happens to a request
+
+![The checks a request passes before it reaches any data](diagrams/one-request.svg)
+
+A **workspace** is one customer's space, and the code calls it a tenant. Inside it, a **namespace** is one graph.
+
+The workspace always comes from the checked caller, never from what the request says. The last check is in the database: Postgres hides every row of another workspace, so a mistake in our code cannot leak one. OpenSearch gets the same filter on every query.
+
+## What happens to a write
+
+![A write goes to Postgres, and the relay brings it to OpenSearch](diagrams/write-to-search.svg)
+
+Postgres holds the truth. OpenSearch is a copy that is good at finding things. The write and the note that something changed are saved together, so the copy can be late but it cannot miss anything.
+
+## On your laptop
+
+![The same code on a laptop and in the cloud](diagrams/local-and-cloud.svg)
+
+```sh
+make up      # everything, on http://localhost:8787
+make smoke   # checks it end to end
+make down    # removes it, with its data
+```
+
+The programs, the tables and the edge Worker are the same as in the cloud. Only what surrounds them is swapped.
+
+## What works today
+
+| Part | State |
+| --- | --- |
+| The service, the worker, the relay, access, uploads, the local stack | Built, and tested on every change |
+| AWS organisation and the accounts, state bucket and CI roles | Set up |
+| Network, database, search and the rest of the cloud | Written in Terraform, not applied yet |
+| Checking the Google sign-in token at the edge | Not built yet |
+| Customers' own model keys, with a spend limit each | Not built yet |

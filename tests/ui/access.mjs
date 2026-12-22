@@ -1,4 +1,4 @@
-// End-to-end check of the access screens against a running argus-access with the stub issuer (docs/29):
+// End-to-end check of the access screens against a running argus-access with the stub issuer (docs/access.md):
 // owner creates a workspace and a team, invites three people; one accepts, one rejects, the third is revoked;
 // the owner then sees the new member and the audit trail. Exits non-zero on the first failure.
 //

@@ -35,7 +35,7 @@ import (
 // version is set when the image is built.
 var version = "dev"
 
-const usage = "usage: argus-platform serve|relay|worker|migrate|mcp|jobs|demo|wait|check|version (docs/27, docs/28)"
+const usage = "usage: argus-platform serve|relay|worker|migrate|mcp|jobs|demo|wait|check|version"
 
 // command is one subcommand; service names its process in Datadog, and is empty for commands that send nothing.
 type command struct {

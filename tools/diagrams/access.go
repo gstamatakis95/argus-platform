@@ -1,0 +1,56 @@
+// The diagrams about people: invites, and what a role lets someone do.
+package main
+
+import "github.com/gstamatakis95/argus-core/tools/draw"
+
+// invite follows an invite through the product. Nothing is sent by e-mail.
+func invite() *canvas {
+	c := draw.New(960, 340, "An invite waits in the product until the person signs in")
+	a := c.Box(30, 100, 230, 100, draw.People, "An admin invites", "a Google address, a role, and teams if they like")
+	b := c.Box(330, 100, 230, 100, draw.Store, "The invite waits", "for up to 30 days, no mail is sent")
+	d := c.Box(630, 100, 300, 100, draw.People, "The person signs in",
+		"with that Google address, and finds it under Invites")
+	c.Across("", a.Right(0), b.X)
+	c.Across("", b.Right(0), d.X)
+	c.Box(30, 266, 230, 44, draw.Quiet, "Taken back by the admin")
+	c.Box(330, 266, 230, 44, draw.Quiet, "Expired")
+	c.Box(630, 266, 140, 44, draw.Store, "Accepted")
+	c.Box(790, 266, 140, 44, draw.Quiet, "Rejected")
+	c.Dashed("", b.Bottom(-80), pt{X: 365, Y: 234}, pt{X: 145, Y: 234}, pt{X: 145, Y: 266})
+	c.Dashed("", b.Bottom(0), pt{X: 445, Y: 266})
+	c.Down("", pt{X: 700, Y: 200}, 266)
+	c.Down("", pt{X: 860, Y: 200}, 266)
+	c.Text(30, 56, draw.Heading, "Everything happens inside Argus")
+	return c
+}
+
+// permissions shows how roles, teams and namespaces add up for one person.
+func permissions() *canvas {
+	c := draw.New(960, 400, "One person's rights: their own role plus the roles of their teams")
+	c.Box(30, 40, 200, 70, draw.People, "Dana", "a member")
+	c.Box(30, 180, 200, 70, draw.People, "Support team", "Dana is in it")
+	c.Box(330, 40, 260, 70, draw.Plain, "Viewer", "on the whole workspace")
+	c.Box(330, 180, 260, 70, draw.Plain, "Editor", "on the namespace “calls” only")
+	c.Across("", pt{X: 230, Y: 75}, 330)
+	c.Across("", pt{X: 230, Y: 215}, 330)
+	c.Down("", pt{X: 130, Y: 110}, 180)
+	c.Box(690, 40, 240, 70, draw.Store, "Read everything", "every namespace")
+	c.Box(690, 180, 240, 70, draw.Store, "Edit and upload", "in “calls”")
+	c.Across("", pt{X: 590, Y: 75}, 690)
+	c.Across("", pt{X: 590, Y: 215}, 690)
+	for i, t := range [][2]string{
+		{"Viewer", "reads, asks"},
+		{"Reviewer", "accepts, rejects"},
+		{"Editor", "edits, uploads"},
+		{"Admin", "manages people"},
+		{"Owner", "everything"},
+	} {
+		x := 30 + float64(i)*184
+		c.Box(x, 310, 164, 60, draw.Plain, t[0], t[1])
+		if i > 0 {
+			c.Across("", pt{X: x - 20, Y: 340}, x)
+		}
+	}
+	c.Text(30, 296, draw.Small, "Each role can do all that the one before it can:")
+	return c
+}

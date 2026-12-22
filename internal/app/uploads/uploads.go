@@ -1,4 +1,4 @@
-// Package uploads takes files straight into S3 and is the way into the work queue (docs/28):
+// Package uploads takes files straight into S3 and is the way into the work queue (docs/jobs.md):
 //
 //	POST /platform/uploads                 {filename, content_type, size, namespace?, modified?}
 //	                                       a waiting job and a presigned form the browser sends the file with

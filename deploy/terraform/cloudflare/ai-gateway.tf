@@ -1,4 +1,4 @@
-# AI Gateway in front of Bedrock (docs/24 section 6.0, optional): caching, rate limits and a spend log for LLM calls
+# AI Gateway in front of Bedrock (docs/hosting.md, optional): caching, rate limits and a spend log for LLM calls
 # from the k3s node. Request logging is off: prompts are documents' text, and Datadog LLM Observability already
 # records every call. Authenticated: the node sends a gateway token (created by the owner, kept in Secrets Manager).
 

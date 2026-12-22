@@ -1,4 +1,4 @@
-# Log pipeline of the app's JSON logs (docs/24 section 6c "Logs"). The app writes one JSON object per line
+# Log pipeline of the app's JSON logs (docs/observability.md). The app writes one JSON object per line
 # to stdout; the Agent on the k3s node ships them with source:go and the pod's service tag. Datadog parses JSON
 # itself; this pipeline maps the app's field names onto Datadog's reserved attributes:
 #

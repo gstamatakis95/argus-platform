@@ -1,4 +1,4 @@
-# The origin connection (docs/24 section 6.0): cloudflared on the k3s node opens an outbound-only tunnel, and the
+# The origin connection (docs/hosting.md): cloudflared on the k3s node opens an outbound-only tunnel, and the
 # edge Worker reaches the node through a Workers VPC binding to that tunnel, so the node needs no inbound port and
 # Argus needs no zone.
 #

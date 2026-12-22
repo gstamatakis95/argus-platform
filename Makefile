@@ -1,6 +1,6 @@
 # Argus: one entry point for the local stack and the checks. `make help` lists the targets.
 #
-# The local stack (docs/24 section 6b, "Local parity") runs on kind with no cloud account: Postgres, OpenSearch,
+# The local stack (docs/overview.md) runs on kind with no cloud account: Postgres, OpenSearch,
 # SeaweedFS, the platform app, relay, worker, the migrate Job and the edge Worker under workerd, at
 # http://localhost:8787. Scripts and pinned tool versions: deploy/local/ (versions.env).
 
@@ -12,7 +12,7 @@ LOCAL := deploy/local
 export PATH := $(CURDIR)/.argus/bin:$(PATH)
 export KUBECONFIG := $(CURDIR)/.argus/kubeconfig
 
-.PHONY: help up down smoke logs images kind-load deploy test ui lint access access-e2e
+.PHONY: help up down smoke logs images kind-load deploy test ui lint access access-e2e diagrams
 
 help: ## List the targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z][a-z0-9-]+:.*## / {printf "  \033[1m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -59,6 +59,10 @@ test: ## Every Go test (ARGUS_TEST_DATABASE_URL, ARGUS_TEST_OS_URL and ARGUS_TES
 
 ui: ## argus-core's browser suites on argus-platform, Postgres and OpenSearch (SUITES="smoke graph" for some; needs Node + Playwright)
 	tools/ui-on-services.sh $(SUITES)
+
+diagrams: ## Redraw docs/diagrams, then check the wording and the links of the docs
+	go run ./tools/diagrams
+	go run github.com/gstamatakis95/argus-core/tools/prose docs README.md AGENTS.md edge/README.md deploy/terraform/README.md deploy/terraform/*/README.md
 
 lint: ## Go (vet, golangci-lint, house rules), the Helm chart, the shell scripts and the edge Worker (Biome)
 	go vet ./...

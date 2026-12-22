@@ -1,4 +1,4 @@
-# Turnstile in front of the public Ask box (docs/24 section 6.0): scripted questions would spend LLM budget. The site
+# Turnstile in front of the public Ask box (docs/hosting.md): scripted questions would spend LLM budget. The site
 # key is public (it goes into the web app's config); the secret key is sensitive and becomes a Worker secret.
 
 resource "cloudflare_turnstile_widget" "ask" {

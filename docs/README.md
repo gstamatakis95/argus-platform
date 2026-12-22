@@ -1,19 +1,32 @@
 # Docs
 
-The docs of **argus-platform**: how the hosted service is designed, set up and observed. The extraction algorithm, its evaluation and every workbench feature are documented in [argus-core](https://github.com/gstamatakis95/argus-core/blob/main/docs/README.md).
+How the hosted service around [argus-core](https://github.com/gstamatakis95/argus-core) works, how to run it, and who may do what in it. What Argus is and how it finds facts is in [core's docs](https://github.com/gstamatakis95/argus-core/blob/main/docs/README.md).
 
-[![Diagram: Docs](diagrams/docs-index/01-docs.svg)](diagrams/docs-index/01-docs.d2)
+![The whole service: Cloudflare in front, one Go program, and data in AWS](diagrams/overview.svg)
 
-| Doc | What it covers |
+| Read this | To learn |
 | --- | --- |
-| [00-design-overview.md](00-design-overview.md) | **Start here.** The system at a glance, decided / built / pending, data model, storage (Postgres and OpenSearch), outbox relay, read paths, scaling, local and cloud, decision log |
-| [24-core-and-platform.md](24-core-and-platform.md) | The boundary between argus-core and this repository, the interfaces across it and their checks, what runs on Cloudflare and on AWS, cost, Terraform |
-| [25-integrations-setup.md](25-integrations-setup.md) | GitHub, AWS, Cloudflare and Datadog: what is done by hand once and what Terraform does, every secret and where it lives (1Password vault `argus`) |
-| [27-observability.md](27-observability.md) | The telemetry port in core and the Datadog sink here: APM, LLM Observability, metrics, logs, RUM, dashboards, monitors |
-| [28-jobs-queue.md](28-jobs-queue.md) | No queue service: S3 holds the bytes, a Postgres table holds the work (claims, leases, fairness, presigned uploads) |
-| [29-access.md](29-access.md) | Workspaces, members, teams, roles and namespace grants, in-platform invites and the audit log: the Go service `argus-access`, Cognito with Google, Cedar in Verified Permissions and cedar-go |
-| [datadog-on-pull-requests.md](datadog-on-pull-requests.md) | Datadog on every pull request: Code Security review comments, Test Optimization and coverage summary; opt-in through the `DD_API_KEY` secret |
-| [23-wikipedia-live-demo-on-cloudflare.md](23-wikipedia-live-demo-on-cloudflare.md) | (History) The first live-demo plan; its pipeline still informs the worker, its hosting is replaced by doc 24 |
-| [configuration.md](configuration.md) | Every `ARGUS_*` setting |
+| [overview.md](overview.md) | **Start here.** What runs, what happens to a request and to a write, and how the laptop version differs |
+| [access.md](access.md) | Workspaces, teams, roles and invites |
+| [jobs.md](jobs.md) | How an upload becomes facts, and how the work is shared out |
+| [hosting.md](hosting.md) | AWS, Cloudflare, Terraform, credentials and cost |
+| [observability.md](observability.md) | What Datadog shows, and how to turn it off |
+| [configuration.md](configuration.md) | Every setting |
+| [datadog-on-pull-requests.md](datadog-on-pull-requests.md) | The comments Datadog leaves on a pull request |
 
-Every diagram is a D2 or chart source under [diagrams/](diagrams/) with its SVG next to it; click a diagram to open its source. `python tools/diagrams.py --write` redraws them and `python tools/diagrams.py` (CI job `docs`) checks them.
+Closer to the code: [the edge Worker](../edge/README.md) and [the Terraform stacks](../deploy/terraform/README.md). Older design notes, with the reasons behind the choices, are in the [archive](archive/README.md).
+
+## Reading the diagrams
+
+The colours mean the same in every diagram, here and in argus-core.
+
+| Colour | Means |
+| --- | --- |
+| Yellow | something from outside: a document, a stream, a comment |
+| Blue | work done by our programs and agents |
+| Green | something that is kept |
+| Pink | people, and what they decide |
+| White | a part or a step |
+| Dashed | turned down, not there yet, or left out |
+
+They are drawn by Go code in [tools/diagrams](../tools/diagrams). Change a drawing there, then run `make diagrams`.

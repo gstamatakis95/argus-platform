@@ -50,7 +50,7 @@ config:
 extraEnv: []
 
 # The S3 bucket uploads go to (presigned POST from the browser; the worker reads them back). The queue itself is the
-# jobs table in Postgres (docs/28). Empty: argus-uploads-local in SeaweedFS (local.enabled).
+# jobs table in Postgres (docs/jobs.md). Empty: argus-uploads-local in SeaweedFS (local.enabled).
 uploadsBucket: ""
 
 app:
@@ -73,13 +73,13 @@ relay:
 
 worker:
   enabled: true
-  # The jobs worker (argus-platform worker, docs/28). 0 stops it without removing the Deployment.
+  # The jobs worker (argus-platform worker, docs/jobs.md). 0 stops it without removing the Deployment.
   replicas: 1
   resources:
     requests: { cpu: 50m, memory: 256Mi }
     limits: { memory: 1Gi }
 
-# The access service (argus-access, Go, docs/29): sign-in, workspaces, teams, roles, invites, audit. On: the app
+# The access service (argus-access, Go, docs/access.md): sign-in, workspaces, teams, roles, invites, audit. On: the app
 # gets ARGUS_ACCESS_URL, so a person's requests (x-argus-user-token) are checked there before core's routes.
 access:
   enabled: true

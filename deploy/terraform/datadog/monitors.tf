@@ -1,4 +1,4 @@
-# Monitors of one environment (docs/24 section 6c "Monitors and SLOs"; gates W5, W6, W7 and W9 of doc 23). Adapted from
+# Monitors of one environment (docs/observability.md). Adapted from
 # argus's monitors.tf: one map of definitions, one resource. A definition holds name, type, query, message, service,
 # priority, critical (and warning), and optionally notify_no_data / no_data_timeframe (liveness) or on_missing_data.
 #

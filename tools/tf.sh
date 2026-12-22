@@ -15,7 +15,7 @@
 # Stacks: org, bootstrap, aws, cloudflare, datadog. State key: <stack>.tfstate in the bootstrap stack's bucket; the org
 # stack (management account) keeps its own bucket. Owner stacks (org, bootstrap) start with local state.
 #
-# Who may apply (docs/24 section 6b): `apply` (and `migrate`) run only
+# Who may apply (docs/hosting.md): `apply` (and `migrate`) run only
 #   * for the owner stacks org and bootstrap, which the owner applies from their own machine, or
 #   * in GitHub Actions in a job of the protected environment dev, which the workflow declares by setting
 #     ARGUS_DEPLOY_ENVIRONMENT=dev in the job that has `environment: dev`. This guard stops mistakes; the real
@@ -150,7 +150,7 @@ render_tfvars() {
   command -v op >/dev/null 2>&1 || return 0
   sed "s#op://argus/#op://${ARGUS_OP_VAULT:-argus}/#g" "${DIR}/terraform.tfvars.tpl" |
     op inject --out-file "${DIR}/terraform.tfvars" >/dev/null ||
-    die "op inject failed for ${STACK}/terraform.tfvars.tpl (signed in to 1Password? items as in docs/25?)"
+    die "op inject failed for ${STACK}/terraform.tfvars.tpl (signed in to 1Password? items as in deploy/terraform/org/README.md?)"
   printf 'tf.sh: rendered %s/terraform.tfvars from 1Password\n' "${STACK}" >&2
 }
 

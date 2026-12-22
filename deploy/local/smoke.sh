@@ -10,10 +10,10 @@
 #                               Postgres -> outbox -> relay -> OpenSearch); then the relay's log shows the apply
 #  7. GET /search?q=...         through the edge: the API finds it, engine opensearch
 #  8. argus-platform check      in the app pod: an object goes into and out of the uploads bucket (SeaweedFS), the jobs
-#                               table answers (docs/28), and the Postgres role is bound by row-level security
+#                               table answers (docs/jobs.md), and the Postgres role is bound by row-level security
 #  9. a file                    dropped on the workbench through the edge; the worker takes its job and reads it
 # 10. the access service        GET /access/config.json through the edge (the stub issuer is on), the access screens
-#                               at /access/, and an unauthenticated Me call answering 401 (docs/29)
+#                               at /access/, and an unauthenticated Me call answering 401 (docs/access.md)
 # Exits non-zero at the first failed check.
 # shellcheck source=deploy/local/lib.sh source-path=SCRIPTDIR
 . "$(dirname "$0")/lib.sh"
@@ -114,7 +114,7 @@ done
 $(kc logs deployment/"$RELEASE"-worker -c worker --tail 5 2>&1)"
 pass "a dropped file was read by the worker (edge -> app -> S3 and queue -> worker)"
 
-# 10. the access service through the edge (sign-in, workspaces, teams, invites; docs/29)
+# 10. the access service through the edge (sign-in, workspaces, teams, invites; docs/access.md)
 cfg="$(http "$EDGE_URL/access/config.json")" || fail "GET /access/config.json failed"
 case "$cfg" in *'"stub":true'*) pass "GET /access/config.json (edge -> access, stub issuer on)" ;;
   *) fail "GET /access/config.json: $cfg" ;; esac

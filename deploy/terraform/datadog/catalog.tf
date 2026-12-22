@@ -65,7 +65,7 @@ locals {
       paths = concat(
         ["internal/app/gate/**", "internal/app/uploads/**", "internal/app/opensearch/**"], local.catalog_app_shared,
       )
-      docs = "docs/24-core-and-platform.md"
+      docs = "docs/hosting.md"
     }
     (local.services.worker) = {
       display     = "Argus worker"
@@ -77,7 +77,7 @@ locals {
       paths = concat(
         ["internal/app/work/**", "internal/app/objects/**"], local.catalog_app_shared,
       )
-      docs = "docs/24-core-and-platform.md"
+      docs = "docs/hosting.md"
     }
     (local.services.relay) = {
       display     = "Argus relay"
@@ -87,7 +87,7 @@ locals {
       languages   = ["go"]
       depends_on  = []
       paths       = concat(["internal/app/opensearch/**"], local.catalog_app_shared)
-      docs        = "docs/24-core-and-platform.md"
+      docs        = "docs/hosting.md"
     }
   }
 }
@@ -111,13 +111,13 @@ resource "datadog_software_catalog" "system" {
             name     = "Design overview"
             type     = "doc"
             provider = "GitHub"
-            url      = "${local.catalog_docs_url}/docs/00-design-overview.md"
+            url      = "${local.catalog_docs_url}/docs/overview.md"
           },
           {
             name     = "Core and platform"
             type     = "doc"
             provider = "GitHub"
-            url      = "${local.catalog_docs_url}/docs/24-core-and-platform.md"
+            url      = "${local.catalog_docs_url}/docs/hosting.md"
           },
         ],
         local.catalog_dashboard_links,

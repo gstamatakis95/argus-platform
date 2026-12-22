@@ -1,4 +1,4 @@
-# Network (docs/24 section 6b "Network"). The node sits in a public subnet with a public IPv4 for outbound traffic only:
+# Network (docs/hosting.md). The node sits in a public subnet with a public IPv4 for outbound traffic only:
 # its security group has no inbound rule at all. Users reach it through the Cloudflare Tunnel (outbound from
 # cloudflared), administrators through SSM Session Manager. No NAT gateway. RDS and OpenSearch sit in private subnets
 # whose route table has no route to the internet, and accept connections only from the node's security group.

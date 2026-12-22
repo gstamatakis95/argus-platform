@@ -1,4 +1,4 @@
-# Monthly cost guard rail (docs/24 section 6b): an e-mail at 80 % of actual spend and at 100 % of forecast spend.
+# Monthly cost guard rail (docs/hosting.md): an e-mail at 80 % of actual spend and at 100 % of forecast spend.
 # The address comes from terraform.tfvars (git-ignored), never from a committed file.
 
 resource "aws_budgets_budget" "monthly" {

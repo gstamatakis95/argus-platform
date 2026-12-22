@@ -1,4 +1,4 @@
-# The Datadog AWS integration (docs/25 "new, because we now have AWS"): CloudWatch metrics of RDS, OpenSearch, EC2, S3
+# The Datadog AWS integration (docs/observability.md): CloudWatch metrics of RDS, OpenSearch, EC2, S3
 # and Bedrock, the resource inventory and, optionally, Cloud Security misconfiguration findings.
 #
 # Role based, no access key. The order Datadog documents for Terraform: datadog_integration_aws_external_id makes the

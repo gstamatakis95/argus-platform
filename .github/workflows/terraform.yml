@@ -1,4 +1,4 @@
-# Terraform for the stacks in deploy/terraform (docs/24 section 6b, docs/25 section 2).
+# Terraform for the stacks in deploy/terraform (docs/hosting.md).
 #
 #   pull_request       fmt, validate and tflint of every stack, and the action-pin check. Plans of aws, cloudflare and
 #                      datadog run too once the repository variable ARGUS_CLOUD_READY is 'true', and only for pull

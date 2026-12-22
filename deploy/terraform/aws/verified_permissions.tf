@@ -1,4 +1,4 @@
-# Authorization (docs/29): one Amazon Verified Permissions policy store for every workspace, with the Cedar schema
+# Authorization (docs/access.md): one Amazon Verified Permissions policy store for every workspace, with the Cedar schema
 # of the Argus namespace that the access service generates (access/schema.cedarschema.json, kept current by
 # `go test ./internal/access/policy`; never edit it by hand). STRICT validation rejects any policy that does not fit
 # the schema.

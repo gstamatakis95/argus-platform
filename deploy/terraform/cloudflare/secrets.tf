@@ -1,4 +1,4 @@
-# The edge-to-origin shared secret (docs/25 section 6): the edge Worker signs each request to the origin with it, and
+# The edge-to-origin shared secret (docs/hosting.md): the edge Worker signs each request to the origin with it, and
 # the app rejects requests without a valid signature. Generated here, so it lives in this state (the encrypted state
 # bucket). It reaches the Worker as a Worker secret (wrangler, from the sensitive output) and the node through
 # Secrets Manager.

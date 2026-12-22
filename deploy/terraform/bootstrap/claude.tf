@@ -1,4 +1,4 @@
-# The role argus-claude for the coding agent (docs/24 section 6b "Claude's access"). No IAM user and no access key:
+# The role argus-claude for the coding agent (docs/hosting.md). No IAM user and no access key:
 # the owner assumes the role from their own IAM Identity Center session and hands the agent the short-lived
 # credentials (`aws sts assume-role`, an hour at most), or lists the agent's principal in claude_trusted_principals.
 #

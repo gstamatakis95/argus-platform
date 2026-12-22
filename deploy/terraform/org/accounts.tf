@@ -1,4 +1,4 @@
-# OU layout (docs/25 section 7):
+# OU layout (docs/hosting.md):
 #
 #   Root (management account: organisation, Identity Center, billing, trail; no workloads)
 #   |-- Security    reserved for a log-archive / audit account when there is a second person or a compliance need

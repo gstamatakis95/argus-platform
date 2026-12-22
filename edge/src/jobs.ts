@@ -8,7 +8,7 @@ export const MAX_EVENT_BYTES = 120_000;
 /**
  * Files one SourceEvent as a ready job: POST /internal/jobs on the origin, with the shared secret. The origin
  * inserts it into the Postgres jobs table (deduplicated by event_id), so a retried send adds nothing. There is no
- * queue service between the edge and the origin (docs/28-jobs-queue.md). Throws when the origin does not take it, so
+ * queue service between the edge and the origin (docs/jobs.md). Throws when the origin does not take it, so
  * the caller's alarm retries.
  */
 export async function fileJob(env: Env, event: SourceEvent): Promise<void> {

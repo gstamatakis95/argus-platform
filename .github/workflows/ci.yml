@@ -2,11 +2,11 @@
 #
 #   go        the platform and the access service: generated code is current, vet, lint (tools/gostyle too), tests on
 #             Postgres (as a plain role, so row-level security applies), OpenSearch and SeaweedFS (S3), and the access
-#             screens end to end in Chromium against the real binary with the stub issuer (docs/29).
+#             screens end to end in Chromium against the real binary with the stub issuer (docs/access.md).
 #   ui        the 12 browser suites of the pinned argus-core against argus-platform on Postgres + OpenSearch.
 #   stack     `make up` on kind end to end (images, chart, edge in workerd) and the smoke test through the edge.
 #   edge      the Cloudflare Worker in edge/: typecheck, lint, tests in workerd, dry-run bundle.
-#   docs      D2 diagrams and charts are current (tools/diagrams.py).
+#   docs      diagrams are current, no dead links, no semicolons or em dashes in the docs (make diagrams).
 #
 # Every action is pinned to a commit SHA.
 name: ci
@@ -163,12 +163,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
-        with: {python-version: "3.12"}
-      - name: Install d2 0.9.0 (checksum pinned)
-        run: |
-          curl -fsSL -o /tmp/d2.tgz https://github.com/terrastruct/d2/releases/download/v0.9.0/d2-v0.9.0-linux-amd64.tar.gz
-          echo "5669ddc46b99e942cc96078f4a4e36d5e62103348f4c05179ede27802fdd87a9  /tmp/d2.tgz" | sha256sum -c -
-          tar -xzf /tmp/d2.tgz -C /tmp && sudo install /tmp/d2-v0.9.0/bin/d2 /usr/local/bin/d2
-      - run: pip install pyyaml
-      - run: python tools/diagrams.py
+      - name: Diagrams are current
+        run: go run ./tools/diagrams -check
+        env: {GOTOOLCHAIN: auto}
+      - name: Wording and links
+        run: go run github.com/gstamatakis95/argus-core/tools/prose docs README.md AGENTS.md edge/README.md deploy/terraform/README.md deploy/terraform/*/README.md
+        env: {GOTOOLCHAIN: auto}

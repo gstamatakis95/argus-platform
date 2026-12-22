@@ -1,7 +1,7 @@
 // Access: workspaces, members, teams, roles, per-namespace grants, in-platform invites and the audit log, and the
 // one question every other service asks: may this person do this action here? Identity comes from the sign-in
 // token (Cognito with Google in the cloud, the stub issuer locally); decisions are Cedar, evaluated by Amazon
-// Verified Permissions in the cloud and by cedar-go locally, from the same compiled policies (docs/29).
+// Verified Permissions in the cloud and by cedar-go locally, from the same compiled policies (docs/access.md).
 syntax = "proto3";
 
 package argus.access.v1;
