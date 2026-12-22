@@ -70,7 +70,7 @@ variable "claude_power_user" {
 variable "budget_amount_usd" {
   description = "Monthly AWS Budget, in USD."
   type        = number
-  default     = 150
+  default     = 200
 }
 
 variable "budget_email" {

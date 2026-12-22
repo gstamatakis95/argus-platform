@@ -10,6 +10,37 @@ There is one environment, `dev`.
 
 `org`, `bootstrap` and `datadog` are applied. The other two have been checked offline only. The [step by step list](../deploy/terraform/README.md) says what to do once by hand.
 
+## A deploy
+
+![One deploy: what happens after a person starts it](diagrams/deployment.svg)
+
+The workflow [`deploy`](../.github/workflows/deploy.yml) puts one commit of `main` online. Start it from the Actions page and approve it once. The steps are in [deploy/aws](../deploy/aws/deploy.sh), and running it again is safe.
+
+Our machine is not reachable from outside, so the workflow hands it the install script through AWS Systems Manager. The machine then fetches the programs from our private registry and the secrets from AWS Secrets Manager. The secrets never pass through the workflow's log.
+
+When GitHub Actions is not available, the owner can run the same steps from their own machine with [from-machine.sh](../deploy/aws/from-machine.sh). It deploys only a clean copy of the latest `main`, uses the same Terraform state, and reads its credentials from 1Password. Do not run it while a workflow is running.
+
+```sh
+aws sso login --profile argus-dev
+export AWS_PROFILE=argus-dev
+deploy/aws/from-machine.sh plan aws          # read the list, then apply exactly that
+deploy/aws/from-machine.sh apply aws
+deploy/aws/from-machine.sh plan cloudflare
+deploy/aws/from-machine.sh apply cloudflare
+deploy/aws/from-machine.sh deploy
+```
+
+## Who can open it
+
+![Who gets in, and how often that is checked](diagrams/front-door.svg)
+
+- Members of our Cloudflare account sign in with that account. Other people can be invited with `access_emails`, and get a one-time code by mail.
+- A machine sends the service token that Terraform makes. It may read. To write facts it also needs the edge's API token, and the access screens want their own sign-in.
+- A person who is signed in may also change things, but only from our own pages, so another website cannot do it for them.
+- Without the login set up, the edge refuses everything. It never falls back to open.
+
+The health check at `/healthz` stays open. It says that the edge is up and nothing else.
+
 ## Who can change what
 
 ![Who can change what, and how they prove who they are](diagrams/credentials.svg)
@@ -43,12 +74,14 @@ The management account runs nothing, so a mistake in the running system cannot r
 
 | Part | A month |
 | --- | ---: |
-| OpenSearch | $56 |
-| The machine that runs the program, with its address | $31 |
-| Private links to AWS services (can be turned off) | $29 |
-| Postgres | $26 |
-| Logs, files and secrets | about $10 |
+| OpenSearch | $64 |
+| Private links to AWS services | $35 |
+| The machine that runs the program, with its address | $35 |
+| Postgres | $30 |
+| Logs, files, images and secrets | about $5 |
 | Cloudflare | $6 |
-| **Total** | **about $160** |
+| **Total** | **about $175** |
 
-These are list prices from 21 December 2026, without the models and Datadog. The budget alert for AWS is set at $150 and first warns at 80% of it, so raise it or turn the private links off (`enable_interface_endpoints = false`).
+These are list prices from 22 December 2026, before tax, without the models and Datadog. The AWS part is about $170, so the budget alert is meant to be $200 and first warns at 80% of it. It stays at $150 until the owner applies `bootstrap` again.
+
+About $65 of this can be saved. `opensearch_instance_type = "t3.small.search"` has half the memory and costs half. `enable_interface_endpoints = false` drops the private links, and our machine then reaches the same services over its own connection.

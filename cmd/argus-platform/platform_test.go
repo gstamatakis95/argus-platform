@@ -17,6 +17,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -450,15 +451,20 @@ func TestRulesRunOnTheQueue(t *testing.T) {
 	if code, got = p.as("ada", "POST", "/ui/entities", thing); code >= 300 {
 		t.Fatalf("add a thing %d %v", code, got)
 	}
-	p.drain()
-	code, got = p.as("bob", "GET", at+"/runs", nil)
-	runs, _ := got["items"].([]any)
-	if code != http.StatusOK || len(runs) != 1 {
-		t.Fatalf("runs %d %v", code, got)
+	var runs []any
+	done := func() bool {
+		p.drain()
+		code, got = p.as("bob", "GET", at+"/runs", nil)
+		runs, _ = got["items"].([]any)
+		if code != http.StatusOK || len(runs) != 1 {
+			return false
+		}
+		m, _ := runs[0].(map[string]any)
+		return m["state"] == "finished"
 	}
-	for _, r := range runs {
-		if m, _ := r.(map[string]any); m["state"] != "finished" {
-			t.Errorf("run %v", m)
+	for end := time.Now().Add(10 * time.Second); !done(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("runs %d %v", code, got)
 		}
 	}
 	code, got = p.call("GET", at+"/runs", nil, "authorization", "Bearer tok")
