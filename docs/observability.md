@@ -20,7 +20,7 @@ Start with the overview. It is green when all is well, and it links to the other
 | Is a process slow, leaking or restarting? | **Argus · Runtime** | from CI |
 | Are changes getting to main? | **Argus · Delivery** | yes |
 
-Nothing is deployed yet, so there is nothing under `env:dev`. Every pull request runs the programs for a minute and reports under `env:ci`. Choose `ci` at the top of a dashboard to see it.
+Nothing is deployed yet, so there is nothing under `env:dev`. The workflow `datadog`, started by hand, runs the programs for a minute and reports under `env:ci`. Choose `ci` at the top of a dashboard to see it.
 
 ## What alerts
 

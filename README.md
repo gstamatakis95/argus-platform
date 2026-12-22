@@ -44,23 +44,12 @@ go run ./cmd/argus-platform demo --gold ../argus-core/benchmarks/gold     # http
 
 ## Test it
 
-Start the two services the tests use. Tests that need one are skipped without it.
-
-```sh
-docker run -d --name pg -p 5432:5432 -e POSTGRES_USER=argus -e POSTGRES_PASSWORD=argus mirror.gcr.io/library/postgres:17.12
-docker run -d --name os -p 9200:9200 -e discovery.type=single-node -e DISABLE_SECURITY_PLUGIN=true \
-  mirror.gcr.io/opensearchproject/opensearch:3.10.1
-psql postgresql://argus:argus@localhost:5432/argus -c "CREATE ROLE argus_app LOGIN PASSWORD 'argus_app' CREATEDB" \
-  -c "GRANT CREATE, CONNECT ON DATABASE argus TO argus_app"
-export ARGUS_TEST_DATABASE_URL=postgres://argus_app:argus_app@localhost:5432/argus?sslmode=disable
-export ARGUS_TEST_OS_URL=opensearch+http://localhost:9200
-```
-
 | Command | Checks |
 | --- | --- |
-| `make test` | the Go code |
+| `make check` | the code rules, the docs, the edge Worker, and the Go code without a server. GitHub runs this on a pull request |
+| `make full` | all of that, then real services, the browser suites and the whole stack. Run it before you merge |
+| `make race` | the Go code on Postgres, OpenSearch and S3, which Docker starts for you (`make services-stop` stops them) |
 | `make ui` | the workbench in a browser, on this program |
-| `make lint` | the code rules, the chart and the scripts |
 | `make diagrams` | redraws the diagrams, then checks the docs |
 
 The role `argus_app` is a plain one on purpose. An administrator would see through the wall between workspaces, and the tests would prove nothing.
