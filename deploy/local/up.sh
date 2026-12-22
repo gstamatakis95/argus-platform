@@ -197,6 +197,20 @@ cmd_deploy() {
     kc rollout status "$r" --timeout 10m
   done
   kc get pods -o wide >&2
+  wait_through_edge /health
+  wait_through_edge /access/config.json
+}
+
+# A pod is Ready a moment before kube-proxy sends its Service's traffic to it: wait until a path answers through the
+# edge, 30 seconds at most.
+wait_through_edge() {
+  local path="$1" code="" i
+  for i in $(seq 30); do
+    code="$(curl -s --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' "$EDGE_URL$path" || true)"
+    [ "$code" = 200 ] && return 0
+    [ "$i" = 30 ] || sleep 1
+  done
+  die "$path does not answer through the edge: HTTP $code"
 }
 
 cmd_smoke() { "$LOCAL_DIR/smoke.sh"; }
