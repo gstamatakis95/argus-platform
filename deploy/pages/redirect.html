@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Argus</title>
+<link rel="canonical" href="__TARGET__/">
+<script>
+  // Keep the path, query and fragment, without the /<repository> that GitHub Pages puts in front.
+  const path = location.pathname.replace(/^\/__REPOSITORY__(?=\/|$)/, "") || "/"
+  location.replace("__TARGET__" + path + location.search + location.hash)
+</script>
+<noscript><meta http-equiv="refresh" content="0; url=__TARGET__/"></noscript>
+<style>
+  :root { color-scheme: light dark }
+  body { font: 1rem/1.5 system-ui, sans-serif; margin: 20vh auto; max-width: 30rem; padding: 0 1rem }
+</style>
+</head>
+<body>
+<p>Argus has its own address. <a href="__TARGET__/">Open Argus</a></p>
+</body>
+</html>

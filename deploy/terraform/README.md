@@ -45,6 +45,8 @@ Owner steps are done once by hand. CI steps are the Terraform workflow (`.github
 | 9 | Owner | Put the remaining runtime secrets: `aws secretsmanager put-secret-value --secret-id argus/dev/<name> --secret-string file://<file>` for `datadog-api-key`, `wikimedia-oauth-token`, `wikimedia-contact`. Values never go through a shell history or a file in the repository. |
 | 10 | CI | `datadog` apply (needs the RDS and OpenSearch names of step 7 for its monitors). |
 | 11 | CI | `wrangler deploy` of the edge Worker with the outputs of step 8 (separate workflow, not in this directory). |
+| 12 | Owner | GitHub: Settings, Pages, Source "GitHub Actions". Can be done any time before step 13. |
+| 13 | CI | Run the workflow `pages` with the address of step 11. The deploy workflow should call it as its last job. |
 
 After that, every change is a pull request (plans in CI), merged to `main`, then applied by dispatching the workflow
 with `apply`, which waits for the owner's approval of the `dev` environment.

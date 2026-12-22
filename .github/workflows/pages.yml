@@ -1,0 +1,54 @@
+# GitHub Pages: one page that forwards https://<owner>.github.io/<repository>/... to the edge Worker of dev
+# (deploy/pages, docs/hosting.md).
+#
+# It runs last in a deploy of dev: the deploy workflow calls it with the address `wrangler deploy` printed, or a person
+# dispatches it. It publishes nothing unless the edge answers at that address, so the page never points at a dead one.
+# The address is an input because it holds the account's workers.dev name, which is not committed.
+#
+# Needs once: Settings, Pages, Source "GitHub Actions".
+#
+# Every action is pinned to a full commit SHA (tools/check-action-pins.sh).
+name: pages
+on:
+  workflow_call:
+    inputs:
+      url:
+        description: "Address of the edge Worker, https://<host>"
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Address of the edge Worker, https://<host>"
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  redirect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      TARGET: ${{ inputs.url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Build the page
+        run: deploy/pages/build.sh "$TARGET" "${GITHUB_REPOSITORY#*/}" "$RUNNER_TEMP/site"
+      - name: The edge answers, and it is Argus
+        run: curl -fsS --retry 10 --retry-all-errors --retry-delay 6 --max-time 10 "${TARGET%/}/healthz" | grep -F '"argus-edge"'
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf  # v5.0.1
+        with:
+          path: ${{ runner.temp }}/site
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1
+        id: deploy
