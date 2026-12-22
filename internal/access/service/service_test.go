@@ -56,7 +56,8 @@ func newHarness(t *testing.T) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := &Service{DB: db, Engine: authz.Including{Engine: authz.Local{}}, Cfg: Config{Creators: []string{"*"}, ServiceToken: "svc-token"},
+	svc := &Service{DB: db, Engine: authz.Including{Engine: authz.Local{}},
+		Cfg:      Config{Creators: []string{"*"}, ServiceToken: "svc-token"},
 		Verifier: &identity.Verifier{Issuer: stub.Issuer, ClientID: "test", Source: stub}}
 	mux := http.NewServeMux()
 	mux.Handle(accessv1connect.NewAccessServiceHandler(svc))

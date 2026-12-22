@@ -163,8 +163,8 @@ func serve(ctx context.Context, s settings, db *store.DB, log *slog.Logger) erro
 	if err != nil {
 		return err
 	}
-	svc := &service.Service{DB: db, Verifier: ver, Engine: authz.Including{Engine: engine}, Log: log, Cfg: service.Config{
-		BootstrapOwners: s.owners, Creators: s.creators, ServiceToken: s.serviceToken}}
+	svc := &service.Service{DB: db, Verifier: ver, Engine: authz.Including{Engine: engine}, Log: log,
+		Cfg: service.Config{BootstrapOwners: s.owners, Creators: s.creators, ServiceToken: s.serviceToken}}
 	path, h := accessv1connect.NewAccessServiceHandler(svc)
 	mux.Handle(path, h)
 	mux.Handle("/", web.Handler(cfg))
