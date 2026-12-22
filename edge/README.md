@@ -2,8 +2,9 @@
 
 One Cloudflare Worker (TypeScript, wrangler 4) with three jobs. Where it sits in the whole service is in the [overview](../docs/overview.md).
 
-1. **Gateway.** Serves the workbench UI as Workers static assets and proxies everything else to the origin,
-   adding a request id, W3C and Datadog trace headers, bearer auth on writes, a per-IP rate limit, the edge
+1. **Gateway.** Serves the workbench UI from Workers static assets (after the login, `run_worker_first`) and proxies everything else to the origin,
+   checking the Cloudflare Access login of every request (`src/login.ts`),
+   adding a request id, W3C and Datadog trace headers, bearer auth on machine writes, a per-IP rate limit, the edge
    signature `x-argus-edge-auth`, and an edge cache for immutable past reads (`tx_at`/`as_of` in the past).
 2. **Wikipedia tap.** A Durable Object holds the EventStreams SSE connection, filters it to a tracked set of pages
    and Wikidata items, archives accepted events to R2 and hands them to a per-page debouncer.
@@ -38,6 +39,11 @@ env `local`, the mock stream started by `vitest.config.ts`) and `wrangler deploy
 
 ## Routes
 
+Outside env `local` every route but `/healthz` first needs a valid Cloudflare Access login, a person's or a service
+token's. Access checks it in front of the Worker, and the Worker checks the signed token again
+(`cf-access-jwt-assertion`, against `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`). While either setting is empty the Worker
+answers 503. The column *Auth* says what is needed on top of that.
+
 | Method | Path | What | Auth |
 | --- | --- | --- | --- |
 | GET | `/`, `/app/*` | workbench UI (static assets, argus-core's, via `scripts/sync-assets.mjs`) | none |
@@ -49,13 +55,12 @@ env `local`, the mock stream started by `vitest.config.ts`) and `wrangler deploy
 | any | `/access/*`, `/argus.access.v1.AccessService/*` | pass-through to the access service (`ACCESS_URL`, docs/access.md): the access screens and their Connect/gRPC API, 404 while `ACCESS_URL` is unset | the person's sign-in token, checked by the access service |
 | any | `/stub-idp/*` | pass-through to the access service's stub sign-in issuer, env `local` only (404 elsewhere) | none (local only) |
 | GET, HEAD | anything else | proxied. Cached at the edge when `tx_at`/`as_of` is past (see below) | none at the edge |
-| other | anything else | proxied | API token |
+| other | anything else | proxied | a signed-in person on our own pages (`Origin` is the edge itself), or the API token |
 
 *API token* = `Authorization: Bearer <EDGE_API_TOKEN>`, off in env `local` while the secret is unset, 503 elsewhere
 while it is unset. *Shared secret* = `x-argus-edge-auth: <ORIGIN_SHARED_SECRET>` or
-`Authorization: Bearer <ORIGIN_SHARED_SECRET>`, open in env `local` while unset. A Cloudflare Access JWT
-(`cf-access-jwt-assertion`) and the caller's own `Authorization` are forwarded to the origin unchanged, the edge
-does not verify the Access JWT.
+`Authorization: Bearer <ORIGIN_SHARED_SECRET>`, open in env `local` while unset. The login token and the caller's own
+`Authorization` are forwarded to the origin unchanged.
 
 **Past-read cache.** A GET whose `tx_at` (or `as_of`) parses as an ISO date or instant at least
 `PAST_READ_MARGIN_SECONDS` (60) in the past is stored with the Cache API for a year (`x-edge-cache: HIT|MISS`).
@@ -101,10 +106,13 @@ origin stores it as the job's payload, deduplicated by `event_id`. A `raw` that 
 
 ## Configuration
 
-Vars (wrangler.jsonc): `EDGE_ENV`, `ORIGIN_URL`, `ACCESS_URL` (the access service, local default `http://127.0.0.1:8790`, `make access`), `WIKI_STREAM_URL`, `WIKI_USER_AGENT`, `DEBOUNCE_SECONDS`,
+Vars (wrangler.jsonc): `EDGE_ENV`, `ORIGIN_URL`, `ACCESS_URL` (the access service, local default `http://127.0.0.1:8790`, `make access`), `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` (the login), `WIKI_STREAM_URL`, `WIKI_USER_AGENT`, `DEBOUNCE_SECONDS`,
 `TAP_INCLUDE_BOTS`, `TAP_AUTOSTART`, `TAP_SESSION_SECONDS`, `RATE_LIMIT_PER_MINUTE`, `PAST_READ_MARGIN_SECONDS`.
-Secrets: `EDGE_API_TOKEN`, `ORIGIN_SHARED_SECRET`, `WIKI_CONTACT`. Bindings: `ASSETS`,
+Secrets: `EDGE_API_TOKEN`, `ORIGIN_SHARED_SECRET`, `WIKI_CONTACT`, `DD_API_KEY`. Bindings: `ASSETS`,
 `TAP`, `PAGE`, `RAW` (R2), `RL` (rate limiting), and optionally
-`ORIGIN` (a Workers VPC service to the Tunnel, then `ORIGIN_URL` only supplies the path base and Host). env `dev` is
-`argus-edge-dev` on workers.dev. No account id is committed (`CLOUDFLARE_ACCOUNT_ID`). Nothing here deploys:
-`pnpm build` is `wrangler deploy --dry-run`.
+`ORIGIN` and `ACCESS` (a Workers VPC service to the Tunnel, then `ORIGIN_URL` and `ACCESS_URL` only supply the path base
+and Host). env `dev` is `argus-edge-dev` on workers.dev.
+
+The workflow `deploy` publishes it ([a deploy](../docs/hosting.md#a-deploy)). No account id is committed:
+`scripts/deploy-config.mjs` writes the git-ignored `wrangler.deploy.json` with the ids from Terraform. Nothing else here
+deploys, `pnpm build` is `wrangler deploy --dry-run`.

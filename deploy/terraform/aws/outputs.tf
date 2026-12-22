@@ -65,6 +65,38 @@ output "secret_arns" {
   value       = { for k, s in aws_secretsmanager_secret.app : k => s.arn }
 }
 
+output "registry_host" {
+  description = "Host of the private image registry (docker login, helm registry login)."
+  value       = local.registry_host
+}
+
+output "repositories" {
+  description = "Registry repositories by short name (app, access, argus: the chart), as <host>/<name>."
+  value       = { for k, r in aws_ecr_repository.main : k => r.repository_url }
+}
+
+output "deploy" {
+  description = "Everything the deploy workflow passes to the node, none of it secret (.github/workflows/deploy.yml)."
+  value = {
+    region            = var.aws_region
+    env               = var.env
+    node_instance_id  = aws_instance.node.id
+    node_private_ip   = aws_instance.node.private_ip
+    registry_host     = local.registry_host
+    repositories      = { for k, r in aws_ecr_repository.main : k => r.repository_url }
+    rds_identifier    = aws_db_instance.main.identifier
+    rds_host          = aws_db_instance.main.address
+    rds_port          = aws_db_instance.main.port
+    rds_database      = aws_db_instance.main.db_name
+    rds_admin_user    = aws_db_instance.main.username
+    rds_master_secret = try(aws_db_instance.main.master_user_secret[0].secret_arn, null)
+    opensearch_host   = aws_opensearch_domain.main.endpoint
+    opensearch_domain = aws_opensearch_domain.main.domain_name
+    uploads_bucket    = aws_s3_bucket.uploads.bucket
+    secret_prefix     = "argus/${var.env}/"
+  }
+}
+
 output "uploads_bucket" {
   description = "The uploads bucket (ARGUS_UPLOADS_BUCKET)."
   value       = aws_s3_bucket.uploads.bucket

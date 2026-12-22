@@ -70,5 +70,6 @@ The programs, the tables and the edge Worker are the same as in the cloud. Only 
 | Datadog dashboards and alerts | Written in Terraform, not applied yet. Every pull request already sends test numbers |
 | The GitHub Pages address that forwards to the service | Built, starts with the first deploy |
 | Network, database, search and the rest of the cloud | Written in Terraform, not applied yet |
+| Putting a commit online | Written ([a deploy](hosting.md#a-deploy)), not run yet |
 | Checking the Google sign-in token at the edge | Not built yet |
 | Customers' own model keys, with a spend limit each | Not built yet |

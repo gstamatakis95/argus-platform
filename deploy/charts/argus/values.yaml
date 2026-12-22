@@ -53,6 +53,34 @@ extraEnv: []
 # jobs table in Postgres (docs/jobs.md). Empty: argus-uploads-local in SeaweedFS (local.enabled).
 uploadsBucket: ""
 
+# Off the local stack: the region the AWS SDK works in (uploads bucket, OpenSearch request signing).
+awsRegion: ""
+
+# Off the local stack: the step that makes the app's database role (templates/db-roles.yaml), run as the admin role
+# before migrate. secretName is a Secret of its own that only this step reads: POSTGRES_PASSWORD (the admin's),
+# POSTGRES_APP_PASSWORD, and POSTGRES_DATADOG_PASSWORD when datadogUser is set.
+database:
+  roles:
+    enabled: false
+    secretName: argus-db-roles
+    image: mirror.gcr.io/library/postgres:17.12
+    host: ""
+    port: 5432
+    database: argus
+    adminUser: argus_admin
+    appUser: argus_app
+    sslmode: require
+    # Set (e.g. datadog): also make a read-only role for the Datadog Agent's Database Monitoring.
+    datadogUser: ""
+
+# One Ingress in front of the app and the access service, for a cluster the edge reaches from outside (k3s on AWS).
+ingress:
+  enabled: false
+  className: traefik
+  annotations: {}
+  # Path prefixes the access service answers. Everything else goes to the app.
+  accessPaths: ["/access", "/argus.access.v1.AccessService"]
+
 app:
   replicas: 1
   port: 8000

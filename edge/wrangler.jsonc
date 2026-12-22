@@ -13,7 +13,7 @@
  *   EDGE_API_TOKEN        bearer token for write routes and /mcp (unset in env local: auth off)
  *   ORIGIN_SHARED_SECRET  sent to the origin as `x-argus-edge-auth`; also guards /internal/*
  *   DD_API_KEY            the Worker's own metrics go to Datadog with it (src/metrics.ts; unset: none are sent)
- *   WIKI_CONTACT          appended to WIKI_USER_AGENT (Wikimedia User-Agent policy)
+ *   WIKI_CONTACT          appended to WIKI_USER_AGENT (Wikimedia User-Agent policy), only for the tap, off in dev
  *
  * Nothing here creates resources. The R2 bucket and (later) the Workers VPC service are created by
  * Terraform in deploy/terraform/cloudflare.
@@ -26,11 +26,12 @@
 	"workers_dev": false,
 	"preview_urls": false,
 
-	// The workbench UI (copied into ./public by scripts/sync-assets.mjs, git-ignored). Files that exist are served
-	// by the assets layer without running the Worker; every other path runs the Worker (not_found_handling "none").
+	// The workbench UI (copied into ./public by scripts/sync-assets.mjs, git-ignored). The Worker
+	// runs first for every path, so the login (src/login.ts) covers the pages too, and then asks ASSETS for the file.
 	"assets": {
 		"directory": "./public",
 		"binding": "ASSETS",
+		"run_worker_first": true,
 		"not_found_handling": "none",
 		"html_handling": "auto-trailing-slash"
 	},
@@ -74,17 +75,18 @@
 			"workers_dev": true,
 			"vars": {
 				"EDGE_ENV": "dev",
-				// The Python app on AWS. With a Workers VPC service bound as ORIGIN (add
-				// `"vpc_services": [{ "binding": "ORIGIN", "service_id": "<from Terraform>" }]`), requests go through the
-				// Tunnel and this URL only supplies the path base and Host. Override per deploy with --var.
-				"ORIGIN_URL": "https://origin.argus.invalid",
-				// The access service on AWS; set per deploy with --var like ORIGIN_URL.
-				"ACCESS_URL": "https://access.argus.invalid",
+				// The machine on AWS, reached through the Tunnel: scripts/deploy-config.mjs binds the Workers VPC service as
+				// ORIGIN and ACCESS, so this name is never looked up. The chart's Ingress sorts the two services by path.
+				"ORIGIN_URL": "http://argus.internal",
+				"ACCESS_URL": "http://argus.internal",
+				// The login (src/login.ts). Set per deploy from Terraform, and until then every route but /healthz is closed.
+				"ACCESS_TEAM_DOMAIN": "",
+				"ACCESS_AUD": "",
 				"WIKI_STREAM_URL": "https://stream.wikimedia.org/v2/stream/recentchange",
 				"WIKI_USER_AGENT": "ArgusEdge/0.1 (Argus live Wikipedia demo)",
 				"DEBOUNCE_SECONDS": "900",
 				"TAP_INCLUDE_BOTS": "false",
-				"TAP_AUTOSTART": "true",
+				"TAP_AUTOSTART": "false",
 				"TAP_SESSION_SECONDS": "840",
 				"RATE_LIMIT_PER_MINUTE": "600",
 				"PAST_READ_MARGIN_SECONDS": "60"

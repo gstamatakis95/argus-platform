@@ -4,3 +4,4 @@ public/
 .wrangler/
 .dev.vars
 src/worker-runtime.d.ts
+wrangler.deploy.json
