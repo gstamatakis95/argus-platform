@@ -31,8 +31,9 @@ resource "aws_db_parameter_group" "postgres" {
     value = "all"
   }
   parameter {
-    name  = "pg_stat_statements.max"
-    value = "10000"
+    name         = "pg_stat_statements.max"
+    value        = "10000"
+    apply_method = "pending-reboot"
   }
   parameter {
     name  = "track_io_timing"
