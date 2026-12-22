@@ -142,6 +142,12 @@ func TestAgentThatComesLater(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
+	for _, name := range []string{"argus.run", "argus.ask", "argus.search"} {
+		for _, err := range []error{nil, io.ErrUnexpectedEOF} {
+			_, end := k.Span(context.Background(), name, "test", nil)
+			end(err)
+		}
+	}
 }
 
 // intake keeps what is posted to it.
