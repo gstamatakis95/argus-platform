@@ -1,13 +1,11 @@
 # CI for argus-platform.
 #
-#   platform  boundary check, the adapters (Postgres, OpenSearch), API, MCP and configuration tests against real
-#             services, then the test suite of the argus-core release pyproject.toml pins, on those services.
-#   ui        the 11 browser suites of the pinned argus-core release on Postgres + OpenSearch through the adapters.
+#   go        the platform and the access service: generated code is current, vet, lint (tools/gostyle too), tests on
+#             Postgres (as a plain role, so row-level security applies), OpenSearch and SeaweedFS (S3), and the access
+#             screens end to end in Chromium against the real binary with the stub issuer (docs/29).
+#   ui        the 11 browser suites of the pinned argus-core against argus-platform on Postgres + OpenSearch.
 #   stack     `make up` on kind end to end (images, chart, edge in workerd) and the smoke test through the edge.
 #   edge      the Cloudflare Worker in edge/: typecheck, lint, tests in workerd, dry-run bundle.
-#   go        the Go access service (docs/29): generated code is current, vet, lint (tools/gostyle too), tests on
-#             Postgres as a plain role (row-level security applies), and the browser end-to-end run of the access
-#             screens against the real binary with the stub issuer.
 #   docs      D2 diagrams and charts are current (tools/diagrams.py).
 #
 # Every action is pinned to a commit SHA.
@@ -19,61 +17,15 @@ on:
 permissions:
   contents: read
 jobs:
-  platform:
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    services:
-      postgres:
-        image: mirror.gcr.io/library/postgres:17.12
-        env: {POSTGRES_USER: argus, POSTGRES_PASSWORD: argus, POSTGRES_DB: argus}
-        ports: ["5432:5432"]
-        options: --health-cmd "pg_isready -U argus" --health-interval 5s --health-retries 20
-      opensearch:
-        image: mirror.gcr.io/opensearchproject/opensearch:3.10.1
-        env: {discovery.type: single-node, DISABLE_SECURITY_PLUGIN: "true", OPENSEARCH_JAVA_OPTS: "-Xms1g -Xmx1g"}
-        ports: ["9200:9200"]
-        options: --health-cmd "curl -fs http://localhost:9200" --health-interval 10s --health-retries 30
-    env:
-      # The app's role: not a superuser and no BYPASSRLS, so row-level security applies (created in the first step).
-      ARGUS_TEST_PG_URL: postgresql://argus_app:argus_app@localhost:5432/argus
-      ARGUS_TEST_OS_URL: opensearch+http://localhost:9200
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
-        with: {python-version: "3.12"}
-      - name: argus-core at the pinned release (its tests and boundary check)
-        run: |
-          ref=$(python -c "import tomllib,re; d=tomllib.load(open('pyproject.toml','rb'))['project']['dependencies']; print(re.search(r'argus-core.*/archive/(?:refs/tags/)?([^/]+)\.tar\.gz', ' '.join(d)).group(1))")
-          git init -q /tmp/argus-core
-          git -C /tmp/argus-core fetch -q --depth 1 https://github.com/gstamatakis95/argus-core.git "$ref"
-          git -C /tmp/argus-core checkout -q --detach FETCH_HEAD
-          echo "ARGUS_CORE_REF=$ref" >> "$GITHUB_ENV"
-      - name: Boundary (the platform imports only argus-core's public modules)
-        run: python /tmp/argus-core/tools/check_boundary.py src/ontoplatform
-      - run: pip install -e ".[dev,aws]"
-      - name: A plain Postgres role for the app (superusers skip row-level security)
-        run: |
-          psql postgresql://argus:argus@localhost:5432/argus -v ON_ERROR_STOP=1 \
-            -c "CREATE ROLE argus_app LOGIN PASSWORD 'argus_app' NOSUPERUSER NOBYPASSRLS" \
-            -c "GRANT CREATE, CONNECT ON DATABASE argus TO argus_app" -c "GRANT ALL ON SCHEMA public TO argus_app"
-      - name: Platform tests (adapters against Postgres and OpenSearch, API, MCP, configuration)
-        run: pytest
-      - name: Source event schema is argus-core's
-        run: diff -u /tmp/argus-core/contracts/source-event.schema.json contracts/source-event.schema.json
-      - name: Conformance (the pinned argus-core suite with every store in Postgres and every index in OpenSearch)
-        working-directory: /tmp/argus-core
-        env:
-          ONTOSVC_MEMORY_STORE_URL: postgresql://argus_app:argus_app@localhost:5432/argus
-          ONTOSVC_SEARCH_URL: opensearch+http://localhost:9200
-        run: |
-          python -c "import ontosvc, sys; assert '/tmp/argus-core' not in ontosvc.__file__, ontosvc.__file__"
-          pytest -q tests
-
   ui:
-    # The 11 workbench browser suites of the pinned argus-core release, each on its own Postgres schema and OpenSearch
-    # index prefix, through the platform's adapters (the same code paths as a deployment, minus the edge).
+    # The 11 workbench browser suites of the pinned argus-core, each on its own Postgres database and OpenSearch index
+    # prefix, against argus-platform (the same binary as a deployment, minus the edge).
+    strategy:
+      fail-fast: false
+      matrix:
+        suites: [alerts ask graph smoke, knowledge learning standards uploads, team temporal timeline]
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     services:
       postgres:
         image: mirror.gcr.io/library/postgres:17.12
@@ -90,33 +42,23 @@ jobs:
       SETTLE_MS: "2000"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
-        with: {python-version: "3.12"}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with: {node-version: "22"}
-      - name: argus-core at the pinned release
-        run: |
-          ref=$(python -c "import tomllib,re; d=tomllib.load(open('pyproject.toml','rb'))['project']['dependencies']; print(re.search(r'argus-core.*/archive/(?:refs/tags/)?([^/]+)\.tar\.gz', ' '.join(d)).group(1))")
-          git init -q /tmp/argus-core
-          git -C /tmp/argus-core fetch -q --depth 1 https://github.com/gstamatakis95/argus-core.git "$ref"
-          git -C /tmp/argus-core checkout -q --detach FETCH_HEAD
-      - run: pip install -e ".[aws]"
-      - name: A plain Postgres role for the app (superusers skip row-level security)
+      - name: A plain Postgres role for the services (superusers skip row-level security)
         run: |
           psql postgresql://argus:argus@localhost:5432/argus -v ON_ERROR_STOP=1 \
-            -c "CREATE ROLE argus_app LOGIN PASSWORD 'argus_app' NOSUPERUSER NOBYPASSRLS" \
-            -c "GRANT CREATE, CONNECT ON DATABASE argus TO argus_app" -c "GRANT ALL ON SCHEMA public TO argus_app"
+            -c "CREATE ROLE argus_app LOGIN PASSWORD 'argus_app' NOSUPERUSER NOBYPASSRLS CREATEDB" \
+            -c "GRANT CREATE, CONNECT ON DATABASE argus TO argus_app"
       - name: Playwright with Chromium
         run: |
           mkdir -p /tmp/node-tools && cd /tmp/node-tools && npm init -y >/dev/null && npm install --no-audit --no-fund playwright@1
           npx playwright install --with-deps chromium
       - name: Browser suites on Postgres + OpenSearch
-        working-directory: /tmp/argus-core
-        env: {NODE_PATH: /tmp/node-tools/node_modules, UI_SHOTS: /tmp/ui-shots}
-        run: "$GITHUB_WORKSPACE/tools/ui-on-services.sh"
+        env: {NODE_PATH: /tmp/node-tools/node_modules, UI_SHOTS: /tmp/ui-shots, GOTOOLCHAIN: auto}
+        run: tools/ui-on-services.sh ${{ matrix.suites }}
 
   stack:
-    # `make up` end to end on a kind cluster: both images built, Postgres, OpenSearch, SeaweedFS, the app, relay, worker,
+    # `make up` end to end on a kind cluster: all images built, Postgres, OpenSearch, SeaweedFS, the app, relay, worker,
     # migrate Job and the edge Worker under workerd; then deploy/local/smoke.sh through the edge on localhost:8787.
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -124,8 +66,6 @@ jobs:
       ARGUS_TELEMETRY: none
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
-        with: {python-version: "3.12"}
       - run: make up
       - name: Logs on failure
         if: failure()
@@ -161,9 +101,20 @@ jobs:
         env: {POSTGRES_USER: argus, POSTGRES_PASSWORD: argus, POSTGRES_DB: argus}
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U argus" --health-interval 5s --health-retries 20
+      opensearch:
+        image: mirror.gcr.io/opensearchproject/opensearch:3.10.1
+        env: {discovery.type: single-node, DISABLE_SECURITY_PLUGIN: "true", OPENSEARCH_JAVA_OPTS: "-Xms1g -Xmx1g"}
+        ports: ["9200:9200"]
+        options: --health-cmd "curl -fs http://localhost:9200" --health-interval 10s --health-retries 30
     env:
       GOTOOLCHAIN: auto
       ARGUS_TEST_DATABASE_URL: postgres://argus_app:argus_app@localhost:5432/argus?sslmode=disable
+      ARGUS_TEST_OS_URL: opensearch+http://localhost:9200
+      ARGUS_TEST_S3_BUCKET: argus-test
+      AWS_ENDPOINT_URL_S3: http://localhost:8333
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test-only
+      AWS_SECRET_ACCESS_KEY: test-only
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Tools (versions pinned; the toolchain comes from go.mod)
@@ -173,11 +124,19 @@ jobs:
           go install connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.21.1
           go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-      - name: A plain Postgres role for the service (superusers skip row-level security)
+      - name: A plain Postgres role for the services (superusers skip row-level security)
         run: |
           psql postgresql://argus:argus@localhost:5432/argus -v ON_ERROR_STOP=1 \
-            -c "CREATE ROLE argus_app LOGIN PASSWORD 'argus_app' NOSUPERUSER NOBYPASSRLS" \
+            -c "CREATE ROLE argus_app LOGIN PASSWORD 'argus_app' NOSUPERUSER NOBYPASSRLS CREATEDB" \
             -c "GRANT CREATE, CONNECT ON DATABASE argus TO argus_app"
+      - name: SeaweedFS as S3 (the version of the local stack)
+        run: |
+          . deploy/local/versions.env
+          mkdir -p /tmp/s3 && printf '{"identities":[{"name":"test","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin"]}]}' \
+            "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY" > /tmp/s3/s3.json
+          docker run -d --name s3 -p 8333:8333 -v /tmp/s3:/cfg "$SEAWEEDFS_IMAGE" \
+            mini -dir=/data -ip.bind=0.0.0.0 -s3.config=/cfg/s3.json -admin.ui=false -bucket="$ARGUS_TEST_S3_BUCKET"
+          for _ in $(seq 60); do docker logs s3 2>&1 | grep -q "$ARGUS_TEST_S3_BUCKET" && curl -s -o /dev/null http://localhost:8333 && break; sleep 1; done
       - run: buf lint
       - name: Generated code is current
         run: buf generate && git diff --exit-code -- gen && test -z "$(git status --porcelain -- gen)"
@@ -187,6 +146,8 @@ jobs:
       - name: House rules (top comments, doc comments, no comments in bodies, 120 columns)
         run: go run ./tools/gostyle .
       - run: go test -race ./...
+      - name: Source event schema is argus-core's
+        run: diff -u "$(go list -m -f '{{.Dir}}' github.com/gstamatakis95/argus-core)/contracts/source-event.schema.json" contracts/source-event.schema.json
       - name: Access screens end to end (the real binary, the stub issuer, Chromium)
         run: |
           go build -o /tmp/argus-access ./cmd/argus-access

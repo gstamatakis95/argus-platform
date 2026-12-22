@@ -1,15 +1,2 @@
-__pycache__/
-*.egg-info/
-.pytest_cache/
-*.db
-.venv/
-.cache/
-runs/
-.ontosvc/llm_cache.jsonl
-.ontosvc/spend.lock
-.ontosvc*/llm_cache.jsonl
-.ontosvc*/spend.lock
-.ontosvc-h/
-.ontosvc-ins-h/
-.ontosvc*/uploads/
 .argus/
+.cache/

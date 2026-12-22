@@ -1,6 +1,6 @@
 # aws
 
-The AWS side of Argus, option A of docs/24 section 6a: managed data, one k3s node for the Python app.
+The AWS side of Argus, option A of docs/24 section 6a: managed data, one k3s node for the app.
 
 ## What it creates
 

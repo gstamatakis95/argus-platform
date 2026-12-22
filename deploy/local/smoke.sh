@@ -4,13 +4,14 @@
 #  1. GET /healthz              the edge itself (does not call the origin)
 #  2. GET /health               through the edge to the app (core's health: store and search engine)
 #  3. GET /                     the workbench HTML, served by the edge's static assets
-#  4. the migrate Job completed (ontoplatform migrate)
+#  4. the migrate Job completed (argus-platform migrate)
 #  5. POST /documents           a small document through the edge with the local EDGE_API_TOKEN
 #  6. OpenSearch has it         queried directly in the OpenSearch pod, without the API (so the relay put it there:
 #                               Postgres -> outbox -> relay -> OpenSearch); then the relay's log shows the apply
 #  7. GET /search?q=...         through the edge: the API finds it, engine opensearch
-#  8. SeaweedFS                 an S3 put/get with the local keys, from the app pod (boto3)
-#  9. the jobs table            `ontoplatform jobs stats` from the app pod (the queue is Postgres, docs/28)
+#  8. argus-platform check      in the app pod: an object goes into and out of the uploads bucket (SeaweedFS), the jobs
+#                               table answers (docs/28), and the Postgres role is bound by row-level security
+#  9. a file                    dropped on the workbench through the edge; the worker takes its job and reads it
 # 10. the access service        GET /access/config.json through the edge (the stub issuer is on), the access screens
 #                               at /access/, and an unauthenticated Me call answering 401 (docs/29)
 # Exits non-zero at the first failed check.
@@ -72,7 +73,7 @@ done
 pass "OpenSearch holds $found search documents with '$word' (written by the relay)"
 relay_line=""
 for _ in $(seq 1 10); do
-  relay_line="$(kc logs deployment/"$RELEASE"-relay -c relay --since-time "$t0" 2>/dev/null | grep -E '^\{"msg": ?"(applied|first build)"' | tail -1 || true)"
+  relay_line="$(kc logs deployment/"$RELEASE"-relay -c relay --since-time "$t0" 2>/dev/null | grep -E '"(msg|message)":"relay applied"' | tail -1 || true)"
   [ -n "$relay_line" ] && break
   sleep 1
 done
@@ -89,19 +90,29 @@ engine="$(http -H "authorization: Bearer $token" "$EDGE_URL/search/status" \
 [ "$engine" = opensearch ] || fail "search engine is '$engine', not opensearch"
 pass "GET /search?q=$word (edge -> app -> OpenSearch) found it; engine: $engine"
 
-# 8. SeaweedFS (S3 for R2)
-s3="$(kc exec deployment/"$RELEASE"-app -c app -- python -c "
-import boto3
-s3 = boto3.client('s3')
-s3.put_object(Bucket='argus-raw-local', Key='smoke/$word.txt', Body=b'$word')
-print(s3.get_object(Bucket='argus-raw-local', Key='smoke/$word.txt')['Body'].read().decode())
-s3.delete_object(Bucket='argus-raw-local', Key='smoke/$word.txt')" 2>&1)" || fail "SeaweedFS S3 put/get failed: $s3"
-[ "$s3" = "$word" ] || fail "SeaweedFS returned '$s3'"
-pass "SeaweedFS S3 put/get/delete in bucket argus-raw-local"
+# 8. what the app depends on, tried from its own pod
+checked="$(kc exec deployment/"$RELEASE"-app -c app -- argus-platform check 2>/dev/null)" || fail "argus-platform check failed: \
+$(kc exec deployment/"$RELEASE"-app -c app -- argus-platform check 2>&1 | tail -3)"
+grep -q '"bucket": "ok"' <<<"$checked" || fail "the uploads bucket was not checked: $checked"
+grep -q '"role": "argus_app"' <<<"$checked" || fail "the app is not the role argus_app: $checked"
+pass "argus-platform check: S3 put/get/delete, the jobs table, a role row-level security applies to"
 
-# 9. the jobs table the worker claims from (the queue is Postgres; docs/28)
-jobs="$(kc exec deployment/"$RELEASE"-app -c app -- ontoplatform jobs stats 2>&1)" || fail "jobs stats failed: $jobs"
-case "$jobs" in *'"ready"'*) pass "jobs table answers (ontoplatform jobs stats)" ;; *) fail "jobs stats: $jobs" ;; esac
+# 9. a file dropped on the workbench: the app puts it in the bucket and queues a job, the worker reads it
+code="$(printf '# %s\n\nAcme Corp uses the Summit plan.\n' "$word" | http -o /tmp/argus-smoke-upload.json -w '%{http_code}' \
+  -X POST "$EDGE_URL/ui/uploads?name=$word.md" -H "authorization: Bearer $token" \
+  -H 'content-type: application/octet-stream' --data-binary @-)" || fail "POST /ui/uploads failed"
+[ "$code" = 202 ] || fail "POST /ui/uploads: HTTP $code $(cat /tmp/argus-smoke-upload.json)"
+upload="$(python3 -c 'import json; print(json.load(open("/tmp/argus-smoke-upload.json"))["id"])')"
+state=""
+for _ in $(seq 1 60); do
+  state="$(http -H "authorization: Bearer $token" "$EDGE_URL/ui/uploads/$upload" \
+           | python3 -c 'import json, sys; print(json.load(sys.stdin).get("status", ""))' 2>/dev/null || true)"
+  case "$state" in done | failed) break ;; esac
+  sleep 1
+done
+[ "$state" = done ] || fail "the worker did not read upload $upload in 60 s (status: ${state:-none}): \
+$(kc logs deployment/"$RELEASE"-worker -c worker --tail 5 2>&1)"
+pass "a dropped file was read by the worker (edge -> app -> S3 and queue -> worker)"
 
 # 10. the access service through the edge (sign-in, workspaces, teams, invites; docs/29)
 cfg="$(http "$EDGE_URL/access/config.json")" || fail "GET /access/config.json failed"
@@ -115,17 +126,5 @@ code="$(http -o /dev/null -w '%{http_code}' -X POST -H 'content-type: applicatio
 [ "$code" = 401 ] || fail "AccessService/Me without a token: HTTP $code (want 401)"
 pass "AccessService/Me without a sign-in answers 401"
 
-# 11. the app's Postgres role is subject to row-level security (no SUPERUSER, no BYPASSRLS)
-rls="$(kc exec deployment/"$RELEASE"-app -c app -- python -c "
-import os, sqlalchemy as sa
-e = sa.create_engine(os.environ['ONTOSVC_DATABASE_URL'].replace('postgresql://', 'postgresql+psycopg://', 1))
-with e.connect() as c:
-    print(c.execute(sa.text('SELECT current_user, rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user')).one())
-" 2>&1)" || fail "role check failed: $rls"
-case "$rls" in *", False)") pass "app connects as a role row-level security applies to: $rls" ;; *) fail "app role bypasses RLS: $rls" ;; esac
-
-# The worker is reported, not checked.
-worker="$(kc get pods -l app.kubernetes.io/component=worker --no-headers 2>/dev/null | awk '{print $2, $3, "restarts=" $4}' | head -1)"
-printf '  --  worker pod: %s\n' "${worker:-none}"
 rm -f /tmp/argus-smoke-*.json
 log "smoke: all checks passed"

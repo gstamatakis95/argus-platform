@@ -1,4 +1,4 @@
-{{- /* ontoplatform worker: claims jobs from the Postgres jobs table (docs/28) and runs their handlers. */}}
+{{- /* argus-platform worker: claims jobs from the Postgres jobs table (docs/28) and runs their handlers. */}}
 {{- if .Values.worker.enabled }}
 apiVersion: apps/v1
 kind: Deployment
@@ -19,16 +19,16 @@ spec:
       enableServiceLinks: false
       terminationGracePeriodSeconds: 30
       {{- include "argus.scheduling" . | nindent 6 }}
-      initContainers: {{- include "argus.waitForDeps" . | nindent 8 }}
+      initContainers: {{- include "argus.waitForDeps" (dict "ctx" . "service" "argus-worker" "migrated" true) | nindent 8 }}
       containers:
         - name: worker
           image: {{ include "argus.appImage" . }}
           imagePullPolicy: {{ .Values.images.app.pullPolicy }}
           args: ["worker"]
-          env: {{- include "argus.pythonEnv" (dict "ctx" . "service" "argus-worker") | nindent 12 }}
+          env: {{- include "argus.appEnv" (dict "ctx" . "service" "argus-worker") | nindent 12 }}
           resources: {{- toYaml .Values.worker.resources | nindent 12 }}
           securityContext: {{- toYaml .Values.containerSecurityContext | nindent 12 }}
             readOnlyRootFilesystem: true
-          volumeMounts: {{- include "argus.pythonVolumeMounts" . | nindent 12 }}
-      volumes: {{- include "argus.pythonVolumes" . | nindent 8 }}
+          volumeMounts: {{- include "argus.appVolumeMounts" . | nindent 12 }}
+      volumes: {{- include "argus.appVolumes" . | nindent 8 }}
 {{- end }}

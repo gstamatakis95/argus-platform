@@ -1,6 +1,5 @@
-# Build context for deploy/images/*.Dockerfile (both build from the repository root).
-# Only pyproject.toml, src/, edge/, the Go module (go.mod, go.sum, cmd/, internal/, gen/) and the image helpers are
-# needed; everything else stays out of the context.
+# Build context for deploy/images/*.Dockerfile (all build from the repository root).
+# Only edge/, the Go module (go.mod, go.sum, cmd/, internal/, gen/, tools/workbench) and the image helpers are needed; everything else stays out of the context.
 **/.git
 .github
 .venv
@@ -12,12 +11,12 @@
 **/.mypy_cache
 *.db
 **/*.db
-.ontosvc*
 .cache
 .argus
 runs
 docs
-tools
+tools/*
+!tools/workbench
 contracts
 tests
 deploy/terraform

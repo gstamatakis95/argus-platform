@@ -1,0 +1,380 @@
+// Tests of the processes together, on a real Postgres (ARGUS_TEST_DATABASE_URL, a role that may create databases)
+// and, when ARGUS_TEST_OS_URL is set, a real OpenSearch: a file goes from the browser through the bucket, the queue,
+// the worker and the relay to a search result, in its own workspace only.
+
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"strings"
+	"testing"
+
+	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	accessv1 "github.com/gstamatakis95/argus-platform/gen/go/argus/access/v1"
+	"github.com/gstamatakis95/argus-platform/gen/go/argus/access/v1/accessv1connect"
+	"github.com/gstamatakis95/argus-platform/internal/app/config"
+	"github.com/gstamatakis95/argus-platform/internal/app/objects"
+	"github.com/gstamatakis95/argus-platform/internal/app/opensearch"
+	"github.com/gstamatakis95/argus-platform/internal/app/work"
+)
+
+const page = "# Plans\n\nAcme Corp uses the Summit plan. Globex uses the Basic plan.\n"
+
+// database makes an empty database and drops it after the test.
+func database(t *testing.T) string {
+	t.Helper()
+	base := os.Getenv("ARGUS_TEST_DATABASE_URL")
+	if base == "" {
+		t.Skip("ARGUS_TEST_DATABASE_URL is not set")
+	}
+	b := make([]byte, 6)
+	_, _ = rand.Read(b)
+	name := "argus_platform_" + hex.EncodeToString(b)
+	ctx := context.Background()
+	c, err := pgx.Connect(ctx, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Exec(ctx, "CREATE DATABASE "+name); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = c.Exec(ctx, "DROP DATABASE "+name+" WITH (FORCE)")
+		_ = c.Close(ctx)
+	})
+	u, err := url.Parse(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Path = "/" + name
+	return u.String()
+}
+
+// people is an access service where ada may do everything in acme and bob may only read there.
+type people struct {
+	accessv1connect.UnimplementedAccessServiceHandler
+}
+
+// Check answers for ada and bob.
+func (people) Check(_ context.Context, r *connect.Request[accessv1.CheckRequest]) (
+	*connect.Response[accessv1.CheckResponse], error) {
+	who := r.Header().Get("Authorization")
+	ok := r.Msg.GetTenant() == "acme" && r.Msg.GetNamespace() != "secret" &&
+		(who == "Bearer ada" || who == "Bearer bob" && strings.HasSuffix(r.Msg.GetAction(), ".read"))
+	return connect.NewResponse(&accessv1.CheckResponse{Allowed: ok}), nil
+}
+
+// platform is the platform running in the test.
+type platform struct {
+	t      *testing.T
+	a      *app
+	cfg    config.Config
+	url    string
+	bucket *objects.Memory
+}
+
+// launch migrates and starts everything but the loops.
+func launch(t *testing.T) *platform {
+	t.Helper()
+	mux := http.NewServeMux()
+	mux.Handle(accessv1connect.NewAccessServiceHandler(people{}))
+	access := httptest.NewServer(mux)
+	t.Cleanup(access.Close)
+	set := map[string]string{"ARGUS_DATABASE_URL": database(t), "ARGUS_ENV": "test", "ARGUS_API_TOKEN": "tok",
+		"ARGUS_ORIGIN_SHARED_SECRET": "edge", "ARGUS_UPLOADS_BUCKET": "memory", "ARGUS_TELEMETRY": "none",
+		"ARGUS_ACCESS_URL": access.URL, "ARGUS_SEARCH_URL": "", "ONTOSVC_SEARCH_URL": ""}
+	if os.Getenv("ARGUS_TEST_OS_URL") != "" {
+		set["ARGUS_SEARCH_URL"] = os.Getenv("ARGUS_TEST_OS_URL") + "?prefix=argus-" + strings.ToLower(rand.Text()[:8])
+	}
+	for k, v := range set {
+		t.Setenv(k, v)
+	}
+	ctx := context.Background()
+	if err := run(ctx, []string{"migrate"}, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := open(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(a.core.Close)
+	if cfg.SearchURL != "" {
+		ix, err := opensearch.Open(ctx, cfg.SearchURL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = ix.Drop(ctx) })
+	}
+	ts := httptest.NewServer(a.core.Handler())
+	t.Cleanup(ts.Close)
+	return &platform{t: t, a: a, cfg: cfg, url: ts.URL, bucket: a.bucket.(*objects.Memory)}
+}
+
+// call makes a request with headers given in pairs and reads the JSON answer.
+func (p *platform) call(method, path string, body any, headers ...string) (int, map[string]any) {
+	p.t.Helper()
+	b, _ := json.Marshal(body)
+	req, _ := http.NewRequest(method, p.url+path, bytes.NewReader(b))
+	for i := 0; i < len(headers); i += 2 {
+		req.Header.Set(headers[i], headers[i+1])
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	out := map[string]any{}
+	_ = json.NewDecoder(resp.Body).Decode(&out)
+	return resp.StatusCode, out
+}
+
+// as makes a request for a signed-in person working in acme, the way the edge does.
+func (p *platform) as(who, method, path string, body any) (int, map[string]any) {
+	p.t.Helper()
+	return p.call(method, path, body, "x-argus-edge-auth", "edge", "x-argus-user-token", who, "x-argus-tenant", "acme",
+		"x-argus-user", who+"@example.org")
+}
+
+// job reads the job in an answer.
+func job(m map[string]any) map[string]any {
+	j, _ := m["job"].(map[string]any)
+	return j
+}
+
+// id is the path element of a job.
+func id(m map[string]any) string {
+	b, _ := json.Marshal(job(m)["id"])
+	return string(b)
+}
+
+// upload announces a file, sends it to the bucket and returns the job.
+func (p *platform) upload(name, sent, kind string) string {
+	p.t.Helper()
+	code, got := p.as("ada", "POST", "/platform/uploads", map[string]any{"filename": name,
+		"content_type": "text/markdown", "size": len(page)})
+	if code != http.StatusCreated {
+		p.t.Fatalf("presign %d %v", code, got)
+	}
+	key, _ := job(got)["blob_key"].(string)
+	if !strings.HasPrefix(key, "acme/default/uploads/") {
+		p.t.Fatalf("key %q is outside the workspace", key)
+	}
+	if sent != "" {
+		if _, err := p.bucket.Put(context.Background(), key, strings.NewReader(sent), kind); err != nil {
+			p.t.Fatal(err)
+		}
+	}
+	return id(got)
+}
+
+// drain runs the queue until nothing is left.
+func (p *platform) drain() {
+	p.t.Helper()
+	w := &work.Worker{Cfg: p.cfg, Core: p.a.core, Queue: p.a.core.Queue(), Bucket: p.bucket}
+	for {
+		n, err := w.Once(context.Background())
+		if err != nil {
+			p.t.Fatal(err)
+		}
+		if n == 0 {
+			return
+		}
+	}
+}
+
+// TestUploadReachesSearch follows a file all the way and checks that another workspace does not see it.
+func TestUploadReachesSearch(t *testing.T) {
+	p := launch(t)
+	j := p.upload("plans.md", page, "text/markdown")
+	if code, got := p.as("bob", "POST", "/platform/uploads/"+j+"/complete", nil); code != http.StatusForbidden {
+		t.Fatalf("bob completed ada's upload: %d %v", code, got)
+	}
+	for range 2 {
+		if code, got := p.as("ada", "POST", "/platform/uploads/"+j+"/complete", nil); code != http.StatusAccepted ||
+			job(got)["state"] != "ready" {
+			t.Fatalf("complete %d %v", code, got)
+		}
+	}
+	p.drain()
+	code, got := p.as("bob", "GET", "/platform/jobs/"+j, nil)
+	if code != http.StatusOK || job(got)["state"] != "done" {
+		t.Fatalf("job %d %v", code, got)
+	}
+	err := run(context.Background(), []string{"relay", "--once"}, io.Discard)
+	if (err != nil) != (p.cfg.SearchURL == "") {
+		t.Fatalf("relay %v", err)
+	}
+	code, got = p.as("ada", "GET", "/search?q=globex", nil)
+	if l, _ := got["results"].([]any); code != http.StatusOK || len(l) == 0 {
+		t.Fatalf("search %d %v", code, got)
+	}
+	code, got = p.call("GET", "/search?q=globex", nil, "authorization", "Bearer tok", "x-argus-tenant", "acme")
+	if l, _ := got["results"].([]any); code != http.StatusOK || len(l) != 0 {
+		t.Fatalf("a machine read acme by naming it: %d %v", code, got)
+	}
+	if code, _ = p.call("GET", "/platform/jobs/"+j, nil, "authorization", "Bearer tok"); code != http.StatusNotFound {
+		t.Fatalf("another tenant sees the job: %d", code)
+	}
+}
+
+// TestRefusedUploads checks everything an upload can get wrong.
+func TestRefusedUploads(t *testing.T) {
+	p := launch(t)
+	good := map[string]any{"filename": "a.md", "content_type": "text/markdown", "size": 10}
+	for _, c := range []struct {
+		who, field string
+		value      any
+		want       int
+	}{
+		{"ada", "filename", "a.exe", 415}, {"ada", "content_type", "nonsense", 400}, {"ada", "size", 1 << 40, 413},
+		{"ada", "size", 0, 422}, {"ada", "modified", "yesterday", 422}, {"ada", "namespace", "No/Good", 400},
+		{"ada", "namespace", "secret", 403}, {"bob", "filename", "a.md", 403},
+	} {
+		body := map[string]any{}
+		for k, v := range good {
+			body[k] = v
+		}
+		body[c.field] = c.value
+		if code, got := p.as(c.who, "POST", "/platform/uploads", body); code != c.want {
+			t.Errorf("%s with %s=%v: %d %v, want %d", c.who, c.field, c.value, code, got, c.want)
+		}
+	}
+	for _, c := range []struct {
+		name, sent, kind string
+		want             int
+		state            string
+	}{
+		{"never.md", "", "", 409, "waiting"}, {"short.md", "x", "text/markdown", 422, "dead"},
+		{"type.md", page, "text/html", 422, "dead"},
+	} {
+		j := p.upload(c.name, c.sent, c.kind)
+		if code, got := p.as("ada", "POST", "/platform/uploads/"+j+"/complete", nil); code != c.want {
+			t.Errorf("%s: %d %v, want %d", c.name, code, got, c.want)
+		}
+		if _, got := p.as("ada", "GET", "/platform/jobs/"+j, nil); job(got)["state"] != c.state {
+			t.Errorf("%s ends as %v, want %s", c.name, job(got), c.state)
+		}
+	}
+	if left, _ := p.bucket.List(context.Background(), "acme/"); len(left) != 0 {
+		t.Errorf("refused files stay in the bucket: %v", left)
+	}
+}
+
+// TestEventsComeFromTheEdgeOnce files a tap event twice and tries to file one as somebody else.
+func TestEventsComeFromTheEdgeOnce(t *testing.T) {
+	p := launch(t)
+	ev := map[string]any{"source": "wikipedia", "event_id": "e1", "title": "x"}
+	for _, want := range []bool{true, false} {
+		code, got := p.call("POST", "/internal/jobs", ev, "x-argus-edge-auth", "edge")
+		if code != http.StatusAccepted || got["created"] != want || job(got)["namespace"] != "wikipedia" {
+			t.Fatalf("event %d %v, want created %v", code, got, want)
+		}
+	}
+	if code, _ := p.call("POST", "/internal/jobs", ev, "authorization", "Bearer tok"); code != http.StatusForbidden {
+		t.Errorf("the API token filed an event: %d", code)
+	}
+	if code, _ := p.as("ada", "POST", "/internal/jobs", ev); code != http.StatusForbidden {
+		t.Errorf("a person filed an event: %d", code)
+	}
+	if code, _ := p.call("POST", "/internal/jobs", map[string]any{}, "x-argus-edge-auth", "edge"); code != 400 {
+		t.Errorf("an event without an id: %d", code)
+	}
+	p.drain()
+	var out bytes.Buffer
+	if err := run(context.Background(), []string{"jobs", "stats"}, &out); err != nil ||
+		!strings.Contains(out.String(), "\"dead\": {\n  \"depth\": 1,") {
+		t.Errorf("the event no handler knows is not parked: %v %s", err, out.String())
+	}
+	out.Reset()
+	if err := run(context.Background(), []string{"jobs", "requeue", "--kind", "wikipedia"}, &out); err != nil ||
+		!strings.Contains(out.String(), `"requeued": 1`) {
+		t.Errorf("requeue: %v %s", err, out.String())
+	}
+}
+
+// bearer adds the API token to every request.
+type bearer struct{}
+
+// RoundTrip adds the header.
+func (bearer) RoundTrip(r *http.Request) (*http.Response, error) {
+	r = r.Clone(r.Context())
+	r.Header.Set("Authorization", "Bearer tok")
+	return http.DefaultTransport.RoundTrip(r)
+}
+
+// TestProbesAndMCP checks what needs credentials, and MCP behind the gate.
+func TestProbesAndMCP(t *testing.T) {
+	p := launch(t)
+	for path, want := range map[string]int{"/healthz": 200, "/readyz": 200, "/health": 200, "/ontology": 401,
+		"/platform/jobs/1": 401, "/mcp": 401} {
+		if code, got := p.call("GET", path, nil); code != want {
+			t.Errorf("%s without credentials: %d %v, want %d", path, code, got, want)
+		}
+	}
+	c, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, nil).Connect(context.Background(),
+		&mcp.StreamableClientTransport{Endpoint: p.url + "/mcp", DisableStandaloneSSE: true,
+			HTTPClient: &http.Client{Transport: bearer{}}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = c.Close() }()
+	if tools, err := c.ListTools(context.Background(), nil); err != nil || len(tools.Tools) == 0 {
+		t.Fatalf("tools %v (%v)", tools, err)
+	}
+}
+
+// TestWaitAndCheck waits for the tables before and after migrate, and checks what the process depends on.
+func TestWaitAndCheck(t *testing.T) {
+	t.Setenv("ARGUS_DATABASE_URL", database(t))
+	t.Setenv("ARGUS_SEARCH_URL", "")
+	t.Setenv("ONTOSVC_SEARCH_URL", "")
+	t.Setenv("ARGUS_UPLOADS_BUCKET", "memory")
+	t.Setenv("ARGUS_TELEMETRY", "none")
+	ctx := context.Background()
+	if err := run(ctx, []string{"wait", "--timeout", "10s"}, io.Discard); err != nil {
+		t.Fatalf("Postgres is up: %v", err)
+	}
+	if err := run(ctx, []string{"wait", "--migrated", "--timeout", "1s"}, io.Discard); err == nil {
+		t.Fatal("an empty database counts as migrated")
+	}
+	if err := run(ctx, []string{"migrate"}, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(ctx, []string{"wait", "--migrated", "--timeout", "10s"}, io.Discard); err != nil {
+		t.Fatalf("after migrate: %v", err)
+	}
+	c, err := pgx.Connect(ctx, os.Getenv("ARGUS_DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = c.Close(ctx) }()
+	var free bool
+	if err := c.QueryRow(ctx, `SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user`).
+		Scan(&free); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	err = run(ctx, []string{"check"}, &out)
+	if free && (err == nil || !strings.Contains(err.Error(), "bypasses row-level security")) {
+		t.Fatalf("a role that bypasses row-level security passed: %v", err)
+	}
+	if !free && (err != nil || !strings.Contains(out.String(), `"bucket": "ok"`)) {
+		t.Fatalf("check: %v %s", err, out.String())
+	}
+}

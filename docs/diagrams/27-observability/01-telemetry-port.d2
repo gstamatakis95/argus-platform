@@ -5,20 +5,20 @@
 
 direction: right
 
-CORE: "core (ontosvc): never imports a vendor library" {
-  HOOKS: "hooks\nHTTP middleware, Claude backend,\nruns, search, Ask, uploads,\nreview, follower"
-  PORT: "ontosvc.telemetry\ncount / gauge / histogram / span / llm_call\nclosed METRICS catalogue + tag allow list" {class: accent-1}
+CORE: "core (argus-core): never imports a vendor library" {
+  HOOKS: "hooks\nHTTP and gRPC, SQL, model calls,\nruns, search, Ask, uploads,\nreview, relay"
+  PORT: "ports/telemetry\ncount / gauge / histogram / span / LLM call\nclosed metric catalogue + tag allow list" {class: accent-1}
   HOOKS -> PORT
 }
 SINKS: "sinks (ARGUS_TELEMETRY)" {
-  NONE: "none (default)\nno-op, nothing imported"
+  NONE: "none (core's default)\nno-op, nothing imported"
   LOG: "log\nJSON lines"
   MEM: "memory\ntests"
-  DD: "datadog\nontoplatform.observability\n(entry point ontosvc.telemetry_sinks)" {class: accent-2}
+  DD: "datadog\nregistered by argus-platform\n(internal/app/datadog)" {class: accent-2}
 }
 CORE.PORT -> SINKS.NONE
 CORE.PORT -> SINKS.LOG
 CORE.PORT -> SINKS.MEM
 CORE.PORT -> SINKS.DD
-FAIL: "a sink that fails to load:\none warning, then none" {class: muted}
-SINKS.DD -> FAIL: "import error,\nno API key" {style.stroke-dash: 3}
+FAIL: "a sink that cannot start:\none warning, then none" {class: muted}
+SINKS.DD -> FAIL: "no API key" {style.stroke-dash: 3}

@@ -4,7 +4,7 @@
 # Local (kind):  helm upgrade --install argus . -f values-local.yaml   (what `make up` does)
 # AWS (k3s):     helm upgrade --install argus . -f values-aws.yaml     (local.enabled=false, edge.enabled=false)
 
-# ARGUS_ENV of every Python pod; also DD_ENV. Auth may be off only for local/dev/test (we keep it on everywhere).
+# ARGUS_ENV of every pod of the app image; also DD_ENV. Auth may be off only for local/dev/test (we keep it on everywhere).
 env: local
 
 images:
@@ -24,29 +24,29 @@ images:
 imagePullSecrets: []
 
 # The Secret every pod reads. Keys (all optional unless marked; each becomes the env var of the same name):
-#   ONTOSVC_DATABASE_URL         required unless local.enabled (then built from POSTGRES_APP_PASSWORD)
-#   ONTOSVC_SEARCH_URL           required unless local.enabled (then opensearch+http://<release>-opensearch:9200)
+#   ARGUS_DATABASE_URL         required unless local.enabled (then built from POSTGRES_APP_PASSWORD)
+#   ARGUS_SEARCH_URL           required unless local.enabled (then opensearch+http://<release>-opensearch:9200)
 #   ARGUS_ORIGIN_SHARED_SECRET   required: the edge's x-argus-edge-auth secret (also the edge's ORIGIN_SHARED_SECRET)
 #   ARGUS_API_TOKEN              bearer token for direct callers
-#   ARGUS_WIKI_CONTACT           contact appended to the Wikimedia User-Agent (worker and edge)
+#   ARGUS_WIKI_CONTACT           contact appended to the Wikimedia User-Agent (edge)
 #   EDGE_API_TOKEN               edge: bearer token for write routes and /mcp
 #   POSTGRES_PASSWORD            local.enabled only (the admin role; migrate's db-roles step only)
 #   POSTGRES_APP_PASSWORD        local.enabled only (the app role, local.postgres.appUser)
 #   S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY   local.enabled only (SeaweedFS)
-#   ANTHROPIC_API_KEY            optional, for ONTOSVC_BACKEND=claude with the Anthropic API
+#   ANTHROPIC_API_KEY            optional, for ARGUS_BACKEND=llm with the Anthropic API
 #   ARGUS_ACCESS_SERVICE_TOKEN   optional: the token services present to the access service's Check
 secrets:
   name: argus-secrets
 
-# Plain (non-secret) configuration given to every Python pod. See docs/configuration.md.
+# Plain (non-secret) configuration given to every pod of the app image. See docs/configuration.md.
 config:
   ARGUS_REQUIRE_AUTH: "1"
   ARGUS_LOG_LEVEL: INFO
   ARGUS_RELAY_INTERVAL_S: "1.0"
   ARGUS_JOBS_BATCH: "4"
-  ONTOSVC_BACKEND: heuristic
-  ONTOSVC_EMBEDDER: hash
-# Extra env entries (list of {name, value} or valueFrom) for every Python pod.
+  ARGUS_BACKEND: heuristic
+  ARGUS_EMBEDDER: hash
+# Extra env entries (list of {name, value} or valueFrom) for every pod of the app image.
 extraEnv: []
 
 # The S3 bucket uploads go to (presigned POST from the browser; the worker reads them back). The queue itself is the
@@ -73,14 +73,14 @@ relay:
 
 worker:
   enabled: true
-  # The Wikipedia worker (ontoplatform worker). 0 stops it without removing the Deployment.
+  # The jobs worker (argus-platform worker, docs/28). 0 stops it without removing the Deployment.
   replicas: 1
   resources:
     requests: { cpu: 50m, memory: 256Mi }
     limits: { memory: 1Gi }
 
-# The access service (argus-access, Go, docs/29): sign-in, workspaces, teams, roles, invites, audit. On: the Python
-# pods get ARGUS_ACCESS_URL, so a person's requests (x-argus-user-token) are checked there before core's routes.
+# The access service (argus-access, Go, docs/29): sign-in, workspaces, teams, roles, invites, audit. On: the app
+# gets ARGUS_ACCESS_URL, so a person's requests (x-argus-user-token) are checked there before core's routes.
 access:
   enabled: true
   replicas: 1
@@ -134,7 +134,7 @@ edge:
     limits: { memory: 1536Mi }
 
 # Datadog: the Agent is installed separately (its official chart; up.sh does it when DD_API_KEY is set). This only
-# points the Python pods at it: ARGUS_TELEMETRY=datadog, DD_AGENT_HOST = the node IP (the Agent's hostPorts 8125/8126).
+# points the pods at it: ARGUS_TELEMETRY=datadog, DD_AGENT_HOST = the node IP (the Agent's hostPorts 8125/8126).
 datadog:
   enabled: false
 

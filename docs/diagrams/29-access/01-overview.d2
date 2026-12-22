@@ -19,7 +19,7 @@ aws: "AWS" {
   access: "argus-access (Go)\nAccessService over Connect\naccess screens at /access/" {class: accent-1}
   pg: "Postgres schema argus_access\nRLS by tenant (FORCE)" {shape: cylinder}
   avp: "Verified Permissions\npolicy store (Cedar)" {class: accent-2}
-  app: "argus API (Python)\nAccessGate middleware"
+  app: "argus API (argus-platform)\naccess gate"
   core: "Go gateway (argus-core)\nports/access Authorizer"
   access -> pg: "members, teams, roles,\ngrants + compiled Cedar,\ninvites, audit"
   access -> avp: "relay: one static policy per grant\nIsAuthorized when synced"

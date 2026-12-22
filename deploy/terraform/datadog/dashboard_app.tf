@@ -1,5 +1,5 @@
-# The dashboard "Argus · App": everything the app reports through core's telemetry port (argus-core src/ontosvc/telemetry.py,
-# catalogue METRICS), in the order work flows: requests, documents in, agent runs, model calls, the knowledge base,
+# The dashboard "Argus · App": everything the app reports through core's telemetry port (argus-core ports/telemetry,
+# its catalogue Metrics and the platform's), in the order work flows: requests, documents in, agent runs, model calls, the knowledge base,
 # people reviewing, reads, the read-side follower. Same widget shape as dashboard.tf ({ title, q, w, kind?, unit? }).
 #
 # Histograms are distributions (DogStatsD `d` or the distribution API agentless), so p50/p95/p99 work once
@@ -27,6 +27,14 @@ locals {
           { title = "p99 latency (s)", q = "p99:argus.http.latency{${local.e}}", w = 4 },
         ],
       ]
+    },
+    {
+      title = "gRPC between domains and callers (argus.rpc.*)"
+      rows = [[
+        { title = "Calls by code", q = "sum:argus.rpc.requests{${local.e}} by {code}.as_count()", w = 4 },
+        { title = "Busiest methods", q = "sum:argus.rpc.requests{${local.e}} by {service,method}.as_count()", w = 4 },
+        { title = "p95 latency by method (s)", q = "p95:argus.rpc.latency{${local.e}} by {service,method}", w = 4 },
+      ]]
     },
     {
       title = "Documents in"
@@ -118,12 +126,12 @@ locals {
       title = "Read side follower (relay)"
       rows = [[
         { title = "Lag (s)", q = "max:argus.relay.lag_seconds{${local.e}}", w = 3 },
-        { title = "Rows applied", q = "sum:argus.relay.versions{${local.e}}.as_count()", w = 3 },
+        { title = "Versions applied", q = "sum:argus.relay.versions{${local.e}}.as_count()", w = 3 },
         { title = "Batch p95 (s)", q = "p95:argus.relay.batch.duration{${local.e}}", w = 3 },
         { title = "Errors", q = "sum:argus.relay.errors{${local.e}}.as_count()", w = 3 },
         ], [
         { title = "Batches written", q = "sum:argus.relay.batches{${local.e}}.as_count()", w = 6 },
-        { title = "Op-log rows applied", q = "sum:argus.relay.ops{${local.e}}.as_count()", w = 6 },
+        { title = "Documents written or deleted", q = "sum:argus.relay.ops{${local.e}}.as_count()", w = 6 },
       ]]
     },
   ]
@@ -134,7 +142,7 @@ resource "datadog_dashboard_json" "app" {
 
   dashboard = jsonencode({
     title       = "Argus · App"
-    description = "The app's own metrics (ontosvc.telemetry): HTTP, ingestion, agent runs, model calls and spend, the knowledge base, review, search, Ask and the relay."
+    description = "The app's own metrics (ports/telemetry): HTTP, ingestion, agent runs, model calls and spend, the knowledge base, review, search, Ask and the relay."
     layout_type = "ordered"
     reflow_type = "fixed"
     notify_list = []

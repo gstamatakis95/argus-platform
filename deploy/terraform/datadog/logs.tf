@@ -1,8 +1,8 @@
-# Log pipeline of the app's JSON logs (docs/24 section 6c "Logs"). The Python services write one JSON object per line
-# to stdout; the Agent on the k3s node ships them with source:python and the pod's service tag. Datadog parses JSON
+# Log pipeline of the app's JSON logs (docs/24 section 6c "Logs"). The app writes one JSON object per line
+# to stdout; the Agent on the k3s node ships them with source:go and the pod's service tag. Datadog parses JSON
 # itself; this pipeline maps the app's field names onto Datadog's reserved attributes:
 #
-#   timestamp -> date, level -> status, message -> message, service -> service, dd.trace_id -> trace id,
+#   timestamp -> date, status (or level) -> status, message -> message, service -> service, dd.trace_id -> trace id,
 #   route -> http.route (a facet; never a metric tag beyond the closed set)
 #
 # Query text may appear in log attributes (it is useful in logs); e-mails, IP addresses and tokens never do: the app
@@ -15,22 +15,22 @@ resource "datadog_logs_custom_pipeline" "app" {
   is_enabled = true
 
   filter {
-    query = "source:python service:${var.service_prefix}-*"
+    query = "source:go service:${var.service_prefix}-*"
   }
 
   processor {
     date_remapper {
       name       = "timestamp as the log date"
       is_enabled = true
-      sources    = ["timestamp", "time", "asctime"]
+      sources    = ["timestamp", "time"]
     }
   }
 
   processor {
     status_remapper {
-      name       = "level as the log status"
+      name       = "status or level as the log status"
       is_enabled = true
-      sources    = ["level", "levelname", "severity"]
+      sources    = ["status", "level", "severity"]
     }
   }
 

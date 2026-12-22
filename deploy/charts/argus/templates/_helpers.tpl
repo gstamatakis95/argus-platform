@@ -1,4 +1,4 @@
-{{/* Names, labels and the shared environment of the Python pods. */}}
+{{/* Names, labels and the shared environment of the app's pods. */}}
 
 {{- define "argus.name" -}}{{ .Release.Name }}{{- end -}}
 
@@ -63,8 +63,8 @@ tags.datadoghq.com/version: {{ .ctx.Chart.AppVersion | quote }}
       optional: {{ .optional | default false }}
 {{- end -}}
 
-{{/* The environment of every Python pod (app, relay, worker, migrate): (dict "ctx" . "service" "argus-api") */}}
-{{- define "argus.pythonEnv" -}}
+{{/* The environment of every pod of the app image (app, relay, worker, migrate): (dict "ctx" . "service" "argus-api") */}}
+{{- define "argus.appEnv" -}}
 {{- $ctx := .ctx -}}
 - name: ARGUS_ENV
   value: {{ $ctx.Values.env | quote }}
@@ -86,17 +86,16 @@ tags.datadoghq.com/version: {{ .ctx.Chart.AppVersion | quote }}
 {{- end }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_ORIGIN_SHARED_SECRET") }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_API_TOKEN" "optional" true) }}
-{{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_WIKI_CONTACT" "optional" true) }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ANTHROPIC_API_KEY" "optional" true) }}
 {{- if $ctx.Values.local.enabled }}
 {{- /* The app's own role (local.postgres.appUser): no SUPERUSER, no BYPASSRLS, so row-level security applies.
      The admin role (local.postgres.user) reaches only the migrate Job's db-roles init container. */}}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "POSTGRES_APP_PASSWORD") }}
-- name: ONTOSVC_DATABASE_URL
+- name: ARGUS_DATABASE_URL
   value: "postgresql://{{ $ctx.Values.local.postgres.appUser }}:$(POSTGRES_APP_PASSWORD)@{{ $ctx.Release.Name }}-postgres:5432/{{ $ctx.Values.local.postgres.database }}"
-- name: ONTOSVC_SEARCH_URL
+- name: ARGUS_SEARCH_URL
   value: "opensearch+http://{{ $ctx.Release.Name }}-opensearch:9200"
-# SeaweedFS stands in for R2/S3: the standard AWS SDK variables, so boto3 needs no Argus-specific setting.
+# SeaweedFS stands in for R2/S3: the standard AWS SDK variables, so the SDK needs no Argus-specific setting.
 - name: AWS_ENDPOINT_URL_S3
   value: "http://{{ $ctx.Release.Name }}-seaweedfs:8333"
 - name: AWS_REGION
@@ -104,8 +103,8 @@ tags.datadoghq.com/version: {{ .ctx.Chart.AppVersion | quote }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "S3_ACCESS_KEY_ID" "name" "AWS_ACCESS_KEY_ID") }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "S3_SECRET_ACCESS_KEY" "name" "AWS_SECRET_ACCESS_KEY") }}
 {{- else }}
-{{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ONTOSVC_DATABASE_URL") }}
-{{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ONTOSVC_SEARCH_URL") }}
+{{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_DATABASE_URL") }}
+{{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_SEARCH_URL") }}
 {{- end }}
 {{- if $ctx.Values.datadog.enabled }}
 - name: ARGUS_TELEMETRY
@@ -118,55 +117,38 @@ tags.datadoghq.com/version: {{ .ctx.Chart.AppVersion | quote }}
   value: "8125"
 - name: DD_TRACE_AGENT_PORT
   value: "8126"
-- name: DD_LOGS_INJECTION
-  value: "true"
+{{- else if $ctx.Values.local.enabled }}
+# No Agent in the cluster (up.sh installs one when DD_API_KEY is set), so nothing would take the telemetry.
+- name: ARGUS_TELEMETRY
+  value: none
 {{- end }}
 {{- with $ctx.Values.extraEnv }}
 {{ toYaml . }}
 {{- end }}
 {{- end -}}
 
-{{/* Volumes for the Python pods: a writable state dir and /tmp on a read-only root filesystem. */}}
-{{- define "argus.pythonVolumeMounts" -}}
-- name: state
-  mountPath: /var/lib/argus
+{{/* Volumes for the pods of the app image: a writable /tmp on a read-only root filesystem. */}}
+{{- define "argus.appVolumeMounts" -}}
 - name: tmp
   mountPath: /tmp
 {{- end -}}
-{{- define "argus.pythonVolumes" -}}
-- name: state
-  emptyDir: {}
+{{- define "argus.appVolumes" -}}
 - name: tmp
   emptyDir: {}
 {{- end -}}
 
-{{/* With the local dependencies: wait until Postgres and OpenSearch accept connections. */}}
+{{/* Wait until Postgres and OpenSearch answer and, with migrated, until the migrate Job has made the tables:
+     (dict "ctx" . "service" "argus-api" "migrated" true) */}}
 {{- define "argus.waitForDeps" -}}
-{{- if .Values.local.enabled }}
+{{- $ctx := .ctx -}}
+{{- if or $ctx.Values.local.enabled .migrated }}
 - name: wait-for-deps
-  image: {{ include "argus.appImage" . }}
-  imagePullPolicy: {{ .Values.images.app.pullPolicy }}
-  securityContext: {{- toYaml .Values.containerSecurityContext | nindent 4 }}
-  command: ["python", "-c"]
-  args:
-    - |
-      import socket, sys, time, urllib.request
-      def postgres():
-          socket.create_connection(("{{ .Release.Name }}-postgres", 5432), timeout=2).close()
-      def opensearch():
-          url = "http://{{ .Release.Name }}-opensearch:9200/_cluster/health?wait_for_status=yellow&timeout=2s"
-          with urllib.request.urlopen(url, timeout=5) as r:
-              assert r.status == 200
-      for check in (postgres, opensearch):
-          for _ in range(300):
-              try:
-                  check()
-                  print(check.__name__, "is up", flush=True)
-                  break
-              except Exception:
-                  time.sleep(2)
-          else:
-              sys.exit(f"{check.__name__} did not come up")
+  image: {{ include "argus.appImage" $ctx }}
+  imagePullPolicy: {{ $ctx.Values.images.app.pullPolicy }}
+  securityContext: {{- toYaml $ctx.Values.containerSecurityContext | nindent 4 }}
+    readOnlyRootFilesystem: true
+  args: ["wait"{{ if .migrated }}, "--migrated"{{ end }}]
+  env: {{- include "argus.appEnv" (dict "ctx" $ctx "service" .service) | nindent 4 }}
   resources:
     requests: { cpu: 10m, memory: 32Mi }
     limits: { memory: 128Mi }

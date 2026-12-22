@@ -46,6 +46,10 @@ linters:
     rules:
       - path: _test\.go
         linters: [gosec]
+      # The host is an operator's setting (ARGUS_SEARCH_URL), never a caller's.
+      - path: internal/app/opensearch/
+        text: "G704"
+        linters: [gosec]
       - path: (tools/)
         text: "G304|G703"
         linters: [gosec]

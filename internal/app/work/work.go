@@ -1,0 +1,154 @@
+// Package work runs the jobs of the queue: files the browser put into S3 and files dropped on the workbench. Beside
+// the jobs it returns expired leases, gives up on uploads that never came and on jobs no handler knows, and samples
+// the table into argus.jobs.*.
+package work
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"time"
+
+	"github.com/gstamatakis95/argus-core/ports/blob"
+	"github.com/gstamatakis95/argus-core/ports/jobs"
+	"github.com/gstamatakis95/argus-core/ports/scope"
+	"github.com/gstamatakis95/argus-core/ports/telemetry"
+	"github.com/gstamatakis95/argus-core/server"
+
+	"github.com/gstamatakis95/argus-platform/internal/app/config"
+	_ "github.com/gstamatakis95/argus-platform/internal/app/metrics" // argus.jobs.*
+	"github.com/gstamatakis95/argus-platform/internal/app/uploads"
+)
+
+// How often the table is swept and sampled.
+const (
+	reapEvery   = time.Minute
+	sampleEvery = 10 * time.Second
+)
+
+// Reader is the part of core the handlers use.
+type Reader interface {
+	ReadFile(ctx context.Context, s scope.Scope, f server.File) (map[string]any, error)
+	ReadUpload(ctx context.Context, j jobs.Job) (json.RawMessage, error)
+}
+
+// Worker works the queue. Bucket is nil when no bucket is configured: then the process that took a dropped file reads
+// it, since only that process has it.
+type Worker struct {
+	Cfg    config.Config
+	Core   Reader
+	Queue  *jobs.Queue
+	Bucket blob.Store
+}
+
+// Upload reads a file from the bucket and extracts from it. A file that will never be read is not tried again.
+func (w *Worker) Upload(ctx context.Context, j jobs.Job) (json.RawMessage, error) {
+	var p uploads.Payload
+	if err := json.Unmarshal(j.Payload, &p); err != nil || j.BlobKey == "" {
+		return nil, jobs.Fatal(errors.New("an upload needs a file name and a blob key"))
+	}
+	body, info, err := w.Bucket.Get(ctx, j.BlobKey)
+	if errors.Is(err, blob.ErrNotFound) {
+		return nil, jobs.Fatal(errors.New("the uploaded object is gone from the bucket"))
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = body.Close() }()
+	if info.Size > w.Cfg.UploadMax {
+		return nil, jobs.Fatal(fmt.Errorf("the file is larger than %d bytes", w.Cfg.UploadMax))
+	}
+	data, err := io.ReadAll(io.LimitReader(body, w.Cfg.UploadMax))
+	if err != nil {
+		return nil, err
+	}
+	v, err := w.Core.ReadFile(ctx, j.Scope, server.File{Name: p.Filename, Data: data, By: p.By, Modified: p.Modified})
+	if errors.Is(err, server.ErrRefused) {
+		return nil, jobs.Fatal(err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if v["status"] == "failed" {
+		return nil, jobs.Fatal(fmt.Errorf("the file could not be read: %v", v["error"]))
+	}
+	return json.Marshal(map[string]any{"upload_id": v["id"], "status": v["status"], "doc_id": v["doc_id"],
+		"facts": v["facts"], "entities": v["entities"], "pending": v["pending"]})
+}
+
+// queueWorker says which jobs this process runs and how.
+func (w *Worker) queueWorker() jobs.Worker {
+	h := map[string]jobs.Handler{}
+	if w.Bucket != nil {
+		h[uploads.Kind], h[server.ReadJob] = w.Upload, w.Core.ReadUpload
+	}
+	return jobs.Worker{Handlers: h, Concurrency: w.Cfg.JobsBatch, TenantCap: w.Cfg.JobsTenantCap,
+		Lease: w.Cfg.JobsLease, OnFinish: finished}
+}
+
+// finished reports how a job ended.
+func finished(j jobs.Job, outcome string, took time.Duration) {
+	telemetry.Count("argus.jobs.finished", 1, map[string]string{"kind": j.Kind, "outcome": outcome})
+	telemetry.Histogram("argus.jobs.duration", took.Seconds(), map[string]string{"kind": j.Kind})
+	slog.Info("job finished", "job", j.ID, "kind", j.Kind, "outcome", outcome, "attempt", j.Attempts,
+		"duration_ms", took.Milliseconds())
+}
+
+// Sweep returns expired leases and gives up on what will never run.
+func (w *Worker) Sweep(ctx context.Context) error {
+	n, err := w.Queue.Reap(ctx, w.Cfg.UploadTTL+time.Hour, w.Cfg.JobsKeepDone)
+	if err != nil {
+		return err
+	}
+	parked, err := w.Queue.ParkUnhandled(ctx, []string{uploads.Kind, server.ReadJob})
+	if n > 0 || parked > 0 {
+		slog.Info("jobs swept", "reaped", n, "no_handler", parked)
+	}
+	return err
+}
+
+// Sample reports how many jobs are in each state and how old the oldest is.
+func (w *Worker) Sample(ctx context.Context) error {
+	st, err := w.Queue.Stats(ctx)
+	for state, v := range st {
+		tags := map[string]string{"state": string(state)}
+		telemetry.Gauge("argus.jobs.depth", float64(v.Depth), tags)
+		telemetry.Gauge("argus.jobs.oldest_age_seconds", v.OldestAgeSeconds, tags)
+	}
+	return err
+}
+
+// Once sweeps, runs at most one batch and samples; it says how many jobs ran.
+func (w *Worker) Once(ctx context.Context) (int, error) {
+	if err := w.Sweep(ctx); err != nil {
+		return 0, err
+	}
+	n, err := w.Queue.RunOnce(ctx, w.queueWorker())
+	return n, errors.Join(err, w.Sample(ctx))
+}
+
+// Run works the queue until ctx ends, then waits for running jobs to finish.
+func (w *Worker) Run(ctx context.Context) error {
+	go repeat(ctx, reapEvery, "sweep the jobs", w.Sweep)
+	go repeat(ctx, sampleEvery, "sample the jobs", w.Sample)
+	return w.Queue.Run(ctx, w.queueWorker())
+}
+
+// repeat calls fn now and then every interval until ctx ends; a failure is logged and tried again.
+func repeat(ctx context.Context, every time.Duration, what string, fn func(context.Context) error) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		if err := fn(ctx); err != nil && ctx.Err() == nil {
+			slog.Error("could not "+what, "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}

@@ -4,29 +4,32 @@ George, 21 December 2026: Datadog integration has to be **opt-in**, so nobody wh
 
 ## 1. One port in core, a sink chosen at start
 
-Core reports what it does through `ontosvc.telemetry` (`argus-core src/ontosvc/telemetry.py`) and never imports a vendor library. `ARGUS_TELEMETRY` picks the sink when the process starts. When it is unset, an installed package may name the default sink (entry point group `ontosvc.telemetry_default`). The platform names `datadog`, so the platform runs with every integration on, while core alone defaults to `none`, which makes every call a no-op: the core CI job, the lab and every test run exactly as before. `ARGUS_TELEMETRY=none` opts out anywhere. The Datadog sink lives in the platform (`src/ontoplatform/observability/datadog.py`) and plugs in through the entry point group `ontosvc.telemetry_sinks`, the same ports-and-adapters pattern as the store backends. A sink that cannot start (ddtrace not installed, no API key) leaves telemetry off with one warning: telemetry never fails a request.
+Core reports what it does through its public package [`ports/telemetry`](https://github.com/gstamatakis95/argus-core/tree/main/ports/telemetry) and never imports a vendor library. `ARGUS_TELEMETRY` picks the sink when the process starts. Core's own binary defaults to `none`, which makes every call a no-op. `argus-platform` registers the sink `datadog` (`internal/app/datadog`) and defaults to it, so the platform runs with every integration on; `ARGUS_TELEMETRY=none` opts out anywhere. A sink that cannot start (no API key in agentless mode) leaves telemetry off with one warning: telemetry never fails a request. LLM Observability asks the Agent first whether it takes its data; while no Agent answers, everything else runs and the sink asks again once a minute.
 
 [![Diagram: one port, a sink chosen at start](diagrams/27-observability/01-telemetry-port.svg)](diagrams/27-observability/01-telemetry-port.d2)
 
 Rules the port enforces:
 
-- **A closed metric catalogue** (`METRICS`). Sending a name that is not in it raises `KeyError`, even with telemetry off, so a typo fails a test instead of creating a stray metric.
+- **A closed metric catalogue** (`METRICS`). Sending a name that is not in it panics, even with telemetry off, so a typo fails a test instead of creating a stray metric.
 - **A closed, low-cardinality tag set** per metric. Other tags are dropped, so query text, titles, users, e-mails or IP addresses can never become tags. Values are cut at 64 characters. HTTP routes are templates (`/entities/{eid}`), never raw paths.
 - **Spans** (`telemetry.span`) may carry richer, still PII-free attributes. With the datadog sink they are APM spans, and runs, Ask answers and searches are also LLM Observability workflows and retrievals.
 
 ## 2. Where the hooks are
 
-| Where | Metrics | Span |
+| Where (argus-core unless noted) | Metrics | Span |
 | --- | --- | --- |
-| HTTP middleware (`lab/http/app.py`) | `argus.http.requests`, `.latency`, `.in_flight` | FastAPI spans from ddtrace |
-| Claude backend (`backends/claude.py`) | `argus.llm.calls`, `.latency`, tokens (input, cache read, cache write, output), `.cost_usd`, `.cache_hits`, `.budget_exceeded` | `argus.llm.request` around the SDK call, plus ddtrace's anthropic and botocore (Bedrock) LLM Observability spans |
-| Runs (`service.py`) | `argus.runs`, `argus.run.duration`, `.documents`, `argus.extraction.facts` by outcome, `argus.discovery.ops` | `argus.run` (LLM Observability workflow) |
-| Ingest and uploads | `argus.ingest.documents`, `argus.uploads.files`, `.bytes` | |
-| Search (`search/query.py`) | `argus.search.queries`, `.latency`, `.results` | `argus.search` (retrieval) |
-| Ask (`ask.py`) | `argus.ask.questions`, `.latency` | `argus.ask` (workflow) |
-| Review (`review.py`) | `argus.review.decisions` by kind and action | |
-| Read-side follower (`search/follow.py`) | `argus.relay.batches`, `.versions`, `.ops`, `.batch.duration`, `.lag_seconds`, `.errors` | |
-| Knowledge base, sampled once a minute | `argus.kb.*` gauges from `Service.metrics()` | |
+| HTTP (`server/observe.go`; the span is `internal/app/datadog/http.go` here) | `argus.http.requests`, `.latency`, `.in_flight` | `http.request`, named by the route |
+| gRPC (`internal/kit/rpc`) | `argus.rpc.requests`, `.latency` by service, method and code | inside the request's span |
+| Postgres (`internal/kit/db`) | | `postgres.query`, only inside a request or a run |
+| Model calls (`internal/llm`, every provider) | `argus.llm.calls`, `.latency`, tokens (input, cache read, cache write, output), `.cost_usd`, `.cache_hits`, `.budget_exceeded` | an LLM Observability call under its run or answer: numbers only, never the prompt or the answer |
+| Runs (`internal/extraction`) | `argus.runs`, `argus.run.duration`, `.documents`, `argus.extraction.facts` by outcome, `argus.discovery.ops` | `argus.run` (LLM Observability workflow) |
+| Ingest and uploads (`internal/ingest`) | `argus.ingest.documents`, `argus.uploads.files`, `.bytes` | |
+| Search (`internal/search`) | `argus.search.queries`, `.latency`, `.results` | `argus.search` (retrieval) |
+| Ask (`internal/ask`) | `argus.ask.questions`, `.latency` | `argus.ask` (workflow) |
+| Review (`internal/review`) | `argus.review.decisions` by kind and action | |
+| Relay (`internal/search`) | `argus.relay.batches`, `.versions`, `.ops`, `.batch.duration`, `.lag_seconds`, `.errors` | |
+| Knowledge base, sampled once a minute by `serve` | `argus.kb.*` gauges | |
+| Jobs and presigned uploads (this repository) | `argus.jobs.*`, `argus.uploads.completions` ([28](28-jobs-queue.md)) | |
 
 The workbench page gets Datadog RUM and Session Replay when `ARGUS_RUM_APPLICATION_ID` and `ARGUS_RUM_CLIENT_TOKEN` are set (both public by design). Typed input is masked and page text stays visible. Browser sessions are linked to API traces on the same origin.
 
@@ -37,6 +40,8 @@ The workbench page gets Datadog RUM and Session Replay when `ARGUS_RUM_APPLICATI
 | `argus.http.requests` | count | request | route, method, status_class | HTTP requests served |
 | `argus.http.latency` | histogram | second | route, method, status_class | HTTP request latency |
 | `argus.http.in_flight` | gauge | request |  | HTTP requests being served |
+| `argus.rpc.requests` | count | request | service, method, code | gRPC calls served by a domain |
+| `argus.rpc.latency` | histogram | second | service, method, code | gRPC call latency |
 | `argus.llm.calls` | count | call | step, model, provider, outcome | Model calls made |
 | `argus.llm.latency` | histogram | second | step, model, provider | Model call latency |
 | `argus.llm.tokens.input` | count | token | step, model | Input tokens, uncached |
@@ -62,11 +67,11 @@ The workbench page gets Datadog RUM and Session Replay when `ARGUS_RUM_APPLICATI
 | `argus.review.decisions` | count | decision | kind, action | Review decisions |
 | `argus.relay.batches` | count | batch |  | Follower refreshes that wrote something |
 | `argus.relay.versions` | count | version |  | Version-log rows applied to the read side |
-| `argus.relay.ops` | count | operation |  | Op-log rows applied to the read side |
+| `argus.relay.ops` | count | operation |  | Search documents the relay wrote or deleted |
 | `argus.relay.batch.duration` | histogram | second |  | Follower refresh duration |
 | `argus.relay.lag_seconds` | gauge | second |  | Age of the newest log row the read side has applied |
 | `argus.relay.errors` | count | error |  | Follower refreshes that failed |
-| `argus.worker.batch_size` | gauge | message |  | Messages in the last batch the worker pulled |
+| `argus.worker.batch_size` | gauge | message |  | Jobs in the last batch a worker claimed |
 | `argus.tap.last_event_age_seconds` | gauge | second |  | Age of the last change event the tap received |
 | `argus.kb.documents` | gauge | document |  | Documents in the store |
 | `argus.kb.entities` | gauge | entity |  | Active entities |
@@ -76,23 +81,22 @@ The workbench page gets Datadog RUM and Session Replay when `ARGUS_RUM_APPLICATI
 | `argus.kb.changesets_unreviewed` | gauge | changeset |  | Applied schema change sets nobody reviewed yet |
 | `argus.kb.rules` | gauge | rule |  | Active reviewer rules |
 
-`argus.tap.last_event_age_seconds` is sent by the edge Worker; it is listed so that dashboards and monitors stay inside the catalogue. `tests/test_observability.py` fails if Terraform reads an `argus.*` metric that is not in the catalogue, if a catalogue metric has no widget or monitor, or if a histogram has no percentile configuration.
+`argus.tap.last_event_age_seconds` is sent by the edge Worker; it is listed so that dashboards and monitors stay inside the catalogue. The tests of `internal/app/metrics` fail if Terraform reads an `argus.*` metric that is not in the catalogue, if a catalogue metric has no widget or monitor, or if a histogram has no percentile configuration.
 
 ## 3. Agent and agentless
 
 [![Diagram: agent and agentless modes](diagrams/27-observability/02-agent-and-agentless.svg)](diagrams/27-observability/02-agent-and-agentless.d2)
 
-- **Agent** (k3s, or a local Agent container): ddtrace patches every installed library (FastAPI, SQLAlchemy, psycopg, httpx, botocore, Anthropic, OpenSearch), and the sink adds runtime metrics and the continuous profiler. Metrics go out as DogStatsD, with histograms as distributions, and logs are JSON on stdout with `dd.trace_id` and `dd.span_id`, collected by the Agent.
-- **Agentless** (a laptop or a CI job with only `DD_API_KEY`): metrics go to the API every 10 seconds, logs to the logs intake, and LLM Observability to its own intake. There are no APM traces, because ddtrace has no agentless trace intake.
+- **Agent** (k3s, or a local Agent container): dd-trace-go traces requests, SQL, runs, searches and answers, with runtime metrics and the continuous profiler (CPU, heap, goroutines). Metrics go out as DogStatsD, with histograms as distributions, and logs are JSON on stdout with `dd.trace_id` and `dd.span_id`, collected by the Agent.
+- **Agentless** (a laptop or a CI job with only `DD_API_KEY`): metrics go to the API every 10 seconds, logs to the logs intake, and LLM Observability to its own intake. There are no APM traces, because the tracer sends traces only to an Agent.
 - `ARGUS_DD_MODE=auto` (the default) picks agentless when there is an API key and no Agent address.
 
 Turning it on locally:
 
 ```sh
-uv pip install -e platform            # ddtrace and datadog are platform dependencies; telemetry defaults to on
 export DD_SITE=datadoghq.eu DD_ENV=local
 export DD_API_KEY=$(op read "op://argus/datadog/org/api_key")   # agentless; or DD_AGENT_HOST=localhost with an Agent
-ontosvc lab
+go run ./cmd/argus-platform serve
 ```
 
 The `op://` path is the 1Password convention of [25](25-integrations-setup.md). The key never goes in a file in the repository.
@@ -135,7 +139,7 @@ choice was where the number comes from, and app-side telemetry wins wherever it 
 | Bedrock AgentCore Gateway (MCP) | CloudWatch `AWS/Bedrock-AgentCore` + the API | `aws.bedrock_agentcore.{invocations,system_errors,user_errors,throttles,latency}`; `argus.mcp.calls{tool,outcome}` |
 | Fargate services | Agent sidecar in each task (FireLens for logs) | `ecs.fargate.cpu.percent`, `ecs.fargate.mem.usage`, `ecs.fargate.mem.limit` by container; APM per `DD_SERVICE` |
 | S3 uploads | the app + CloudWatch `AWS/S3` (daily storage metrics, free in CloudWatch) | `argus.uploads.*`; `aws.s3.bucket_size_bytes`, `aws.s3.number_of_objects` |
-| Bedrock LLM and embeddings, BYOK calls | LLM Observability (ddtrace botocore and anthropic integrations) | `ml_obs.span.duration{span_kind:llm}`, `ml_obs.span.embedding.input.tokens`; `argus.tenant.llm_cost_usd{tenant,payer}` |
+| Bedrock LLM and embeddings, BYOK calls | LLM Observability (the sink's own spans for every provider) | `ml_obs.span.duration{span_kind:llm}`, `ml_obs.span.embedding.input.tokens`; `argus.tenant.llm_cost_usd{tenant,payer}` |
 | Datadog AI Gateway (platform-paid traffic) | the gateway's own LLM Observability spans, `ml_app:datadog-ai-gateway`, headers `x-dd-tag-ml_app` and `x-dd-tag-tenant` | `ml_obs.span.llm.cost` (nanodollars), `ml_obs.span.llm.{input,output}.tokens`, `ml_obs.span{error:1}`, `ml_obs.span.duration` |
 | Feature flags (OpenFeature) | the API, through the Datadog provider's hooks | `argus.flags.evaluations{flag,variant}` |
 | RDS PostgreSQL | CloudWatch `AWS/RDS` for the host + Database Monitoring on the cluster-checks Agent | `aws.rds.*`; `postgresql.percent_usage_connections`, `queries.time`, `deadlocks` |
@@ -148,5 +152,5 @@ custom tags such as `tenant` reach the AI Gateway's `ml_obs.*` metrics (so per-t
 
 ## 5. What was verified, and what was not
 
-- Verified offline: the core tests with telemetry off (no `ddtrace` or `datadog` module is even imported) and on with the memory sink (`argus-core tests/test_telemetry.py`), and the platform tests (`tests/test_observability.py`). Those cover the DogStatsD wire format against a local UDP listener, the closed tags, the JSON log fields, the mode choice, and Terraform against the catalogue. `terraform validate` passes for all four stacks.
+- Verified offline: the tests of `internal/app/datadog` cover the DogStatsD wire format against a local UDP listener, the closed tags, the agentless metric and log payloads against a local intake, the JSON log fields, the mode choice, and an Agent that arrives after the process. The tests of `internal/app/metrics` compare Terraform with the catalogue. `terraform validate` passes for every stack.
 - **Not verified**: nothing has been applied or sent to Datadog yet. There is no dev deployment on Cloudflare or AWS (checked on 21 December 2026: no Workers, R2 buckets or Queues; argus-dev holds only the Terraform state bucket). Not yet run against the real intake: the agentless metric, distribution and logs paths, LLM Observability annotations, the profiler, and whether Datadog accepts the dashboard JSON.

@@ -2,13 +2,13 @@
 # argus's monitors.tf: one map of definitions, one resource. A definition holds name, type, query, message, service,
 # priority, critical (and warning), and optionally notify_no_data / no_data_timeframe (liveness) or on_missing_data.
 #
-# API latency and errors use APM trace metrics of the FastAPI service (trace.fastapi.request.*), which ddtrace emits
+# API latency and errors use APM trace metrics of the API (trace.http.request.*), which the tracer emits
 # with env and service tags: no extra metric and no status tag on Argus's own metrics. Argus's own metrics
 # (argus.relay.lag_seconds, argus.tap.last_event_age_seconds, argus.llm.cost_usd) are queried by env only.
 # Thresholds are variables (variables.tf); none is a guess of a measured number yet.
 
 locals {
-  api_trace = "trace.fastapi.request"
+  api_trace = "trace.http.request"
   api_scope = "env:${var.env},service:${local.services.api}"
 
   monitor_definitions = {
@@ -74,7 +74,7 @@ locals {
       message  = <<-EOT
         {{#is_alert}}The oldest ready job has waited {{value}} s (alert above ${var.jobs_ready_age_critical_s} s).{{/is_alert}}
         {{#is_recovery}}The jobs backlog is draining again.{{/is_recovery}}
-        Workers are down, all busy, or one tenant is at its cap. `ontoplatform jobs stats`; the worker's logs.
+        Workers are down, all busy, or one tenant is at its cap. `argus-platform jobs stats`; the worker's logs.
       EOT
     }
 
@@ -89,7 +89,7 @@ locals {
         {{#is_alert}}{{value}} jobs are parked as dead (out of attempts, no handler, or an upload never
         completed).{{/is_alert}}
         {{#is_recovery}}No more dead jobs than the threshold.{{/is_recovery}}
-        Read last_error in the jobs table; fix, then `ontoplatform jobs requeue --id ...`.
+        Read last_error in the jobs table; fix, then `argus-platform jobs requeue --id ...`.
       EOT
     }
 
@@ -174,7 +174,7 @@ locals {
       EOT
     }
 
-    # The app's own metrics (argus-core src/ontosvc/telemetry.py), also when there is no Agent (agentless).
+    # The app's own metrics (argus-core ports/telemetry), also when there is no Agent (agentless).
     "llm-error-rate" = {
       name = "Model call failures"
       type = "query alert"
@@ -202,7 +202,7 @@ locals {
       priority        = 2
       critical        = 0
       message         = <<-EOT
-        {{#is_alert}}The process budget (ONTOSVC_BUDGET_USD) refused {{value}} model calls in the last hour.{{/is_alert}}
+        {{#is_alert}}The process budget (ARGUS_BUDGET_USD) refused {{value}} model calls in the last hour.{{/is_alert}}
         {{#is_recovery}}No calls refused in the last hour.{{/is_recovery}}
         Extraction stops when the cap is reached. Raise it only after checking the spend widget on "Argus · App".
       EOT
