@@ -19,7 +19,9 @@
 #   * for the owner stacks org and bootstrap, which the owner applies from their own machine, or
 #   * in GitHub Actions in a job of the protected environment dev, which the workflow declares by setting
 #     ARGUS_DEPLOY_ENVIRONMENT=dev in the job that has `environment: dev`. This guard stops mistakes. The real
-#     barrier is AWS: only that environment's OIDC token can assume argus-deploy, and only it holds the edit tokens.
+#     barrier is AWS: only that environment's OIDC token can assume argus-deploy, and only it holds the edit tokens, or
+#   * from the owner's machine through deploy/aws/from-machine.sh (it sets ARGUS_OWNER_DEPLOY=dev), for the times when
+#     GitHub Actions is not available.
 # Plans run anywhere with read credentials. TF_LOCK=false plans without taking the lock (read-only credentials).
 #
 # Environment (values are read here and never printed):
@@ -56,12 +58,13 @@ KEY="${STACK}.tfstate"
 
 # --- The apply guard --------------------------------------------------------------------------------------------------
 owner_stack() { [[ "${STACK}" == "org" || "${STACK}" == "bootstrap" ]]; }
+from_owner() { [[ "${ARGUS_OWNER_DEPLOY:-}" == "dev" ]]; }
 in_deploy_job() { [[ "${GITHUB_ACTIONS:-}" == "true" && "${ARGUS_DEPLOY_ENVIRONMENT:-}" == "dev" ]]; }
 case "${CMD}" in
   apply|migrate)
-    if ! owner_stack && ! in_deploy_job; then
-      die "${CMD} on ${STACK} runs only in GitHub Actions, in the environment dev (.github/workflows/terraform.yml);" \
-        "from a machine only the owner stacks (org, bootstrap) are applied"
+    if ! owner_stack && ! in_deploy_job && ! from_owner; then
+      die "${CMD} on ${STACK} runs only in GitHub Actions, in the environment dev (.github/workflows/terraform.yml)," \
+        "or on the owner's machine through deploy/aws/from-machine.sh"
     fi ;;
 esac
 [[ "${CMD}" != "migrate" ]] || owner_stack || die "migrate is for the owner stacks (org, bootstrap) only"
@@ -128,6 +131,15 @@ provider_env() {
       [[ -n "${CLOUDFLARE_API_TOKEN:-}" || "${CMD}" == "output" ]] || die "CLOUDFLARE_API_TOKEN is not set"
       [[ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]] || export TF_VAR_account_id="${CLOUDFLARE_ACCOUNT_ID}"
       [[ -z "${DD_API_KEY:-}" ]] || export TF_VAR_datadog_api_key="${DD_API_KEY}"
+      # The account's workers.dev name is part of the edge's address. Nobody has to copy it: Cloudflare is asked.
+      if [[ "${CMD}" == "plan" && -z "${TF_VAR_workers_subdomain:-}" && -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]]; then
+        TF_VAR_workers_subdomain="$(printf 'header = "Authorization: Bearer %s"\n' "${CLOUDFLARE_API_TOKEN}" |
+          curl -sSf --max-time 20 --config - \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" |
+          jq -er '.result.subdomain')" ||
+          die "cannot read the account's workers.dev subdomain (token without Workers read access, or none registered)"
+        export TF_VAR_workers_subdomain
+      fi
       unset DD_APP_KEY ;;
     datadog)
       if [[ "${CMD}" != "output" ]]; then

@@ -9,8 +9,7 @@ import { EdgeError } from "./errors.ts";
  *  - ORIGIN_SHARED_SECRET: what the edge adds to every origin request as `x-argus-edge-auth`, and what the Python
  *    side presents to /internal/* (as `x-argus-edge-auth` or `Authorization: Bearer`). Unset in env local: open.
  *
- * Cloudflare Access: when Access protects the hostname, Cloudflare adds `cf-access-jwt-assertion` before the Worker
- * runs. The edge forwards it to the origin unchanged and does not verify it itself.
+ * People do not use either: outside env local they sign in with Cloudflare Access, which login.ts checks.
  *
  * Comparisons hash both sides and use timingSafeEqual, so time does not reveal how close a guess was.
  */

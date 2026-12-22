@@ -26,6 +26,8 @@ var book = draw.Book{
 	"telemetry":       telemetry,
 	"dashboards":      dashboards,
 	"stacks":          stacks,
+	"deployment":      deployment,
+	"front-door":      frontDoor,
 	"credentials":     credentials,
 	"organization":    organization,
 	"wiki-tap":        wikiTap,

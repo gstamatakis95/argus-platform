@@ -96,14 +96,20 @@ resource "aws_cognito_user_pool_domain" "main" {
   managed_login_version = 1
 }
 
+# Cognito takes the sign-in settings only together with an address to come back to. Until access_callback_urls is set
+# the client exists (its id is in access_env) but nobody can sign in with it.
+locals {
+  sign_in_ready = length(var.access_callback_urls) > 0
+}
+
 resource "aws_cognito_user_pool_client" "web" {
   name         = "${local.name}-web"
   user_pool_id = aws_cognito_user_pool.main.id
 
   generate_secret                      = false
-  allowed_oauth_flows_user_pool_client = true
-  allowed_oauth_flows                  = ["code"]
-  allowed_oauth_scopes                 = ["openid", "email", "profile"]
+  allowed_oauth_flows_user_pool_client = local.sign_in_ready
+  allowed_oauth_flows                  = local.sign_in_ready ? ["code"] : null
+  allowed_oauth_scopes                 = local.sign_in_ready ? ["openid", "email", "profile"] : null
   supported_identity_providers         = aws_cognito_identity_provider.google[*].provider_name
   explicit_auth_flows                  = ["ALLOW_REFRESH_TOKEN_AUTH"]
   callback_urls                        = var.access_callback_urls

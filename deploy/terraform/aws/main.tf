@@ -8,7 +8,8 @@
 #   node.tf        the k3s node (EC2 t4g.medium), its instance role and user data
 #   cognito.tf     the sign-in user pool, Google only (docs/access.md)
 #   verified_permissions.tf  the access policy store and its Cedar schema (docs/access.md)
-#   secrets.tf     Secrets Manager entries, created empty: values are set outside Terraform
+#   registry.tf    the private image registry (ECR) for the two service images and the Helm chart
+#   secrets.tf     Secrets Manager entries, created empty: the deploy workflow and the owner put the values
 #   audit.tf       CloudTrail, IAM Access Analyzer, default EBS encryption
 
 provider "aws" {
@@ -40,6 +41,8 @@ locals {
   boundary_arn = var.permissions_boundary_name == "" ? null : (
     "arn:${local.partition}:iam::${local.account_id}:policy/${var.permissions_boundary_name}"
   )
+
+  registry_host = "${local.account_id}.dkr.ecr.${var.aws_region}.amazonaws.com"
 
   azs = slice(data.aws_availability_zones.available.names, 0, 2)
 }

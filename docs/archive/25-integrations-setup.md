@@ -13,7 +13,7 @@ George's answers later the same day:
 - **Name**: the project becomes **argus**. The old argus repository will be deleted and this one takes over its name (section 8).
 - **Domain**: none for now. Use the free hostname Cloudflare generates, `<worker>.<account>.workers.dev`.
 - **Datadog**: reuse argus's Datadog organisation, and as many argus components as we like.
-- **AWS**: his personal account, which needs AWS Organizations set up first (section 7).
+- **AWS**: an account of his own, which needs AWS Organizations set up first (section 7).
 - **Licence**: Apache 2.0. The `LICENSE` file already holds the Apache 2.0 text.
 - He has signed in to Cloudflare in the browser this work can use.
 
@@ -52,7 +52,7 @@ Rebuilding from nothing therefore means: clone, fill in the example files, set t
 
 | Step | Who | Notes |
 | --- | --- | --- |
-| AWS Organizations from his personal account, a member account for the demo, IAM Identity Center, SCPs | George by hand once, then the `org` Terraform stack (section 7) | keeps the demo away from his personal resources |
+| AWS Organizations from an existing account, a member account for the demo, IAM Identity Center, SCPs | George by hand once, then the `org` Terraform stack (section 7) | keeps the demo away from anything else in that account |
 | Bedrock model access for the Claude models in the chosen region | George by hand (Bedrock console) | needed before the first extraction call |
 | **Bootstrap stack** (in the demo member account): state bucket (versioned, encrypted, blocks public access), GitHub OIDC provider, roles `plan` (read-only) and `deploy` (with a permission boundary), Claude's role (same boundary), Budget alert at $150, CloudTrail, IAM Access Analyzer | Terraform, run once by George | prints the role ARNs for the GitHub variables |
 | **aws stack**: VPC with private subnets and VPC endpoints, RDS for PostgreSQL, OpenSearch Service, the k3s node with its instance role and SSM, S3 for OpenSearch snapshots, empty Secrets Manager entries, Bedrock permissions on the node role, the IAM role that Datadog's AWS integration assumes | Terraform in CI | secret values are filled in afterwards (section 6), never by Terraform from the repository |
@@ -82,7 +82,7 @@ Rebuilding from nothing therefore means: clone, fill in the example files, set t
 
 ### Datadog integrations carried over from argus
 
-George asked (21 December 2026) to carry over at least the Datadog integrations argus had, where they make sense, and said Datadog access is essentially unlimited. argus documents a dozen of them (`docs/datadog/` and `infra/datadog/terraform/` in argus, provider DataDog/datadog 4.30.0). argus reports to the **EU site (`datadoghq.eu`)**, so that is the default here too, unless George says otherwise.
+George asked (21 December 2026) to carry over at least the Datadog integrations argus had, where they make sense. argus documents a dozen of them (`docs/datadog/` and `infra/datadog/terraform/` in argus, provider DataDog/datadog 4.30.0). argus reports to the **EU site (`datadoghq.eu`)**, so that is the default here too, unless George says otherwise.
 
 | argus integration | Here | How |
 | --- | --- | --- |
@@ -140,15 +140,15 @@ New, because we now have AWS, which argus did not: the **AWS integration** (Clou
 
 No secret is ever written to a file in the repository, printed in a workflow log, or passed as a Terraform variable from a committed file.
 
-## 7. AWS Organizations, starting from George's personal account
+## 7. AWS Organizations, starting from an existing account
 
-George's personal account becomes the **management account** of a new AWS Organization. Nothing of this project runs in it: it only holds the organisation, IAM Identity Center, billing and the organisation-wide trail. The demo runs in a **member account** created by the organisation, so it gets its own bill, its own limits and its own blast radius, and George's personal resources stay where they are.
+The existing account becomes the **management account** of a new AWS Organization. Nothing of this project runs in it: it only holds the organisation, IAM Identity Center, billing and the organisation-wide trail. The demo runs in a **member account** created by the organisation, so it gets its own bill, its own limits and its own blast radius, and anything else in the existing account stays where it is.
 
-![7. AWS Organizations, starting from George's personal account](diagrams/25-integrations-setup/03-7-aws-organizations-starting-george.svg)
+![7. AWS Organizations, starting from an existing account](diagrams/25-integrations-setup/03-7-aws-organizations-starting-george.svg)
 
 | Step | Who | What |
 | --- | --- | --- |
-| 1 | George, console, once | Turn on AWS Organizations in the personal account (all features). Make sure root has MFA and no access keys. |
+| 1 | George, console, once | Turn on AWS Organizations in the existing account (all features). Make sure root has MFA and no access keys. |
 | 2 | George, console, once | Turn on IAM Identity Center (in the home region) with its built-in directory, create his user with MFA, and give himself `AdministratorAccess` on the management account. From now on he signs in through Identity Center, not as root. |
 | 3 | George, from his machine, once | Run the **`org` stack** (`deploy/terraform/org/`) with his Identity Center session. It creates the OUs, the member account `argus-dev` (and later `argus-prod`), the SCPs, the permission sets, the organisation trail, and a Budget per account. |
 | 4 | George, from his machine, once | Run the **bootstrap stack** in `argus-dev` through the organisation's `OrganizationAccountAccessRole`. From then on CI applies everything else. |
@@ -170,7 +170,7 @@ Service control policies on the Workloads OU:
 - deny actions by the root user of member accounts.
 - deny creating IAM users and access keys (people use Identity Center, CI uses OIDC).
 - deny stopping or deleting CloudTrail, GuardDuty and Config.
-- allow only the chosen region (default `eu-central-1`, Frankfurt: near Athens and the Datadog EU site, one Terraform variable, `aws_region`), plus `us-east-1` for global services.
+- allow only the chosen region (default `eu-central-1`, Frankfurt: near the Datadog EU site, one Terraform variable, `aws_region`), plus `us-east-1` for global services.
 - deny turning off default EBS and S3 encryption.
 
 Costs: Organizations, IAM Identity Center and SCPs are free. An organisation trail stored in S3 costs cents a month at this size. GuardDuty is optional, at a few dollars a month for one small account.
@@ -183,7 +183,7 @@ George's goal: delete the old argus repository and give this project its name. I
 | --- | --- | --- | --- |
 | 1 | the argus decommission thread | take argus off Cloudflare and retire its Datadog monitors, keys and RUM apps | done 2026-12-21 |
 | 2 | Claude | copy what we borrow from argus (doc 24 section 2a) into `platform/` | done (PR 31) |
-| 3 | George | archive `gstamatakis95/argus`, then delete it once nothing points at it | done 2026-12-21: backed up on George's Mac, deleted |
+| 3 | George | archive `gstamatakis95/argus`, then delete it once nothing points at it | done 2026-12-21: backed up, deleted |
 | 4 | George, or Claude with his go-ahead | rename `gstamatakis95/ontology-1` to `gstamatakis95/argus` | GitHub redirects the old URL, clones and API calls, as long as no new repository takes the name `ontology-1`, done 2026-12-21 |
 | 5 | Claude | rename in code: packages `ontosvc` to `argus` and `ontoplatform` to `argus_platform`, the CLI `ontosvc` to `argus`, environment variables `ONTOSVC_*` to `ARGUS_*` (the old names read for one release, with a warning), Datadog `service` and `system` tags, Terraform resource names | one PR, breaking changes are acceptable (George) |
 | 6 | Claude | update the GitHub OIDC trust (`repo:gstamatakis95/argus-platform:environment:dev`) and the Datadog Source Code Integration | the OIDC subject contains the repository name, so CI deploys fail until this is changed |

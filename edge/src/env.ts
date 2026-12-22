@@ -12,6 +12,10 @@ export interface Env {
 	ORIGIN_URL?: string;
 	/** Base URL of the access service (argus-access): /access/, its API and locally /stub-idp/. Unset: those 404. */
 	ACCESS_URL?: string;
+	/** Cloudflare Access: the team's address (https://<team>.cloudflareaccess.com), which signs the login tokens. */
+	ACCESS_TEAM_DOMAIN?: string;
+	/** Cloudflare Access: the audience tag of the application in front of this Worker. */
+	ACCESS_AUD?: string;
 	WIKI_STREAM_URL?: string;
 	WIKI_USER_AGENT?: string;
 	/** Seconds from the first event of a burst to the page's emit alarm. Default 900. */

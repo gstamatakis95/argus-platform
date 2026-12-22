@@ -36,7 +36,7 @@ spec:
             readOnlyRootFilesystem: true
           volumeMounts: {{- include "argus.appVolumeMounts" . | nindent 12 }}
       volumes: {{- include "argus.appVolumes" . | nindent 8 }}
-        {{- if .Values.local.enabled }}
+        {{- if or .Values.local.enabled .Values.database.roles.enabled }}
         - name: db-roles
           configMap: { name: {{ .Release.Name }}-db-roles }
         {{- end }}
