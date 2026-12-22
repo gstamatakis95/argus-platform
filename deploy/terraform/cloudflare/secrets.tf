@@ -1,38 +1,16 @@
-# The edge-to-origin shared secret (docs/hosting.md): the edge Worker signs each request to the origin with it, and
-# the app rejects requests without a valid signature. Generated here, so it lives in this state (the encrypted state
-# bucket). It reaches the Worker as a Worker secret (wrangler, from the sensitive output) and the node through
-# Secrets Manager.
+# Generated secrets of the edge (docs/hosting.md). Both live in this state (the encrypted state bucket) and leave it
+# only through sensitive outputs, which the deploy workflow reads (deploy/aws/deploy.sh).
 #
-# With write_secrets_to_aws = true the apply writes the tunnel token and this secret into the entries the aws stack
-# created empty (argus/<env>/cloudflare-tunnel-token, argus/<env>/origin-shared-secret), so no person handles either.
+#   origin_secret   the edge-to-origin shared secret: the Worker sends it with each request, and the app refuses
+#                   requests without it. It becomes a Worker secret and the Secrets Manager entry origin-shared-secret.
+#   edge_api_token  the token machines send to write through the edge (edge/src/auth.ts). Only the Worker holds it.
 
 resource "random_password" "origin_secret" {
   length  = 64
   special = false
 }
 
-data "aws_secretsmanager_secret" "tunnel_token" {
-  count = var.write_secrets_to_aws ? 1 : 0
-
-  name = "argus/${var.env}/cloudflare-tunnel-token"
-}
-
-data "aws_secretsmanager_secret" "origin_secret" {
-  count = var.write_secrets_to_aws ? 1 : 0
-
-  name = "argus/${var.env}/origin-shared-secret"
-}
-
-resource "aws_secretsmanager_secret_version" "tunnel_token" {
-  count = var.write_secrets_to_aws ? 1 : 0
-
-  secret_id     = data.aws_secretsmanager_secret.tunnel_token[0].id
-  secret_string = data.cloudflare_zero_trust_tunnel_cloudflared_token.origin.token
-}
-
-resource "aws_secretsmanager_secret_version" "origin_secret" {
-  count = var.write_secrets_to_aws ? 1 : 0
-
-  secret_id     = data.aws_secretsmanager_secret.origin_secret[0].id
-  secret_string = random_password.origin_secret.result
+resource "random_password" "edge_api_token" {
+  length  = 64
+  special = false
 }

@@ -3,11 +3,11 @@
 #   r2.tf          R2 buckets argus-raw-<env> (raw event archive) and argus-exports-<env> (public exports)
 #   tunnel.tf      the Cloudflare Tunnel to the k3s node, its configuration, and the Workers VPC service the edge
 #                  Worker binds to (no zone needed)
-#   access.tf      Cloudflare Access in front of the admin and reviewer routes of the workers.dev hostname
+#   access.tf      the Cloudflare Access login in front of the whole workers.dev hostname
 #   turnstile.tf   the Turnstile widget of the public Ask box
 #   logpush.tf     Logpush of Workers trace events to Datadog (EU); zone datasets once a zone exists
 #   ai-gateway.tf  AI Gateway in front of Bedrock (optional)
-#   secrets.tf     the edge-to-origin shared secret, and the copy of it and of the tunnel token into Secrets Manager
+#   secrets.tf     the edge-to-origin shared secret and the edge's API token
 #
 # What is NOT here, and why:
 #   * the edge Worker, its Durable Objects, routes and Worker secrets: wrangler deploys them in the same CI job
@@ -25,10 +25,10 @@ provider "cloudflare" {}
 provider "aws" {
   region = var.aws_region
 
-  # Configured only to write two secret values (secrets.tf). Without write_secrets_to_aws a plan needs no AWS
-  # credentials beyond the state backend's.
-  skip_credentials_validation = !var.write_secrets_to_aws
-  skip_requesting_account_id  = !var.write_secrets_to_aws
+  # Used only to look up the node's address (tunnel.tf). With origin_ipv4 set, a plan needs no AWS credentials beyond
+  # the state backend's.
+  skip_credentials_validation = !local.uses_aws
+  skip_requesting_account_id  = !local.uses_aws
   skip_metadata_api_check     = true
 
   default_tags {
@@ -47,5 +47,6 @@ locals {
   gateway_host = var.gateway_host != null ? var.gateway_host : (
     var.workers_subdomain != null ? "${local.worker_name}.${var.workers_subdomain}.workers.dev" : null
   )
+  uses_aws = var.manage_vpc_service && var.origin_ipv4 == null
   has_zone = var.zone_id != null && var.zone_id != ""
 }

@@ -1,9 +1,29 @@
 #!/bin/bash
-# First boot of the Argus k3s node (deploy/terraform/aws/node.tf). Installs k3s and cloudflared, pinned.
+# First boot of the Argus k3s node (deploy/terraform/aws/node.tf). Installs k3s, the registry sign-in helper and
+# cloudflared, all pinned.
 # No secret is in this file: cloudflared reads the tunnel token from Secrets Manager through the instance role each
 # time it starts, and retries until the owner or the cloudflare stack has put a value there.
 set -euo pipefail
 exec > >(tee -a /var/log/argus-user-data.log) 2>&1
+
+# --- Registry sign-in for the kubelet -----------------------------------------------------------------------------------
+# k3s hands these two paths to the kubelet when they exist. The helper trades the instance role for a short-lived
+# registry token whenever an image of our registry is pulled, so no pull secret is stored in the cluster.
+install -d -m 755 /var/lib/rancher/credentialprovider/bin
+curl -sfL -o /var/lib/rancher/credentialprovider/bin/ecr-credential-provider \
+  'https://artifacts.k8s.io/binaries/cloud-provider-aws/${ecr_provider_version}/linux/arm64/ecr-credential-provider-linux-arm64'
+echo '${ecr_provider_sha256}  /var/lib/rancher/credentialprovider/bin/ecr-credential-provider' | sha256sum -c -
+chmod 755 /var/lib/rancher/credentialprovider/bin/ecr-credential-provider
+cat > /var/lib/rancher/credentialprovider/config.yaml <<'CONFIG'
+apiVersion: kubelet.config.k8s.io/v1
+kind: CredentialProviderConfig
+providers:
+  - name: ecr-credential-provider
+    matchImages:
+      - "${registry_host}"
+    defaultCacheDuration: "12h"
+    apiVersion: credentialprovider.kubelet.k8s.io/v1
+CONFIG
 
 # --- k3s ------------------------------------------------------------------------------------------------------------
 # The install script downloads the pinned release and checks it against the release's sha256 file.

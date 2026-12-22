@@ -1,0 +1,55 @@
+# Values for the official Datadog Helm chart on the AWS node (chart version in deploy/local/versions.env), installed by
+# node-deploy.sh. The API key and the database password come from Kubernetes Secrets that script fills. The addresses
+# of the database and of OpenSearch are added at deploy time, together with their two checks (deploy.sh, `node`).
+datadog:
+  site: datadoghq.eu
+  apiKeyExistingSecret: datadog-secret
+  clusterName: argus-dev
+  tags:
+    - env:dev
+  env:
+    - name: DD_ENV
+      value: dev
+  # k3s keeps its container runtime here, and its kubelet serves a self-signed certificate.
+  criSocketPath: /run/k3s/containerd/containerd.sock
+  kubelet:
+    tlsVerify: false
+  apm:
+    portEnabled: true      # hostPort 8126 on the node: DD_AGENT_HOST=status.hostIP in the argus pods
+  dogstatsd:
+    port: 8125
+    useHostPort: true
+    nonLocalTraffic: true
+  logs:
+    enabled: true
+    containerCollectAll: true
+  processAgent:
+    enabled: false
+  networkMonitoring:
+    enabled: false
+  operator:
+    enabled: false
+  # Lets a check's settings name a key of a Secret, ENC[k8s_secret@<namespace>/<name>/<key>], so no password is in the
+  # Helm release. The Agent may read that one Secret and no other.
+  secretBackend:
+    command: /readsecret_multiple_providers.sh
+    enableGlobalPermissions: false
+    roles:
+      - namespace: argus
+        secrets: [datadog-database]
+clusterAgent:
+  enabled: true
+  replicas: 1
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 384Mi }
+agents:
+  containers:
+    agent:
+      resources:
+        requests: { cpu: 50m, memory: 256Mi }
+        limits: { memory: 512Mi }
+    traceAgent:
+      resources:
+        requests: { cpu: 20m, memory: 64Mi }
+        limits: { memory: 192Mi }

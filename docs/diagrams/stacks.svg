@@ -32,14 +32,13 @@ text{font-family:"Argus Sans",system-ui,sans-serif;fill:var(--ink)}
 <path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(214 90) rotate(0)"/>
 <rect class="box agent" x="398" y="40" width="164" height="100" rx="8"/>
 <text class="strong" x="412" y="74.5">3. aws</text>
-<text class="body" x="412" y="96.5">network, database,</text>
-<text class="body" x="412" y="115.5">search, sign-in</text>
+<text class="body" x="412" y="96.5">network, machine,</text>
+<text class="body" x="412" y="115.5">database, search</text>
 <path class="flow" d="M378 90L391 90"/>
 <path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(398 90) rotate(0)"/>
 <rect class="box agent" x="582" y="40" width="164" height="100" rx="8"/>
-<text class="strong" x="596" y="74.5">4. cloudflare</text>
-<text class="body" x="596" y="96.5">tunnel, storage, bot</text>
-<text class="body" x="596" y="115.5">checks</text>
+<text class="strong" x="596" y="84">4. cloudflare</text>
+<text class="body" x="596" y="106">login, tunnel, storage</text>
 <path class="flow" d="M562 90L575 90"/>
 <path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(582 90) rotate(0)"/>
 <rect class="box agent" x="766" y="40" width="164" height="100" rx="8"/>

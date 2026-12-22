@@ -13,7 +13,7 @@ Everything else is applied by GitHub Actions with the roles this stack creates.
 | Role `argus-deploy` | `AdministratorAccess` inside the boundary. Trusts only `<prefix>:environment:dev` |
 | Role `argus-claude` | for the coding agent: `ReadOnlyAccess` (optionally `PowerUserAccess`) inside the boundary, secret values denied, no state writes. Assumed by principals of the account (or `claude_trusted_principals`), one hour at most. No IAM user, no access key |
 | Policy `argus-boundary` | permissions boundary of every Argus role: no IAM users or keys, no role without the boundary, no change to the boundary, the bootstrap roles, the OIDC provider or the state bucket, no `cloudtrail:StopLogging`, regional actions only in `aws_region` and `allowed_regions` |
-| Budget `argus-monthly` | `budget_amount_usd` (default 150 USD), e-mail at 80 % actual and 100 % forecast to `budget_email` |
+| Budget `argus-monthly` | `budget_amount_usd` (default 200 USD), e-mail at 80 % actual and 100 % forecast to `budget_email` |
 
 ## Cost
 
