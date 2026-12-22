@@ -375,6 +375,74 @@ func TestProbesAndMCP(t *testing.T) {
 	}
 }
 
+// raw posts a body as it is, with headers given in pairs, and returns the status and the answer.
+func (p *platform) raw(path, body string, headers ...string) (int, string) {
+	p.t.Helper()
+	req, err := http.NewRequest(http.MethodPost, p.url+path, strings.NewReader(body))
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	for i := 0; i < len(headers); i += 2 {
+		req.Header.Set(headers[i], headers[i+1])
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	b, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, string(b)
+}
+
+// TestAgentToolsNeedASignIn asks /mcp for its tools as everybody who may not have them. Core leaves this check to the
+// platform, since the platform brings an Authenticator.
+func TestAgentToolsNeedASignIn(t *testing.T) {
+	p := launch(t)
+	const list = `{"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}`
+	edge := func(who string) []string {
+		return []string{"x-argus-edge-auth", "edge", "x-argus-user-token", who, "x-argus-tenant", "acme"}
+	}
+	for name, c := range map[string]struct {
+		headers []string
+		want    int
+	}{
+		"nobody":                   {nil, 401},
+		"a wrong token":            {[]string{"authorization", "Bearer wrong"}, 401},
+		"an empty token":           {[]string{"authorization", "Bearer "}, 401},
+		"a wrong secret":           {[]string{"x-argus-edge-auth", "wrong"}, 401},
+		"a person past the edge":   {[]string{"x-argus-user-token", "ada", "x-argus-tenant", "acme"}, 401},
+		"a name and no proof":      {[]string{"x-argus-user", "ada@example.org", "argus-tenant", "acme"}, 401},
+		"a person nobody knows":    {edge("eve"), 403},
+		"a person who only reads":  {edge("bob"), 403},
+		"a person who may edit":    {edge("ada"), 200},
+		"a machine with the token": {[]string{"authorization", "Bearer tok"}, 200},
+	} {
+		if code, got := p.raw("/mcp", list, c.headers...); code != c.want ||
+			(code == 200) != strings.Contains(got, "ask_graph") {
+			t.Errorf("%s: %d %.200s, want %d", name, code, got, c.want)
+		}
+	}
+	for _, path := range []string{"/mcp/", "/MCP", "/mcp?ns=default", "/healthz/../mcp"} {
+		if code, got := p.raw(path, list); code != http.StatusUnauthorized {
+			t.Errorf("%s without credentials: %d %.200s", path, code, got)
+		}
+	}
+}
+
+// TestBodiesAreBounded sends 5 MB where only a file may be that large.
+func TestBodiesAreBounded(t *testing.T) {
+	p := launch(t)
+	long := strings.Repeat("a ", 5<<19)
+	for path, want := range map[string]int{"/mcp": 413, "/ontology/ops": 413, "/internal/jobs": 413,
+		"/ui/uploads?name=long.txt": 202} {
+		if code, got := p.raw(path, `{"a": "`+long+`"}`, "x-argus-edge-auth", "edge"); code != want {
+			t.Errorf("%s: %d %.200s, want %d", path, code, got, want)
+		}
+	}
+}
+
 // TestWaitAndCheck waits for the tables before and after migrate, and checks what the process depends on.
 func TestWaitAndCheck(t *testing.T) {
 	if os.Getenv("ARGUS_TEST_DATABASE_URL") == "" {

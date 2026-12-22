@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gstamatakis95/argus-core/ports/jobs"
 	"github.com/gstamatakis95/argus-core/ports/scope"
@@ -110,29 +111,73 @@ func serve(ctx context.Context, cfg config.Config, args []string, _ io.Writer) e
 	return a.serve(ctx, cfg)
 }
 
-// serve serves an open app until ctx ends.
-func (a *app) serve(ctx context.Context, cfg config.Config) error {
-	telemetry.AddGaugeSource(func() {
-		if err := a.core.Gauges(ctx); err != nil && ctx.Err() == nil {
-			slog.Error("could not count the knowledge base", "err", err)
+// drain is how long serve waits for running jobs once it serves no more. Core gives open requests up to 8 seconds
+// before that, so a stop takes at most 23 seconds. That leaves a margin in the 30 that Kubernetes gives the process
+// (terminationGracePeriodSeconds in deploy/charts/argus/templates/app.yaml), in which telemetry sends what is left.
+const drain = 15 * time.Second
+
+// beside runs serve with work next to it until ctx ends or one of them fails, and stops both. It returns once work has
+// ended, or after wait, so that what they share can be closed. Work that ends early without an error stops nothing.
+func beside(ctx context.Context, wait time.Duration, serve, work func(ctx context.Context) error) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		err := work(ctx)
+		if ctx.Err() != nil && errors.Is(err, context.Canceled) {
+			err = nil
 		}
-	})
-	if a.bucket == nil {
-		go func() {
-			if err := a.core.Work(ctx); err != nil && ctx.Err() == nil {
-				slog.Error("dropped files are not read any more", "err", err)
-			}
-		}()
-	} else {
-		go func() {
-			if err := a.core.ResumeRules(ctx); err != nil && ctx.Err() == nil {
-				slog.Error("could not go on with every rule", "err", err)
-			}
-		}()
+		done <- err
+		if err != nil {
+			cancel()
+		}
+	}()
+	err := serve(ctx)
+	cancel()
+	late := time.NewTimer(wait)
+	defer late.Stop()
+	select {
+	case failed := <-done:
+		return errors.Join(err, failed)
+	case <-late.C:
+		slog.Warn("stopping while jobs still run, they are tried again later", "waited", wait.String())
 	}
+	return err
+}
+
+// serve serves an open app until ctx ends or its worker fails. It returns when both have stopped.
+func (a *app) serve(ctx context.Context, cfg config.Config) error {
 	slog.Info("serving", "addr", cfg.Addr, "version", version, "search", cfg.SearchURL != "",
 		"bucket", cfg.Bucket != "")
-	return a.core.Serve(ctx, cfg.Addr)
+	return beside(ctx, drain, func(ctx context.Context) error {
+		telemetry.AddGaugeSource(func() {
+			if ctx.Err() != nil {
+				return
+			}
+			if err := a.core.Gauges(ctx); err != nil && ctx.Err() == nil {
+				slog.Error("could not count the knowledge base", "err", err)
+			}
+		})
+		if err := a.core.Serve(ctx, cfg.Addr); !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
+		return nil
+	}, a.work)
+}
+
+// work is what goes on beside serving. Without a bucket the process reads the files dropped on its workbench until ctx
+// ends. With one the worker does, and this process only goes on with the rules that it left when it stopped.
+func (a *app) work(ctx context.Context) error {
+	if a.bucket == nil {
+		if err := a.core.Work(ctx); err != nil {
+			return fmt.Errorf("the worker stopped: %w", err)
+		}
+		return nil
+	}
+	if err := a.core.ResumeRules(ctx); err != nil && ctx.Err() == nil {
+		slog.Error("could not go on with every rule", "err", err)
+	}
+	return nil
 }
 
 // relay keeps the search documents behind the rows.

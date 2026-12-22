@@ -30,6 +30,9 @@ A worker takes at most one job from each workspace at a time, so a thousand file
 | The job fails | Tries again after 15 seconds, then 30, then 60, and so on up to an hour |
 | It fails 5 times, or the file cannot be read at all | Parks it as `dead`, for a person to look at |
 | The worker crashes | Gives the job to another worker within about 6 minutes |
+| The worker is told to stop | Takes no new job and lets running ones end. Kubernetes ends it after 30 seconds, and then it is as if it had crashed |
+| `serve` is told to stop | Gives open requests up to 8 seconds, then its own jobs up to 15 seconds. It has jobs only when there is no bucket |
+| The jobs of `serve` cannot run any more | Stops the whole process, so that it is started again |
 | The file never arrives | Parks the job about an hour after the address stops working |
 | A job runs twice | Nothing is doubled, because writes are keyed by document and version |
 
