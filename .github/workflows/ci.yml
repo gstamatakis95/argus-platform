@@ -1,171 +1,44 @@
-# CI for argus-platform.
+# The one check GitHub runs on a pull request: `make check`, the same command as on a laptop: generated code, lint, docs,
+# the Go tests in memory and the edge Worker.
 #
-#   go        the platform and the access service: generated code is current, vet, lint (tools/gostyle too), tests on
-#             Postgres (as a plain role, so row-level security applies), OpenSearch and SeaweedFS (S3), and the access
-#             screens end to end in Chromium against the real binary with the stub issuer (docs/access.md).
-#   ui        the 14 browser suites of the pinned argus-core against argus-platform on Postgres + OpenSearch.
-#   stack     `make up` on kind end to end (images, chart, edge in workerd) and the smoke test through the edge.
-#   edge      the Cloudflare Worker in edge/: typecheck, lint, tests in workerd, dry-run bundle.
-#   docs      diagrams are current, no dead links, no semicolons or em dashes in the docs (make diagrams).
+# It is short on purpose. The tests on real services, the browser suites and the whole stack on kind run where the change
+# is made, with `make full`, before the merge (AGENTS.md, Checks). full.yml runs that command here when a person starts it.
 #
-# Every action is pinned to a commit SHA.
+# A new push cancels the check of the push before it. Nothing runs again after a merge: a pull request is tested as it
+# would look on main. With the secret DD_API_KEY, Datadog gets the test report and the coverage of the same run
+# (docs/datadog-on-pull-requests.md). Every action is pinned to a commit SHA.
 name: ci
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
-  ui:
-    # The 14 workbench browser suites of the pinned argus-core, each on its own Postgres database and OpenSearch index
-    # prefix, against argus-platform (the same binary as a deployment, minus the edge).
-    strategy:
-      fail-fast: false
-      matrix:
-        suites: [alerts ask graph smoke suggestions, knowledge learning reasoner standards uploads, namespaces team temporal timeline]
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    services:
-      postgres:
-        image: mirror.gcr.io/library/postgres:17.12
-        env: {POSTGRES_USER: argus, POSTGRES_PASSWORD: argus, POSTGRES_DB: argus}
-        ports: ["5432:5432"]
-        options: --health-cmd "pg_isready -U argus" --health-interval 5s --health-retries 20
-      opensearch:
-        image: mirror.gcr.io/opensearchproject/opensearch:3.10.1
-        env: {discovery.type: single-node, DISABLE_SECURITY_PLUGIN: "true", OPENSEARCH_JAVA_OPTS: "-Xms1g -Xmx1g"}
-        ports: ["9200:9200"]
-        options: --health-cmd "curl -fs http://localhost:9200" --health-interval 10s --health-retries 30
+    timeout-minutes: 20
     env:
-      ARGUS_TELEMETRY: none
-      SETTLE_MS: "2000"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
-        with: {node-version: "22"}
-      - name: A plain Postgres role for the services (superusers skip row-level security)
-        run: |
-          psql postgresql://argus:argus@localhost:5432/argus -v ON_ERROR_STOP=1 \
-            -c "CREATE ROLE argus_app LOGIN PASSWORD 'argus_app' NOSUPERUSER NOBYPASSRLS CREATEDB" \
-            -c "GRANT CREATE, CONNECT ON DATABASE argus TO argus_app"
-      - name: Playwright with Chromium
-        run: |
-          mkdir -p /tmp/node-tools && cd /tmp/node-tools && npm init -y >/dev/null && npm install --no-audit --no-fund playwright@1
-          npx playwright install --with-deps chromium
-      - name: Browser suites on Postgres + OpenSearch
-        env: {NODE_PATH: /tmp/node-tools/node_modules, UI_SHOTS: /tmp/ui-shots, GOTOOLCHAIN: auto}
-        run: tools/ui-on-services.sh ${{ matrix.suites }}
-
-  stack:
-    # `make up` end to end on a kind cluster: all images built, Postgres, OpenSearch, SeaweedFS, the app, relay, worker,
-    # migrate Job and the edge Worker under workerd; then deploy/local/smoke.sh through the edge on localhost:8787.
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
+      GOTOOLCHAIN: auto
+      DD_API_KEY: ${{ secrets.DD_API_KEY }}
+      DD_SITE: datadoghq.eu
+      DD_ENV: ci
+      DD_SERVICE: argus-platform
       ARGUS_TELEMETRY: none
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - run: make up
-      - name: Logs on failure
-        if: failure()
-        run: |
-          export PATH="$PWD/.argus/bin:$PATH" KUBECONFIG="$PWD/.argus/kubeconfig"
-          kubectl get pods -A || true
-          kubectl -n argus describe pods | tail -n 120 || true
-          kubectl -n argus logs --all-containers --prefix --tail=200 --max-log-requests 20 \
-            -l 'app.kubernetes.io/component in (app,relay,worker,edge,migrate)' || true
-      - run: make down
-        if: always()
-
-  edge:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
+        with: {go-version-file: go.mod}
       - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d  # v6.1.1
         with: {package_json_file: edge/package.json}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with: {node-version: "22"}
-      - run: pnpm install --frozen-lockfile
-        working-directory: edge
-      - run: pnpm run check
-        working-directory: edge
-
-
-  go:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    services:
-      postgres:
-        image: mirror.gcr.io/library/postgres:17.12
-        env: {POSTGRES_USER: argus, POSTGRES_PASSWORD: argus, POSTGRES_DB: argus}
-        ports: ["5432:5432"]
-        options: --health-cmd "pg_isready -U argus" --health-interval 5s --health-retries 20
-      opensearch:
-        image: mirror.gcr.io/opensearchproject/opensearch:3.10.1
-        env: {discovery.type: single-node, DISABLE_SECURITY_PLUGIN: "true", OPENSEARCH_JAVA_OPTS: "-Xms1g -Xmx1g"}
-        ports: ["9200:9200"]
-        options: --health-cmd "curl -fs http://localhost:9200" --health-interval 10s --health-retries 30
-    env:
-      GOTOOLCHAIN: auto
-      ARGUS_TEST_DATABASE_URL: postgres://argus_app:argus_app@localhost:5432/argus?sslmode=disable
-      ARGUS_TEST_OS_URL: opensearch+http://localhost:9200
-      ARGUS_TEST_S3_BUCKET: argus-test
-      AWS_ENDPOINT_URL_S3: http://localhost:8333
-      AWS_REGION: us-east-1
-      AWS_ACCESS_KEY_ID: test-only
-      AWS_SECRET_ACCESS_KEY: test-only
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - name: Tools (versions pinned; the toolchain comes from go.mod)
+      - run: make check REPORT=1
+      - name: Test report and coverage to Datadog
+        if: always() && env.DD_API_KEY != '' && hashFiles('junit.xml') != ''
+        continue-on-error: true
         run: |
-          go install github.com/bufbuild/buf/cmd/buf@v1.76.0
-          go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
-          go install connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.21.1
-          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
-          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-      - name: A plain Postgres role for the services (superusers skip row-level security)
-        run: |
-          psql postgresql://argus:argus@localhost:5432/argus -v ON_ERROR_STOP=1 \
-            -c "CREATE ROLE argus_app LOGIN PASSWORD 'argus_app' NOSUPERUSER NOBYPASSRLS CREATEDB" \
-            -c "GRANT CREATE, CONNECT ON DATABASE argus TO argus_app"
-      - name: SeaweedFS as S3 (the version of the local stack)
-        run: |
-          . deploy/local/versions.env
-          mkdir -p /tmp/s3 && printf '{"identities":[{"name":"test","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin"]}]}' \
-            "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY" > /tmp/s3/s3.json
-          docker run -d --name s3 -p 8333:8333 -v /tmp/s3:/cfg "$SEAWEEDFS_IMAGE" \
-            mini -dir=/data -ip.bind=0.0.0.0 -s3.config=/cfg/s3.json -admin.ui=false -bucket="$ARGUS_TEST_S3_BUCKET"
-          for _ in $(seq 60); do docker logs s3 2>&1 | grep -q "$ARGUS_TEST_S3_BUCKET" && curl -s -o /dev/null http://localhost:8333 && break; sleep 1; done
-      - run: buf lint
-      - name: Generated code is current
-        run: buf generate && git diff --exit-code -- gen && test -z "$(git status --porcelain -- gen)"
-      - run: go mod tidy -diff
-      - run: go vet ./...
-      - run: golangci-lint run ./...
-      - name: House rules (top comments, doc comments, no comments in bodies, 120 columns)
-        run: go run ./tools/gostyle .
-      - run: go test -race ./...
-      - name: Source event schema is argus-core's
-        run: diff -u "$(go list -m -f '{{.Dir}}' github.com/gstamatakis95/argus-core)/contracts/source-event.schema.json" contracts/source-event.schema.json
-      - name: Access screens end to end (the real binary, the stub issuer, Chromium)
-        run: |
-          go build -o /tmp/argus-access ./cmd/argus-access
-          ARGUS_TELEMETRY=none ARGUS_ACCESS_DATABASE_URL="$ARGUS_TEST_DATABASE_URL" /tmp/argus-access > /tmp/access.log 2>&1 &
-          for _ in $(seq 60); do curl -fs http://localhost:8790/healthz && break; sleep 1; done
-          mkdir -p /tmp/node-tools && cd /tmp/node-tools && npm init -y >/dev/null && npm install --no-audit --no-fund playwright@1
-          npx playwright install --with-deps chromium
-          cd "$GITHUB_WORKSPACE" && NODE_PATH=/tmp/node-tools/node_modules node tests/ui/access.mjs
-      - if: failure()
-        run: cat /tmp/access.log || true
-
-  docs:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - name: Diagrams are current
-        run: go run ./tools/diagrams -check
-        env: {GOTOOLCHAIN: auto}
-      - name: Wording and links
-        run: go run github.com/gstamatakis95/argus-core/tools/prose docs README.md AGENTS.md edge/README.md deploy/terraform/README.md deploy/terraform/*/README.md
-        env: {GOTOOLCHAIN: auto}
+          npx --yes @datadog/datadog-ci@6.0.0 junit upload --service "$DD_SERVICE" junit.xml
+          npx --yes @datadog/datadog-ci@6.0.0 coverage upload --format go-coverprofile --upload-git-diff cover.out

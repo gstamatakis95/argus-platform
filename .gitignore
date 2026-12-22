@@ -1,2 +1,5 @@
 .argus/
 .cache/
+# Test reports (make check REPORT=1)
+junit.xml
+cover.out

@@ -1,0 +1,44 @@
+# Everything: `make full`, on GitHub's machine instead of yours. Only a person starts it, from the Actions page or with
+#
+#   gh workflow run full.yml --ref <branch>
+#
+# It runs what `make check` runs, then the tests on Postgres, OpenSearch and S3 with the race detector, the access
+# screens and argus-core's browser suites in Chromium, and the whole stack on kind with its smoke test.
+# Every action is pinned to a commit SHA.
+name: full
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: full-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  full:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GOTOOLCHAIN: auto
+      ARGUS_TELEMETRY: none
+      NODE_PATH: /tmp/node-tools/node_modules
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
+        with: {go-version-file: go.mod}
+      - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d  # v6.1.1
+        with: {package_json_file: edge/package.json}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with: {node-version: "22"}
+      - name: Playwright with Chromium
+        run: |
+          mkdir -p /tmp/node-tools && cd /tmp/node-tools && npm init -y >/dev/null && npm install --no-audit --no-fund playwright@1
+          npx playwright install --with-deps chromium
+      - run: make full
+      - name: Logs on failure
+        if: failure()
+        run: |
+          export PATH="$PWD/.argus/bin:$PATH" KUBECONFIG="$PWD/.argus/kubeconfig"
+          kubectl get pods -A || true
+          kubectl -n argus describe pods | tail -n 120 || true
+          kubectl -n argus logs --all-containers --prefix --tail=200 --max-log-requests 20 \
+            -l 'app.kubernetes.io/component in (app,relay,worker,edge,migrate)' || true

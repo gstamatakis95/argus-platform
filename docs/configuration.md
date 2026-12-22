@@ -32,7 +32,7 @@ One binary, one process per subcommand: `serve`, `relay`, `worker`, `migrate`, `
 | `ARGUS_ACCESS_CACHE_S` | `5` | Seconds the app keeps one answer of the access service per token, scope and action. |
 | `ARGUS_TEST_OS_URL` | none | Tests: an OpenSearch server. Tests that need one are skipped without it. |
 | `ARGUS_TEST_S3_BUCKET` | none | Tests: a bucket, with the AWS SDK's own variables naming the endpoint and the credentials. |
-| `ARGUS_UI_PG`, `ARGUS_UI_OS` | the CI services on localhost | `tools/ui-on-services.sh`: the Postgres (a role that may create databases) and the OpenSearch the browser suites use. |
+| `ARGUS_UI_PG`, `ARGUS_UI_OS` | services on localhost, `make ui` sets both | `tools/ui-on-services.sh`: the Postgres (a role that may create databases) and the OpenSearch the browser suites use. |
 
 ## Access service (`argus-access`, Go)
 
