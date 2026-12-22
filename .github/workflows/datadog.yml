@@ -47,7 +47,7 @@ jobs:
           dd_app_key: ${{ secrets.DD_APP_KEY }}
           dd_site: datadoghq.eu
       - if: env.DD_API_KEY == ''
-        run: echo "No DD_API_KEY secret; Datadog Code Security skipped."
+        run: echo "No DD_API_KEY secret, so Datadog Code Security is skipped."
 
   tests:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
@@ -76,7 +76,7 @@ jobs:
         if: always() && env.DD_API_KEY != ''
         run: npx --yes @datadog/datadog-ci@6.0.0 coverage upload --format go-coverprofile --upload-git-diff cover.out
       - if: env.DD_API_KEY == ''
-        run: echo "No DD_API_KEY secret; Datadog Test Optimization and Code Coverage skipped."
+        run: echo "No DD_API_KEY secret, so Datadog Test Optimization and Code Coverage are skipped."
 
   telemetry:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
@@ -123,4 +123,4 @@ jobs:
           grep -oE "argus\.[a-z_.]+" /tmp/received.txt | sort | uniq -c | tee /tmp/ours.txt
           test -s /tmp/ours.txt
       - if: env.DD_API_KEY == ''
-        run: echo "No DD_API_KEY secret; nothing to send telemetry to."
+        run: echo "No DD_API_KEY secret, so there is nothing to send telemetry to."

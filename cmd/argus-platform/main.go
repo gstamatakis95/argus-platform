@@ -37,7 +37,8 @@ var version = "dev"
 
 const usage = "usage: argus-platform serve|relay|worker|migrate|mcp|jobs|demo|wait|check|version"
 
-// command is one subcommand, service names its process in Datadog, and is empty for commands that send nothing.
+// command is one subcommand. The field service names its process in Datadog.
+// Commands that send nothing leave it empty.
 type command struct {
 	service string
 	run     func(ctx context.Context, cfg config.Config, args []string, out io.Writer) error
@@ -77,7 +78,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	}
 	c, ok := commands[args[0]]
 	if !ok {
-		return fmt.Errorf("unknown command %q; %s", args[0], usage)
+		return fmt.Errorf("unknown command %q, %s", args[0], usage)
 	}
 	cfg, err := config.Load()
 	if err != nil {

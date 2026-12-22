@@ -23,8 +23,8 @@ text{font-family:"Argus Sans",system-ui,sans-serif;fill:var(--ink)}
 <rect class="sheet" width="960" height="320" rx="16"/>
 <rect class="box plain" x="30" y="40" width="204" height="116" rx="8"/>
 <text class="strong" x="44" y="82.5">Edge</text>
-<text class="body" x="44" y="104.5">Is the token there? Is this</text>
-<text class="body" x="44" y="123.5">caller too fast?</text>
+<text class="body" x="44" y="104.5">Does a write carry the API</text>
+<text class="body" x="44" y="123.5">token? Is this caller too fast?</text>
 <rect class="box quiet" x="30" y="220" width="204" height="40" rx="8"/>
 <text class="strong" x="44" y="245">401 or 429</text>
 <path class="flow dash" d="M132 156L132 213"/>

@@ -69,7 +69,7 @@ fail=0
 for dir in "${stacks[@]}"; do
   rel="${dir#"${ROOT}/"}"
   if [[ -f "${dir}/backend_override.tf" ]]; then
-    echo "check-terraform: ${rel}: backend_override.tf present (git-ignored; written by tf.sh migrate), ignored" >&2
+    echo "check-terraform: ${rel}: backend_override.tf present (git-ignored, written by tf.sh migrate), ignored" >&2
   fi
   if ! "${TF}" -chdir="${dir}" fmt -check -diff; then
     echo "check-terraform: ${rel}: terraform fmt would change files (run terraform fmt)" >&2

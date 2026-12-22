@@ -13,7 +13,7 @@
 #   CLOUDFLARE_ACCOUNT_ID, and optionally TFVARS_AWS / TFVARS_CLOUDFLARE / TFVARS_DATADOG (non-personal tfvars text).
 # Repository secrets (plans): CLOUDFLARE_READ_TOKEN, DD_API_KEY, DD_APP_KEY_READ, and optionally TFVARS_<STACK>
 #   (tfvars text with personal values such as e-mail addresses: workflow logs of a public repository are public).
-# Environment dev: variable AWS_DEPLOY_ROLE_ARN, secrets CLOUDFLARE_API_TOKEN (edit), DD_API_KEY, DD_APP_KEY,
+# Environment dev: variable AWS_DEPLOY_ROLE_ARN. Secrets CLOUDFLARE_API_TOKEN (edit), DD_API_KEY, DD_APP_KEY,
 #   CLOUDFLARE_DATADOG_TOKEN, and optionally TFVARS_<STACK>.
 #
 # Every action is pinned to a full commit SHA (tools/check-action-pins.sh).
