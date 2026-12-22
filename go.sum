@@ -130,8 +130,8 @@ github.com/google/pprof v0.0.0-20250403155104-27863c87afa6 h1:BHT72Gu3keYf3ZEu2J
 github.com/google/pprof v0.0.0-20250403155104-27863c87afa6/go.mod h1:boTsfXsheKC2y+lKOCMpSfarhxDeIzfZG1jqGcPl3cA=
 github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=
 github.com/google/uuid v1.6.0/go.mod h1:TIyPZe4MgqvfeYDBFedMoGGpEw/LqOeaOT+nhxU+yHo=
-github.com/gstamatakis95/argus-core v0.2.1-0.20261222085305-12e3bdacf1f0 h1:vy6CNr3HA+VTSl28pT3pIPWDiyG+7GK5oZLPhYWBM4s=
-github.com/gstamatakis95/argus-core v0.2.1-0.20261222085305-12e3bdacf1f0/go.mod h1:S62D+uLDIb4K48W0YpL+Cjrt1oeBLE382UNbW5Nv92E=
+github.com/gstamatakis95/argus-core v0.2.1-0.20261222091752-874e48ba9890 h1:X7Fcnwil9XZKMlSGjM3rw8cd4UVn5rjYqhyc6YeQlTA=
+github.com/gstamatakis95/argus-core v0.2.1-0.20261222091752-874e48ba9890/go.mod h1:S62D+uLDIb4K48W0YpL+Cjrt1oeBLE382UNbW5Nv92E=
 github.com/hashicorp/go-version v1.9.0 h1:CeOIz6k+LoN3qX9Z0tyQrPtiB1DFYRPfCIBtaXPSCnA=
 github.com/hashicorp/go-version v1.9.0/go.mod h1:fltr4n8CU8Ke44wwGCBoEymUuxUHl09ZGVZPK5anwXA=
 github.com/jackc/pgpassfile v1.0.0 h1:/6Hmqy13Ss2zCq62VdNG8tM1wchn8zjSGOBJ6icpsIM=

@@ -45,6 +45,21 @@
           ]
         }
       },
+      "facts.suggest": {
+        "appliesTo": {
+          "context": {
+            "attributes": {},
+            "type": "Record"
+          },
+          "principalTypes": [
+            "User"
+          ],
+          "resourceTypes": [
+            "Workspace",
+            "Namespace"
+          ]
+        }
+      },
       "members.manage": {
         "appliesTo": {
           "context": {

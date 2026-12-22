@@ -108,3 +108,21 @@ func TestHybrid(t *testing.T) {
 		}
 	}
 }
+
+// TestEditingIncludesSuggesting checks that an editor may suggest, that a viewer may not, and that a role made of the
+// right to suggest does not open editing.
+func TestEditingIncludesSuggesting(t *testing.T) {
+	for _, c := range []struct {
+		have, ask string
+		want      bool
+	}{{policy.Edit, policy.Suggest, true}, {"ontology.read", policy.Suggest, false},
+		{policy.Suggest, policy.Suggest, true}, {policy.Suggest, policy.Edit, false}} {
+		r := request(false)
+		g := policy.Grant{ID: "g1", Tenant: "acme", SubjectKind: policy.SubjectTeam, SubjectID: "sales", Role: "own",
+			Namespace: "calls"}
+		r.Action, r.Policies = c.ask, []policy.Compiled{{ID: "g1", Cedar: policy.Compile(g, []string{c.have})}}
+		if d, err := (Including{Engine: Local{}}).Decide(context.Background(), r); err != nil || d.Allowed != c.want {
+			t.Errorf("%s asked for %s: %v %v", c.have, c.ask, d, err)
+		}
+	}
+}
