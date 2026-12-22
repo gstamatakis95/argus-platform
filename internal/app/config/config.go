@@ -112,6 +112,9 @@ func Load() (Config, error) {
 	if r.err == nil && c.DatabaseURL == "" {
 		r.err = errors.New("ARGUS_DATABASE_URL must name the Postgres database")
 	}
+	if r.err == nil && strings.HasPrefix(c.DatabaseURL, "memory:") && !c.Local() {
+		r.err = errors.New("a database in memory ends with the process, so it needs ARGUS_ENV local or test")
+	}
 	return c, r.err
 }
 

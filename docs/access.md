@@ -47,18 +47,18 @@ A change counts right away in the access service. The app remembers an answer fo
 | --- | --- |
 | `internal/access/policy/catalog.go` | The list of actions and the built-in roles |
 | `internal/access/service` | The rules above, with their tests |
+| `internal/access/store` | Where it is kept, as an interface: Postgres in `pg`, in memory in `mem`, and the tests both must pass in `storetest` |
 | `internal/app/gate` | The check in front of every request |
 | `proto/argus/access/v1` | The API, over gRPC and JSON |
 
 ## Trying it
 
 ```sh
-export ARGUS_ACCESS_DATABASE_URL=postgres://argus_app:argus_app@localhost:5432/argus
-make access       # http://localhost:8790/access/
+make access       # http://localhost:8790/access/, everything in memory
 make access-e2e   # the same screens, driven by a browser
 ```
 
-On a laptop a stand-in replaces Google, and any address signs in. It only starts when `ARGUS_ENV` is `local` or `test`.
+On a laptop a stand-in replaces Google, and any address signs in. It only starts when `ARGUS_ENV` is `local` or `test`. Set `ARGUS_ACCESS_DATABASE_URL` to a Postgres to keep what you enter.
 
 ## Not there yet
 

@@ -29,6 +29,8 @@ import (
 	"github.com/gstamatakis95/argus-platform/internal/access/relay"
 	"github.com/gstamatakis95/argus-platform/internal/access/service"
 	"github.com/gstamatakis95/argus-platform/internal/access/store"
+	"github.com/gstamatakis95/argus-platform/internal/access/store/mem"
+	"github.com/gstamatakis95/argus-platform/internal/access/store/pg"
 	"github.com/gstamatakis95/argus-platform/internal/access/web"
 	"github.com/gstamatakis95/argus-platform/internal/app/datadog"
 )
@@ -92,6 +94,8 @@ func (s settings) check() error {
 	switch {
 	case s.dbURL == "":
 		return errors.New("ARGUS_ACCESS_DATABASE_URL (or ARGUS_DATABASE_URL) is required")
+	case strings.HasPrefix(s.dbURL, "memory:") && !slices.Contains([]string{"local", "test"}, s.env):
+		return errors.New("a store in memory ends with the process: it runs only with ARGUS_ENV local or test")
 	case s.stub && !slices.Contains([]string{"local", "test"}, s.env):
 		return errors.New("the stub issuer signs in anyone: it runs only with ARGUS_ENV local or test")
 	case !s.stub && s.issuer == "":
@@ -133,7 +137,7 @@ func run(cmd string, log *slog.Logger) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	db, err := store.Open(ctx, s.dbURL, s.schema)
+	db, err := openStore(ctx, s, log)
 	if err != nil {
 		return err
 	}
@@ -141,7 +145,6 @@ func run(cmd string, log *slog.Logger) error {
 	if err := db.Migrate(ctx); err != nil || cmd == "migrate" {
 		return err
 	}
-	warnBypass(ctx, db, log)
 	if cmd != "serve" {
 		return fmt.Errorf("unknown command %q (serve, migrate, schema)", cmd)
 	}
@@ -152,7 +155,7 @@ func run(cmd string, log *slog.Logger) error {
 }
 
 // serve wires the service and serves until ctx ends.
-func serve(ctx context.Context, s settings, db *store.DB, log *slog.Logger) error {
+func serve(ctx context.Context, s settings, db store.Store, log *slog.Logger) error {
 	mux := http.NewServeMux()
 	cfg := web.Config{ClientID: s.clientID, RedirectURI: s.publicURL + "/access/", Scope: "openid email profile",
 		Env: s.env, Issuer: s.issuer, AuthorizeURL: s.authorizeURL, TokenURL: s.tokenURL, LogoutURL: s.logoutURL}
@@ -198,7 +201,7 @@ func serve(ctx context.Context, s settings, db *store.DB, log *slog.Logger) erro
 }
 
 // engineFor builds cedar-go, or Verified Permissions behind the hybrid with its relay running.
-func engineFor(ctx context.Context, s settings, db *store.DB, log *slog.Logger) (authz.Engine, error) {
+func engineFor(ctx context.Context, s settings, db store.Store, log *slog.Logger) (authz.Engine, error) {
 	if s.engine == "cedar-go" {
 		return authz.Local{}, nil
 	}
@@ -217,12 +220,18 @@ func engineFor(ctx context.Context, s settings, db *store.DB, log *slog.Logger) 
 	return authz.Hybrid{Remote: avp, Log: log}, nil
 }
 
-// warnBypass logs when the database role skips row-level security, which makes the tenancy wall advisory.
-func warnBypass(ctx context.Context, db *store.DB, log *slog.Logger) {
-	var bypass bool
-	err := db.Pool.QueryRow(ctx, `SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user`).
-		Scan(&bypass)
-	if err == nil && bypass {
+// openStore opens the store the database URL names: memory:// for one in the process, else Postgres.
+func openStore(ctx context.Context, s settings, log *slog.Logger) (store.Store, error) {
+	if strings.HasPrefix(s.dbURL, "memory:") {
+		log.Warn("the store is in memory: everything is gone when this process ends")
+		return mem.New(), nil
+	}
+	db, err := pg.Open(ctx, s.dbURL, s.schema)
+	if err != nil {
+		return nil, err
+	}
+	if skips, err := db.SkipsRowSecurity(ctx); err == nil && skips {
 		log.Warn("the database role is a superuser or has BYPASSRLS: row-level security does not apply")
 	}
+	return db, nil
 }

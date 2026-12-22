@@ -6,11 +6,8 @@ package relay
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"time"
-
-	"github.com/jackc/pgx/v5"
 
 	"github.com/gstamatakis95/argus-core/ports/telemetry"
 
@@ -26,17 +23,10 @@ type Target interface {
 
 // Relay follows the outbox.
 type Relay struct {
-	DB       *store.DB
+	DB       store.Store
 	Target   Target
 	Interval time.Duration
 	Log      *slog.Logger
-}
-
-// change is one due outbox row, the newest of its grant.
-type change struct {
-	id                       int64
-	tenant, grant, op, cedar string
-	attempts                 int
 }
 
 // Run applies changes until ctx ends.
@@ -62,27 +52,17 @@ func (r *Relay) Run(ctx context.Context) {
 // Once applies up to 20 due changes and returns how many it applied.
 func (r *Relay) Once(ctx context.Context) (int, error) {
 	applied := 0
-	err := r.DB.Tx(ctx, store.Bind{}, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT id, tenant, grant_id, op, cedar, attempts
-			FROM policy_outbox o WHERE next_at <= now()
-			AND NOT EXISTS (SELECT 1 FROM policy_outbox n WHERE n.tenant = o.tenant AND n.grant_id = o.grant_id
-			AND n.id > o.id) ORDER BY id LIMIT 20 FOR UPDATE SKIP LOCKED`)
-		if err != nil {
-			return err
-		}
-		changes, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (change, error) {
-			var c change
-			return c, row.Scan(&c.id, &c.tenant, &c.grant, &c.op, &c.cedar, &c.attempts)
-		})
+	err := r.DB.Outbox(ctx, func(o store.Outbox) error {
+		changes, err := o.Due(ctx, 20)
 		if err != nil {
 			return err
 		}
 		for _, c := range changes {
-			err := r.apply(ctx, tx, c)
+			err := r.apply(ctx, o, c)
 			report(c, err)
 			if err != nil {
-				r.Log.Warn("policy change failed", "tenant", c.tenant, "grant", c.grant, "err", err)
-				if err := retry(ctx, tx, c, err); err != nil {
+				r.Log.Warn("policy change failed", "tenant", c.Tenant, "grant", c.Grant, "err", err)
+				if err := o.Failed(ctx, c, backoff(c.Attempts), err.Error()); err != nil {
 					return err
 				}
 				continue
@@ -95,12 +75,12 @@ func (r *Relay) Once(ctx context.Context) (int, error) {
 }
 
 // report counts one change sent to the target.
-func report(c change, err error) {
+func report(c store.Change, err error) {
 	outcome := "applied"
 	if err != nil {
 		outcome = "failed"
 	}
-	telemetry.Count("argus.access.policy_changes", 1, map[string]string{"op": c.op, "outcome": outcome})
+	telemetry.Count("argus.access.policy_changes", 1, map[string]string{"op": c.Op, "outcome": outcome})
 }
 
 // Gauges reports how many changes wait for the target and for how long the oldest has.
@@ -114,43 +94,24 @@ func (r *Relay) Gauges(ctx context.Context) error {
 	return nil
 }
 
-// apply sends one change and drops it (and older rows of the grant) from the outbox.
-func (r *Relay) apply(ctx context.Context, tx pgx.Tx, c change) error {
-	var existing string
-	err := tx.QueryRow(ctx, `SELECT policy_id FROM avp_policies WHERE tenant = $1 AND grant_id = $2`, c.tenant,
-		c.grant).Scan(&existing)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+// apply sends one change and drops it (and older ones of the grant) from the outbox.
+func (r *Relay) apply(ctx context.Context, o store.Outbox, c store.Change) error {
+	id, err := o.PolicyOf(ctx, c.Tenant, c.Grant)
+	if err != nil {
 		return err
 	}
-	if c.op == "put" {
-		id, err := r.Target.Put(ctx, c.tenant, c.grant, existing, c.cedar)
-		if err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx, `INSERT INTO avp_policies (tenant, grant_id, policy_id) VALUES ($1, $2, $3)
-			ON CONFLICT (tenant, grant_id) DO UPDATE SET policy_id = EXCLUDED.policy_id`, c.tenant, c.grant, id)
-		if err != nil {
-			return err
-		}
-	} else if existing != "" {
-		if err := r.Target.Delete(ctx, existing); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `DELETE FROM avp_policies WHERE tenant = $1 AND grant_id = $2`, c.tenant,
-			c.grant); err != nil {
-			return err
-		}
+	if c.Op == "put" {
+		id, err = r.Target.Put(ctx, c.Tenant, c.Grant, id, c.Cedar)
+	} else if id != "" {
+		err, id = r.Target.Delete(ctx, id), ""
 	}
-	_, err = tx.Exec(ctx, `DELETE FROM policy_outbox WHERE tenant = $1 AND grant_id = $2 AND id <= $3`, c.tenant,
-		c.grant, c.id)
-	return err
+	if err != nil {
+		return err
+	}
+	return o.Applied(ctx, c, id)
 }
 
-// retry records a failure and backs off: 5 s doubling, at most 10 minutes.
-func retry(ctx context.Context, tx pgx.Tx, c change, cause error) error {
-	backoff := min(5*time.Second<<min(c.attempts, 7), 10*time.Minute)
-	_, err := tx.Exec(ctx, `UPDATE policy_outbox SET attempts = attempts + 1,
-		next_at = now() + make_interval(secs => $2),
-		last_error = $3 WHERE id = $1`, c.id, backoff.Seconds(), cause.Error())
-	return err
+// backoff is how long a change waits after it failed again: 5 s doubling, at most 10 minutes.
+func backoff(attempts int) time.Duration {
+	return min(5*time.Second<<min(attempts, 7), 10*time.Minute)
 }

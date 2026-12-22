@@ -1,6 +1,7 @@
-// Package work runs the jobs of the queue: files the browser put into S3, files dropped on the workbench and clones of
-// namespaces. Beside the jobs it returns expired leases, gives up on uploads that never came and on jobs no handler
-// knows, and samples the table into argus.jobs.*.
+// Package work runs the jobs of the queue: files the browser put into S3, and core's own, which are
+// files dropped on the workbench, facts to learn from a document and copies of namespaces. Beside the jobs it returns
+// expired leases, gives up on uploads that never came and on jobs no handler knows, and samples the table into
+// argus.jobs.*.
 package work
 
 import (
@@ -10,6 +11,8 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/gstamatakis95/argus-core/ports/blob"
@@ -32,8 +35,7 @@ const (
 // Reader is the part of core the handlers use.
 type Reader interface {
 	ReadFile(ctx context.Context, s scope.Scope, f server.File) (map[string]any, error)
-	ReadUpload(ctx context.Context, j jobs.Job) (json.RawMessage, error)
-	CloneNamespace(ctx context.Context, j jobs.Job) (json.RawMessage, error)
+	JobHandlers() map[string]jobs.Handler
 }
 
 // Worker works the queue. Bucket is nil when no bucket is configured: then the process that took a dropped file reads
@@ -82,9 +84,11 @@ func (w *Worker) Upload(ctx context.Context, j jobs.Job) (json.RawMessage, error
 
 // queueWorker says which jobs this process runs and how.
 func (w *Worker) queueWorker() jobs.Worker {
-	h := map[string]jobs.Handler{server.CloneJob: w.Core.CloneNamespace}
+	h := w.Core.JobHandlers()
 	if w.Bucket != nil {
-		h[uploads.Kind], h[server.ReadJob] = w.Upload, w.Core.ReadUpload
+		h[uploads.Kind] = w.Upload
+	} else {
+		delete(h, server.ReadJob)
 	}
 	return jobs.Worker{Handlers: h, Concurrency: w.Cfg.JobsBatch, TenantCap: w.Cfg.JobsTenantCap,
 		Lease: w.Cfg.JobsLease, OnFinish: finished}
@@ -104,7 +108,7 @@ func (w *Worker) Sweep(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	parked, err := w.Queue.ParkUnhandled(ctx, []string{uploads.Kind, server.ReadJob, server.CloneJob})
+	parked, err := w.Queue.ParkUnhandled(ctx, append(slices.Collect(maps.Keys(w.Core.JobHandlers())), uploads.Kind))
 	if n > 0 || parked > 0 {
 		slog.Info("jobs swept", "reaped", n, "no_handler", parked)
 	}

@@ -47,14 +47,13 @@ deploy: ## helm upgrade --install into the existing kind cluster (no build), the
 
 ACCESS_URL ?= http://localhost:8790
 
-access: ## The access service alone with the stub issuer on :8790 (ARGUS_ACCESS_DATABASE_URL: a Postgres, plain role)
-	@test -n "$${ARGUS_ACCESS_DATABASE_URL:-}" || { echo "set ARGUS_ACCESS_DATABASE_URL (e.g. postgres://argus_app:argus_app@localhost:5432/argus)"; exit 2; }
-	ARGUS_ENV=local ARGUS_ACCESS_BOOTSTRAP_OWNERS=$${ARGUS_ACCESS_BOOTSTRAP_OWNERS:-owner@example.org} go run ./cmd/argus-access serve
+access: ## The access service alone with the stub issuer on :8790 (in memory, or ARGUS_ACCESS_DATABASE_URL: a Postgres, plain role)
+	ARGUS_ENV=local ARGUS_ACCESS_DATABASE_URL=$${ARGUS_ACCESS_DATABASE_URL:-memory://} ARGUS_ACCESS_BOOTSTRAP_OWNERS=$${ARGUS_ACCESS_BOOTSTRAP_OWNERS:-owner@example.org} go run ./cmd/argus-access serve
 
 access-e2e: ## The access screens end to end in Chromium against ACCESS_URL (default http://localhost:8790; NODE_PATH reaches playwright)
 	ACCESS_URL=$(ACCESS_URL) node tests/ui/access.mjs
 
-test: ## Every Go test (ARGUS_TEST_DATABASE_URL, ARGUS_TEST_OS_URL and ARGUS_TEST_S3_BUCKET for those that need a service)
+test: ## Every Go test, in memory without a server (ARGUS_TEST_DATABASE_URL, ARGUS_TEST_OS_URL and ARGUS_TEST_S3_BUCKET for those that need a service)
 	go test ./...
 
 ui: ## argus-core's browser suites on argus-platform, Postgres and OpenSearch (SUITES="smoke graph" for some; needs Node + Playwright)

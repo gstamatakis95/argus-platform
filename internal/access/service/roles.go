@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"connectrpc.com/connect"
-	"github.com/jackc/pgx/v5"
 
 	accessv1 "github.com/gstamatakis95/argus-platform/gen/go/argus/access/v1"
 	"github.com/gstamatakis95/argus-platform/internal/access/policy"
@@ -28,8 +27,8 @@ func (s *Service) ListRoles(ctx context.Context, req *connect.Request[accessv1.L
 		out.Actions = append(out.Actions, &accessv1.Action{Id: a.ID, Label: a.Label, Description: a.Description,
 			Group: a.Group, WorkspaceOnly: a.WorkspaceOnly})
 	}
-	err = s.inTenant(ctx, c, tenant, "workspace.read", func(tx pgx.Tx) error {
-		usage, err := store.RoleUsage(ctx, tx, tenant)
+	err = s.inTenant(ctx, c, tenant, "workspace.read", func(tx store.Tx) error {
+		usage, err := tx.RoleUsage(ctx, tenant)
 		if err != nil {
 			return err
 		}
@@ -37,7 +36,7 @@ func (s *Service) ListRoles(ctx context.Context, req *connect.Request[accessv1.L
 			out.Roles = append(out.Roles, &accessv1.Role{Id: r.ID, Name: r.Name, Description: r.Description,
 				Actions: r.Actions, Builtin: true, Rank: int32(r.Rank), Usage: int32(usage[r.ID])})
 		}
-		custom, err := store.Roles(ctx, tx, tenant)
+		custom, err := tx.Roles(ctx, tenant)
 		for _, r := range custom {
 			out.Roles = append(out.Roles, &accessv1.Role{Id: r.ID, Name: r.Name, Description: r.Description,
 				Actions: r.Actions, Usage: int32(usage[r.ID])})
@@ -68,7 +67,7 @@ func roleInput(name string, actions []string) (string, []string, error) {
 }
 
 // holdsAll fails unless the caller holds every action on the whole workspace.
-func (s *Service) holdsAll(ctx context.Context, tx pgx.Tx, c caller, tenant string, actions []string) error {
+func (s *Service) holdsAll(ctx context.Context, tx store.Tx, c caller, tenant string, actions []string) error {
 	have, err := s.allowed(ctx, tx, c.Subject, c.Email, tenant, "", actions)
 	if err != nil {
 		return err
@@ -96,16 +95,16 @@ func (s *Service) CreateRole(ctx context.Context, req *connect.Request[accessv1.
 	tenant, id := req.Msg.GetTenant(), "custom-"+store.NewID()[:8]
 	out := &accessv1.Role{Id: id, Name: name, Description: strings.TrimSpace(req.Msg.GetDescription()),
 		Actions: actions}
-	err = s.inTenant(ctx, c, tenant, "roles.manage", func(tx pgx.Tx) error {
+	err = s.inTenant(ctx, c, tenant, "roles.manage", func(tx store.Tx) error {
 		if err := s.holdsAll(ctx, tx, c, tenant, actions); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO roles (tenant, id, name, description, actions) VALUES ($1, $2, $3, $4, $5)`,
-			tenant, id, name, out.Description, actions)
+		err := tx.CreateRole(ctx, tenant, store.Role{ID: id, Name: name, Description: out.Description,
+			Actions: actions})
 		if err != nil {
 			return err
 		}
-		return store.Audit(ctx, tx, tenant, store.AuditEvent{ActorID: c.Subject, Action: "role.created",
+		return tx.Audit(ctx, tenant, store.AuditEvent{ActorID: c.Subject, Action: "role.created",
 			TargetKind: "role", TargetID: id, Summary: "created the role " + name,
 			Details: details(map[string]any{"actions": actions})})
 	})
@@ -126,19 +125,19 @@ func (s *Service) UpdateRole(ctx context.Context, req *connect.Request[accessv1.
 	tenant, id := req.Msg.GetTenant(), req.Msg.GetId()
 	out := &accessv1.Role{Id: id, Name: name, Description: strings.TrimSpace(req.Msg.GetDescription()),
 		Actions: actions}
-	err = s.inTenant(ctx, c, tenant, "roles.manage", func(tx pgx.Tx) error {
+	err = s.inTenant(ctx, c, tenant, "roles.manage", func(tx store.Tx) error {
 		if err := s.holdsAll(ctx, tx, c, tenant, actions); err != nil {
 			return err
 		}
-		tag, err := tx.Exec(ctx, `UPDATE roles SET name = $3, description = $4, actions = $5
-			WHERE tenant = $1 AND id = $2`, tenant, id, name, out.Description, actions)
-		if err != nil || tag.RowsAffected() == 0 {
-			return orNotFound(err)
+		err := tx.UpdateRole(ctx, tenant, store.Role{ID: id, Name: name, Description: out.Description,
+			Actions: actions})
+		if err != nil {
+			return err
 		}
 		if err := recompile(ctx, tx, tenant, id, actions); err != nil {
 			return err
 		}
-		return store.Audit(ctx, tx, tenant, store.AuditEvent{ActorID: c.Subject, Action: "role.updated",
+		return tx.Audit(ctx, tenant, store.AuditEvent{ActorID: c.Subject, Action: "role.updated",
 			TargetKind: "role", TargetID: id, Summary: "changed the role " + name,
 			Details: details(map[string]any{"actions": actions})})
 	})
@@ -146,8 +145,8 @@ func (s *Service) UpdateRole(ctx context.Context, req *connect.Request[accessv1.
 }
 
 // recompile rewrites the policies of every grant of a role.
-func recompile(ctx context.Context, tx pgx.Tx, tenant, role string, actions []string) error {
-	grants, err := store.Grants(ctx, tx, tenant)
+func recompile(ctx context.Context, tx store.Tx, tenant, role string, actions []string) error {
+	grants, err := tx.Grants(ctx, tenant)
 	if err != nil {
 		return err
 	}
@@ -157,7 +156,7 @@ func recompile(ctx context.Context, tx pgx.Tx, tenant, role string, actions []st
 		}
 		g.Cedar = policy.Compile(policy.Grant{ID: g.ID, Tenant: tenant, SubjectKind: g.SubjectKind,
 			SubjectID: g.SubjectID, Role: role, Namespace: g.Namespace}, actions)
-		if _, err := store.PutGrant(ctx, tx, tenant, g); err != nil {
+		if _, err := tx.PutGrant(ctx, tenant, g); err != nil {
 			return err
 		}
 	}
@@ -172,19 +171,18 @@ func (s *Service) DeleteRole(ctx context.Context, req *connect.Request[accessv1.
 		return nil, err
 	}
 	tenant, id := req.Msg.GetTenant(), req.Msg.GetId()
-	err = s.inTenant(ctx, c, tenant, "roles.manage", func(tx pgx.Tx) error {
-		usage, err := store.RoleUsage(ctx, tx, tenant)
+	err = s.inTenant(ctx, c, tenant, "roles.manage", func(tx store.Tx) error {
+		usage, err := tx.RoleUsage(ctx, tenant)
 		if err != nil {
 			return err
 		}
 		if usage[id] > 0 {
 			return precondition("the role is still used by %d grants or invites", usage[id])
 		}
-		tag, err := tx.Exec(ctx, `DELETE FROM roles WHERE tenant = $1 AND id = $2`, tenant, id)
-		if err != nil || tag.RowsAffected() == 0 {
-			return orNotFound(err)
+		if err := tx.DeleteRole(ctx, tenant, id); err != nil {
+			return err
 		}
-		return store.Audit(ctx, tx, tenant, store.AuditEvent{ActorID: c.Subject, Action: "role.deleted",
+		return tx.Audit(ctx, tenant, store.AuditEvent{ActorID: c.Subject, Action: "role.deleted",
 			TargetKind: "role", TargetID: id, Summary: "deleted a custom role"})
 	})
 	return connect.NewResponse(&accessv1.DeleteRoleResponse{}), err
