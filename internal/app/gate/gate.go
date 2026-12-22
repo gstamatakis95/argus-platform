@@ -166,22 +166,18 @@ func FromEdge(r *http.Request) bool {
 	return c.edge && c.token == ""
 }
 
-// Scope is the tenant the gate verified and the namespace the request names: the platform's header, or core's own
-// rule (its header, the workbench's cookie or ?ns=).
+// Scope is the tenant the gate verified and the namespace the request names by core's rule: the x-argus-namespace
+// header, the workbench's cookie or ?ns=.
 func (g *Gate) Scope(r *http.Request) (scope.Scope, error) {
 	tenant := g.cfg.DefaultTenant
 	if c, ok := r.Context().Value(callerKey{}).(caller); ok {
 		tenant = c.tenant
 	}
-	ns := r.Header.Get(NamespaceHeader)
-	if ns == "" {
-		lab, err := server.LabScope(r)
-		if err != nil {
-			return scope.Scope{}, err
-		}
-		ns = lab.Namespace
+	named, err := server.LabScope(r)
+	if err != nil {
+		return scope.Scope{}, err
 	}
-	return scope.New(tenant, ns)
+	return scope.New(tenant, named.Namespace)
 }
 
 // Allow asks whether the caller of the context may act in a scope: a machine may act in the tenant it was given, a
