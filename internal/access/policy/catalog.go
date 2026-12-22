@@ -33,6 +33,12 @@ const (
 	RoleViewer   = "viewer"
 )
 
+// The right to suggest facts, and the right that includes it.
+const (
+	Suggest = "facts.suggest"
+	Edit    = "ontology.edit"
+)
+
 // Actions is the catalogue, in the order the Roles screen shows it.
 var Actions = []Action{
 	{ID: "workspace.read", Label: "Open the workspace", Group: "Knowledge",
@@ -41,6 +47,9 @@ var Actions = []Action{
 		Description: "Browse the ontology, entities, facts, sources and their history"},
 	{ID: "ask.query", Label: "Ask the graph", Group: "Knowledge",
 		Description: "Ask questions and run searches (may use the workspace's model key)"},
+	{ID: Suggest, Label: "Suggest facts", Group: "Knowledge",
+		Description: "Send facts and reports of wrong answers for a person to accept, without changing the graph. " +
+			"Whoever may edit the ontology has this too"},
 	{ID: "export.run", Label: "Export", Group: "Knowledge",
 		Description: "Download OWL, SHACL and JSON exports"},
 	{ID: "review.decide", Label: "Review", Group: "Curation",

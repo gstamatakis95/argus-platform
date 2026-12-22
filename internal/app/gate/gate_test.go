@@ -178,3 +178,31 @@ func TestActionFor(t *testing.T) {
 		}
 	}
 }
+
+// TestAgentsMaySuggestWithoutEditing checks who reaches the agent tools: whoever may edit, and whoever may read, ask
+// and suggest. The right to suggest opens nothing else.
+func TestAgentsMaySuggestWithoutEditing(t *testing.T) {
+	who := []string{EdgeHeader, "edge", PersonHeader, "jwt"}
+	for _, c := range []struct {
+		allow []string
+		path  string
+		code  int
+	}{
+		{[]string{"ontology.edit"}, "/mcp", 200},
+		{agentRights, "/mcp", 200},
+		{agentRights, "/ontology", 403},
+		{agentRights, "/review/suggestions/sug_1/decision", 403},
+		{agentRights, "/mcpx", 403},
+		{[]string{"facts.suggest"}, "/mcp", 403},
+		{[]string{"ontology.read", "ask.query"}, "/mcp", 403},
+	} {
+		if code, got := send(guarded(&fake{allow: c.allow}), "POST", c.path, who...); code != c.code {
+			t.Errorf("%v on %s: %d %s", c.allow, c.path, code, got)
+		}
+	}
+	for _, a := range agentRights {
+		if _, ok := policy.ActionByID(a); !ok {
+			t.Errorf("%s is not a right people can be given", a)
+		}
+	}
+}

@@ -31,6 +31,22 @@ type Engine interface {
 	Decide(ctx context.Context, r Request) (policy.Decision, error)
 }
 
+// Including answers like the engine it wraps, and also allows what a wider right includes: whoever may edit the
+// ontology may suggest facts. Roles made before there was a right to suggest keep working without a change.
+type Including struct {
+	Engine
+}
+
+// Decide asks for the action itself, and when that is refused for the right that includes it.
+func (i Including) Decide(ctx context.Context, r Request) (policy.Decision, error) {
+	d, err := i.Engine.Decide(ctx, r)
+	if err != nil || d.Allowed || r.Action != policy.Suggest {
+		return d, err
+	}
+	r.Action = policy.Edit
+	return i.Engine.Decide(ctx, r)
+}
+
 // Local evaluates with cedar-go.
 type Local struct{}
 

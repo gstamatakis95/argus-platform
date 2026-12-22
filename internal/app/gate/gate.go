@@ -130,13 +130,30 @@ func (g *Gate) Wrap(next http.Handler) http.Handler {
 				Answer(w, http.StatusBadRequest, map[string]string{"detail": err.Error()})
 				return
 			}
-			if err := g.Allow(r.Context(), s, ActionFor(r.Method, r.URL.Path)); err != nil {
+			if err := g.admit(r, s); err != nil {
 				RefuseError(w, err)
 				return
 			}
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// admit asks whether the person a request is made for may make it. The agent tools open to whoever may edit, and to
+// whoever holds all of agentRights.
+func (g *Gate) admit(r *http.Request, s scope.Scope) error {
+	need := ActionFor(r.Method, r.URL.Path)
+	err := g.Allow(r.Context(), s, need)
+	var no *Denied
+	if need != access.OntologyEdit || !agentRoute(r.URL.Path) || !errors.As(err, &no) {
+		return err
+	}
+	for _, a := range agentRights {
+		if err := g.Allow(r.Context(), s, a); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // identify checks the credentials and says who is calling.

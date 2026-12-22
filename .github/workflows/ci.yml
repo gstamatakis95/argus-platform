@@ -3,7 +3,7 @@
 #   go        the platform and the access service: generated code is current, vet, lint (tools/gostyle too), tests on
 #             Postgres (as a plain role, so row-level security applies), OpenSearch and SeaweedFS (S3), and the access
 #             screens end to end in Chromium against the real binary with the stub issuer (docs/access.md).
-#   ui        the 12 browser suites of the pinned argus-core against argus-platform on Postgres + OpenSearch.
+#   ui        the 13 browser suites of the pinned argus-core against argus-platform on Postgres + OpenSearch.
 #   stack     `make up` on kind end to end (images, chart, edge in workerd) and the smoke test through the edge.
 #   edge      the Cloudflare Worker in edge/: typecheck, lint, tests in workerd, dry-run bundle.
 #   docs      diagrams are current, no dead links, no semicolons or em dashes in the docs (make diagrams).
@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suites: [alerts ask graph smoke, knowledge learning reasoner standards uploads, team temporal timeline]
+        suites: [alerts ask graph smoke suggestions, knowledge learning reasoner standards uploads, team temporal timeline]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:

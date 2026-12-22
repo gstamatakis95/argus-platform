@@ -23,6 +23,15 @@ var rules = []rule{
 	{"/settings", "workspace.read", "settings.manage"},
 }
 
+// agentRights are what an agent needs together to use the tools over MCP when it may not edit: it looks things up,
+// asks, and suggests. Every tool is covered by one of them.
+var agentRights = []string{"ontology.read", "ask.query", "facts.suggest"}
+
+// agentRoute tells whether a request goes to the agent tools.
+func agentRoute(path string) bool {
+	return path == "/mcp" || strings.HasPrefix(path, "/mcp/")
+}
+
 // ActionFor is the right a request needs.
 func ActionFor(method, path string) string {
 	write := method != http.MethodGet && method != http.MethodHead && method != http.MethodOptions

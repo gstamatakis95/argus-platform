@@ -17,6 +17,7 @@ A role is given to a **person** or to a **team**, on the **whole workspace** or 
 | | Viewer | Reviewer | Editor | Admin | Owner |
 | --- | :-: | :-: | :-: | :-: | :-: |
 | Read, ask, export | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Suggest facts for others to accept | | | ✓ | ✓ | ✓ |
 | Accept and reject facts | | ✓ | ✓ | ✓ | ✓ |
 | Edit, add and delete sources | | | ✓ | ✓ | ✓ |
 | Change settings | | | | ✓ | ✓ |
@@ -24,6 +25,8 @@ A role is given to a **person** or to a **team**, on the **whole workspace** or 
 | Delete the workspace | | | | | ✓ |
 
 You can also make your own role from the same list of actions.
+
+**A role for an agent.** Make a role with **Read the graph**, **Ask the graph** and **Suggest facts**. An agent with it can use all the agent tools over MCP. It can suggest a fact or report a wrong answer, but a person still accepts or rejects it, and the agent cannot change anything itself.
 
 These rules always hold:
 
