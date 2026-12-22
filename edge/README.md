@@ -2,7 +2,6 @@
 
 One Cloudflare Worker (TypeScript, wrangler 4) with three jobs. Where it sits in the whole service is in the [overview](../docs/overview.md).
 
-
 1. **Gateway.** Serves the workbench UI as Workers static assets and proxies everything else to the origin,
    adding a request id, W3C and Datadog trace headers, bearer auth on writes, a per-IP rate limit, the edge
    signature `x-argus-edge-auth`, and an edge cache for immutable past reads (`tx_at`/`as_of` in the past).

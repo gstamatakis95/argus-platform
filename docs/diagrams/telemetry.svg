@@ -36,9 +36,8 @@ text{font-family:"Argus Sans",system-ui,sans-serif;fill:var(--ink)}
 <text class="strong" x="66" y="269">AWS and Cloudflare</text>
 <text class="body" x="230" y="269">their own health numbers</text>
 <rect class="box store" x="640" y="60" width="290" height="90" rx="8"/>
-<text class="strong" x="654" y="89.5">Datadog</text>
-<text class="body" x="654" y="111.5">three dashboards, monitors, one place to</text>
-<text class="body" x="654" y="130.5">look</text>
+<text class="strong" x="654" y="99">Datadog</text>
+<text class="body" x="654" y="121">seven dashboards, alerts, one place to look</text>
 <rect class="box plain" x="640" y="210" width="290" height="90" rx="8"/>
 <text class="strong" x="654" y="239.5">Not in our own numbers</text>
 <text class="body" x="654" y="261.5">prompts, answers, questions, names or</text>
