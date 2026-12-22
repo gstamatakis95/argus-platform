@@ -17,6 +17,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -413,5 +414,61 @@ func TestWaitAndCheck(t *testing.T) {
 	}
 	if !free && (err != nil || !strings.Contains(out.String(), `"bucket": "ok"`)) {
 		t.Fatalf("check: %v %s", err, out.String())
+	}
+}
+
+// watch is a rule that notes every new thing.
+const watch = `document: { dsl: '1.1.0', namespace: default, name: new-things, version: '1.0.0' }
+schedule: { on: { one: { with: { type: argus.entity.added } } } }
+input: { from: '${ .[0] }' }
+do:
+  - note:
+      call: log:1.0.0@default
+      with: { text: '${ .subject.name }' }
+`
+
+// TestRulesRunOnTheQueue publishes a rule, adds a thing, and finds its finished run. Who may only read sees the run
+// and changes nothing.
+func TestRulesRunOnTheQueue(t *testing.T) {
+	p := launch(t)
+	const at = "/ui/automations"
+	if code, got := p.as("bob", "POST", at+"/rules", map[string]any{"source": watch}); code != http.StatusForbidden {
+		t.Fatalf("bob may only read but wrote a rule: %d %v", code, got)
+	}
+	code, got := p.as("ada", "POST", at+"/rules", map[string]any{"source": watch})
+	rule, _ := got["id"].(string)
+	if code >= 300 || rule == "" {
+		t.Fatalf("save %d %v", code, got)
+	}
+	if code, got = p.as("ada", "POST", at+"/rules/"+rule+"/publish", map[string]any{"rev": got["rev"]}); code >= 300 {
+		t.Fatalf("publish %d %v", code, got)
+	}
+	ops := map[string]any{"ops": []map[string]any{{"op": "add_class", "id": "cls_service", "label": "service"}}}
+	if code, got = p.as("ada", "POST", "/ontology/ops", ops); code >= 300 {
+		t.Fatalf("add a class %d %v", code, got)
+	}
+	thing := map[string]any{"name": "Billing", "class_id": "cls_service"}
+	if code, got = p.as("ada", "POST", "/ui/entities", thing); code >= 300 {
+		t.Fatalf("add a thing %d %v", code, got)
+	}
+	var runs []any
+	done := func() bool {
+		p.drain()
+		code, got = p.as("bob", "GET", at+"/runs", nil)
+		runs, _ = got["items"].([]any)
+		if code != http.StatusOK || len(runs) != 1 {
+			return false
+		}
+		m, _ := runs[0].(map[string]any)
+		return m["state"] == "finished"
+	}
+	for end := time.Now().Add(10 * time.Second); !done(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("runs %d %v", code, got)
+		}
+	}
+	code, got = p.call("GET", at+"/runs", nil, "authorization", "Bearer tok")
+	if runs, _ = got["items"].([]any); code != http.StatusOK || len(runs) != 0 {
+		t.Fatalf("another workspace sees the runs: %d %v", code, got)
 	}
 }

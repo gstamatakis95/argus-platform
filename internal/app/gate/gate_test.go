@@ -165,12 +165,17 @@ func TestActionFor(t *testing.T) {
 		{"POST", "/temporal/sparql", "ontology.read"},
 		{"POST", "/platform/uploads", "sources.upload"}, {"DELETE", "/ui/sources/42", "sources.delete"},
 		{"GET", "/export/owl", "export.run"}, {"PUT", "/settings/namespace", "settings.manage"},
+		{"GET", "/ui/automations/runs", "ontology.read"}, {"POST", "/ui/automations/rules/r1/publish", "rules.manage"},
+		{"DELETE", "/ui/automations/rules/sources", "rules.manage"},
+		{"PUT", "/ui/automations/connections/ask", "settings.manage"},
+		{"DELETE", "/ui/automations/connections/source", "settings.manage"},
 		{"POST", "/mcp", "ontology.edit"}} {
 		if got := ActionFor(c[0], c[1]); got != c[2] {
 			t.Errorf("%s %s needs %s, want %s", c[0], c[1], got, c[2])
 		}
 	}
-	for _, r := range rules {
+	for _, r := range append(rules, rule{automations, automationRight("", false), automationRight("", true)},
+		rule{automations, automationRight("/connections", true), automationRight("/connections", false)}) {
 		for _, a := range []string{r.read, r.write} {
 			if !slices.ContainsFunc(policy.Actions, func(x policy.Action) bool { return x.ID == a }) {
 				t.Errorf("%s is not a right people can be given", a)

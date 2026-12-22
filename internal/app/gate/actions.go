@@ -31,10 +31,29 @@ func agentRoute(path string) bool {
 	return path == "/mcp" || strings.HasPrefix(path, "/mcp/")
 }
 
+// automations is where rules on graph changes live. What follows it is named by people, so it is looked at first.
+const automations = "/ui/automations"
+
+// automationRight is the right a request below automations needs. Connections hold keys and decide where the graph's
+// knowledge may go, so they need the right to manage settings.
+func automationRight(below string, write bool) string {
+	switch {
+	case !write:
+		return "ontology.read"
+	case strings.HasPrefix(below, "/connections"):
+		return "settings.manage"
+	default:
+		return "rules.manage"
+	}
+}
+
 // ActionFor is the right a request needs.
 func ActionFor(method, path string) string {
 	write := method != http.MethodGet && method != http.MethodHead && method != http.MethodOptions
 	path = strings.ToLower(path)
+	if below, ok := strings.CutPrefix(path, automations); ok {
+		return automationRight(below, write)
+	}
 	if method == http.MethodDelete && strings.Contains(path, "/source") {
 		return "sources.delete"
 	}

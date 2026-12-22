@@ -133,6 +133,21 @@
           ]
         }
       },
+      "rules.manage": {
+        "appliesTo": {
+          "context": {
+            "attributes": {},
+            "type": "Record"
+          },
+          "principalTypes": [
+            "User"
+          ],
+          "resourceTypes": [
+            "Workspace",
+            "Namespace"
+          ]
+        }
+      },
       "settings.manage": {
         "appliesTo": {
           "context": {

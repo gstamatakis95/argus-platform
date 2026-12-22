@@ -33,10 +33,11 @@ const (
 	RoleViewer   = "viewer"
 )
 
-// The right to suggest facts, and the right that includes it.
+// The right to suggest facts, the right that includes it, and the right to write rules on graph changes.
 const (
 	Suggest = "facts.suggest"
 	Edit    = "ontology.edit"
+	Rules   = "rules.manage"
 )
 
 // Actions is the catalogue, in the order the Roles screen shows it.
@@ -60,8 +61,11 @@ var Actions = []Action{
 		Description: "Upload documents and transcripts for extraction"},
 	{ID: "sources.delete", Label: "Delete sources", Group: "Curation",
 		Description: "Delete a source and everything derived from it"},
+	{ID: Rules, Label: "Manage automations", Group: "Curation",
+		Description: "Write, publish and pause rules that send messages, ask models or start agents when the graph " +
+			"changes, and answer their questions"},
 	{ID: "settings.manage", Label: "Manage settings", Group: "Administration",
-		Description: "Model keys, spend limits, namespace configuration"},
+		Description: "Model keys, spend limits, namespace configuration, and the places that automations may reach"},
 	{ID: "members.manage", Label: "Manage people", Group: "Administration", WorkspaceOnly: true,
 		Description: "Invite people, change their roles, manage teams and namespace access"},
 	{ID: "roles.manage", Label: "Manage roles", Group: "Administration", WorkspaceOnly: true,
@@ -76,7 +80,7 @@ var Actions = []Action{
 var (
 	viewer   = []string{"workspace.read", "ontology.read", "ask.query", "export.run"}
 	reviewer = append(slices.Clone(viewer), "review.decide")
-	editor   = append(slices.Clone(reviewer), "ontology.edit", "sources.upload", "sources.delete")
+	editor   = append(slices.Clone(reviewer), "ontology.edit", "sources.upload", "sources.delete", Rules)
 	admin    = append(slices.Clone(editor), "settings.manage", "members.manage", "roles.manage", "audit.read")
 	owner    = append(slices.Clone(admin), "workspace.delete")
 )
@@ -88,7 +92,7 @@ var Builtins = []Role{
 	{ID: RoleAdmin, Name: "Admin", Builtin: true, Rank: 4, Actions: admin,
 		Description: "Everything but deleting the workspace: people, roles, settings and all knowledge work"},
 	{ID: RoleEditor, Name: "Editor", Builtin: true, Rank: 3, Actions: editor,
-		Description: "Add sources, edit the ontology and review"},
+		Description: "Add sources, edit the ontology, review and write automations"},
 	{ID: RoleReviewer, Name: "Reviewer", Builtin: true, Rank: 2, Actions: reviewer,
 		Description: "Review the agents' output and read everything"},
 	{ID: RoleViewer, Name: "Viewer", Builtin: true, Rank: 1, Actions: viewer,
