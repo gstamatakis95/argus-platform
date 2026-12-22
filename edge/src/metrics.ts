@@ -53,7 +53,7 @@ async function send(env: Env, series: Series[], log: Logger): Promise<void> {
 
 /**
  * Counts one refused request by route kind (`mcp`, `access`, `proxy`, `write`), never by path. What it returns must be
- * kept alive with waitUntil.
+ * kept alive with waitUntil. A timer whose window a later request has already sent does nothing.
  */
 export function countRateLimited(env: Env, route: string, log: Logger, now = Date.now()): Promise<void> | null {
 	if (!env.DD_API_KEY) return null;
@@ -62,7 +62,10 @@ export function countRateLimited(env: Env, route: string, log: Logger, now = Dat
 	if (left <= 0) return flush(env, log, now);
 	if (waiting) return null;
 	waiting = true;
-	return new Promise<void>((resolve) => setTimeout(resolve, left)).then(() => flush(env, log, now + left));
+	const window = lastFlush;
+	return new Promise<void>((resolve) => setTimeout(resolve, left)).then(() =>
+		window === lastFlush ? flush(env, log, now + left) : undefined,
+	);
 }
 
 /** Sends what was gathered since the last time. */

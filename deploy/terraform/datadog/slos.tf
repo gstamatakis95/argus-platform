@@ -1,6 +1,7 @@
 # The promises (SLOs): what users should be able to count on, over 30 days and, for a faster view, 7 days. Each gets an
 # alert when the allowed failures are being used up fast: 14.4 times too fast spends a 30 day budget in about 2 days.
-# A promise of 95% gets burn = 6, because 14.4 times its 5% would need 72% of all requests to be slow.
+# A promise of 95% gets burn = 6, because 14.4 times its 5% would need 72% of all requests to be slow. It
+# is measured over 6 hours, as Datadog advises for that speed, so one slow answer in a quiet hour alerts nobody.
 #
 # good over total counts events. slice is for a number that is sampled: every five minutes is either fine or not. Datadog
 # counts five minutes without data as fine, so a silent relay is the job of the monitor relay-lag.
@@ -124,7 +125,9 @@ resource "datadog_monitor" "slo_burn" {
   name = "${each.value.name}: being broken fast"
   type = "slo alert"
   query = join("", [
-    "burn_rate(\"${each.value.id}\").over(\"30d\").long_window(\"1h\").short_window(\"5m\") > ${local.slo_burn[each.key]}",
+    "burn_rate(\"${each.value.id}\").over(\"30d\")",
+    ".long_window(\"${local.slo_burn[each.key] < 14 ? "6h" : "1h"}\")",
+    ".short_window(\"${local.slo_burn[each.key] < 14 ? "30m" : "5m"}\") > ${local.slo_burn[each.key]}",
   ])
   message = join("", [
     "{{#is_alert}}At this rate the 30 day allowance is gone in ${floor(30 / local.slo_burn[each.key])} days.{{/is_alert}}",

@@ -47,6 +47,20 @@ describe("edge metrics", () => {
 		});
 	});
 
+	it("leaves a new window alone when a request was faster than the timer", async () => {
+		vi.useFakeTimers();
+		await countRateLimited(env, "mcp", log, 100_000);
+		const late = countRateLimited(env, "mcp", log, 109_000);
+		await countRateLimited(env, "mcp", log, 110_000);
+		const next = countRateLimited(env, "mcp", log, 110_100);
+		await vi.advanceTimersByTimeAsync(1_000);
+		await late;
+		expect(bodies).toHaveLength(2);
+		await vi.advanceTimersByTimeAsync(9_000);
+		await next;
+		expect(bodies.map((b) => b.series[0]?.points[0]?.value)).toEqual([1, 2, 1]);
+	});
+
 	it("reports the tap's age, and nothing before the first event", async () => {
 		await gaugeTapAge(env, null, log);
 		await gaugeTapAge(env, 42, log);
