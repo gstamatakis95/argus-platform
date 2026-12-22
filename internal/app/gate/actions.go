@@ -10,7 +10,7 @@ import (
 // rule says what reading and writing under a path need.
 type rule struct{ part, read, write string }
 
-// rules are tried in order; the first whose part is in the path decides.
+// rules are tried in order. The first whose part is in the path decides.
 var rules = []rule{
 	{"/ask", "ask.query", "ask.query"},
 	{"/search", "ontology.read", "ask.query"},

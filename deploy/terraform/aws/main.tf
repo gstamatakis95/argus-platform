@@ -2,7 +2,7 @@
 # OpenSearch Service, the OpenSearch snapshot bucket, empty Secrets Manager entries, CloudTrail and IAM Access
 # Analyzer. Applied only from the GitHub environment `dev` (tools/tf.sh refuses elsewhere).
 #
-#   network.tf     VPC, public subnets (the node; no NAT), private subnets (data), VPC endpoints, security groups
+#   network.tf     VPC, public subnets (the node, no NAT), private subnets (data), VPC endpoints, security groups
 #   database.tf    RDS for PostgreSQL 17 with the Datadog DBM parameter group
 #   search.tf      OpenSearch Service domain, its snapshot bucket and snapshot role
 #   node.tf        the k3s node (EC2 t4g.medium), its instance role and user data

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The local Argus stack on kind, end to end and with no cloud account (docs/overview.md).
 #
-#   deploy/local/up.sh [all|tools|cluster|images|kind-load|deploy|smoke]   (default: all; `make up`)
+#   deploy/local/up.sh [all|tools|cluster|images|kind-load|deploy|smoke]   (default: all, `make up`)
 #
 # all = tools, cluster (create if missing), images (build all three), kind-load, deploy (secret, optional Datadog Agent,
 # helm upgrade --install, wait), smoke. The edge Worker is then on http://localhost:8787.
@@ -11,7 +11,7 @@
 #   ARGUS_WIKI_CONTACT    optional contact for the Wikimedia User-Agent (stored in the local secret)
 #   ANTHROPIC_API_KEY     optional, stored in the local secret (for --set config.ARGUS_BACKEND=llm)
 #   ARGUS_BUILD_CA        a CA bundle for image builds behind a TLS-intercepting proxy (passed as a build secret, never
-#                         stored in an image); defaults to ~/.ccr/ca-bundle.crt when that file exists
+#                         stored in an image), defaults to ~/.ccr/ca-bundle.crt when that file exists
 #   ARGUS_HELM_ARGS       extra arguments for helm upgrade (e.g. "--set worker.replicas=0")
 #   ARGUS_SKIP_SMOKE=1    do not run smoke.sh at the end of `all`
 # shellcheck source=deploy/local/lib.sh source-path=SCRIPTDIR
@@ -50,7 +50,7 @@ PATCH
   kubectl --context "kind-$CLUSTER" get ns "$NAMESPACE" >/dev/null 2>&1 || kubectl --context "kind-$CLUSTER" create ns "$NAMESPACE"
 }
 
-# docker build with the proxy and CA of this machine, if any. Prints nothing; the tag is content-addressed.
+# docker build with the proxy and CA of this machine, if any. Prints nothing. The tag is content-addressed.
 build_one() {
   local name="$1" dockerfile="$2" image
   shift 2

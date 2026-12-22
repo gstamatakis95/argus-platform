@@ -59,7 +59,7 @@ jobs:
 
   stack:
     # `make up` end to end on a kind cluster: all images built, Postgres, OpenSearch, SeaweedFS, the app, relay, worker,
-    # migrate Job and the edge Worker under workerd; then deploy/local/smoke.sh through the edge on localhost:8787.
+    # migrate Job and the edge Worker under workerd, then deploy/local/smoke.sh through the edge on localhost:8787.
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -167,5 +167,5 @@ jobs:
         run: go run ./tools/diagrams -check
         env: {GOTOOLCHAIN: auto}
       - name: Wording and links
-        run: go run github.com/gstamatakis95/argus-core/tools/prose docs README.md AGENTS.md edge/README.md deploy/terraform/README.md deploy/terraform/*/README.md
+        run: go run github.com/gstamatakis95/argus-core/tools/prose .
         env: {GOTOOLCHAIN: auto}

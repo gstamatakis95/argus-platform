@@ -37,7 +37,7 @@ var version = "dev"
 
 const usage = "usage: argus-platform serve|relay|worker|migrate|mcp|jobs|demo|wait|check|version"
 
-// command is one subcommand; service names its process in Datadog, and is empty for commands that send nothing.
+// command is one subcommand, service names its process in Datadog, and is empty for commands that send nothing.
 type command struct {
 	service string
 	run     func(ctx context.Context, cfg config.Config, args []string, out io.Writer) error
@@ -95,7 +95,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	return c.run(ctx, cfg, args[1:], out)
 }
 
-// logs writes JSON lines to standard error until a telemetry sink takes over; standard output belongs to the
+// logs writes JSON lines to standard error until a telemetry sink takes over. Standard output belongs to the
 // commands that answer on it.
 func logs(name string) (slog.Level, error) {
 	var level slog.Level

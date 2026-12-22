@@ -3,7 +3,7 @@
 # Argus needs no zone.
 #
 # The tunnel is remotely managed (config_src = "cloudflare"). Its token, which cloudflared runs with, is read from the
-# data source below and written to Secrets Manager by secrets.tf; it is also an output (sensitive). The ingress rule is
+# data source below and written to Secrets Manager by secrets.tf. It is also an output (sensitive). The ingress rule is
 # a catch-all to the node's local service: Workers VPC does not use it (routing is the VPC service's), but a public
 # hostname added later would. The VPC service (cloudflare_connectivity_directory_service, "VPC Services" in the
 # Workers VPC docs) is what the Worker binds to: wrangler.jsonc `vpc_services: [{ binding, service_id }]` with the

@@ -45,7 +45,7 @@ func newDogstatsd(s settings) (dogstatsd, error) {
 // types are the letters DogStatsD has for the kinds of the catalogue.
 var types = map[string]string{"count": "c", "gauge": "g", "histogram": "d"}
 
-// add sends a value; one that nobody receives is lost.
+// add sends a value. One that nobody receives is lost.
 func (d dogstatsd) add(name, kind string, value float64, tags []string) {
 	_, _ = fmt.Fprintf(d.c, "%s:%s|%s|#%s\n", name, strconv.FormatFloat(value, 'f', -1, 64), types[kind],
 		strings.Join(append(tags, d.base...), ","))
@@ -126,7 +126,7 @@ func (a *api) point(k series, value any) point {
 	return point{Metric: k.name, Points: [][2]any{{time.Now().Unix(), value}}, Tags: tags}
 }
 
-// flush sends what was gathered; what cannot be sent is lost.
+// flush sends what was gathered. What cannot be sent is lost.
 func (a *api) flush() {
 	a.mu.Lock()
 	counts, gauges, dists := a.counts, a.gauges, a.dists

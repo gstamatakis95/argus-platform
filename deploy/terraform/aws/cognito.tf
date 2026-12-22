@@ -1,14 +1,14 @@
 # Sign-in (docs/access.md): a Cognito user pool that federates Google and nothing else. People never get a Cognito
 # password: self-service sign-up is off, the app client offers only the Google identity provider, and its only flow
 # is the authorization code flow with PKCE from the browser (a public client, no secret). The access service checks
-# the ID token's issuer, audience and email_verified; who may do what is decided by Verified Permissions
+# the ID token's issuer, audience and email_verified. Who may do what is decided by Verified Permissions
 # (verified_permissions.tf), never by Cognito groups.
 #
 # Tier Lite: the first 10,000 monthly active users are free, and Lite costs least above that. Threat protection
 # ("advanced security") needs the Plus tier, so it is off. The classic hosted UI (managed_login_version 1) is enough:
 # the app sends people straight to Google with identity_provider=Google, so Cognito's own page is never shown.
 #
-# The Google OAuth client is made by hand once in the Google Cloud console (README, "Google sign-in"); its client id
+# The Google OAuth client is made by hand once in the Google Cloud console (README, "Google sign-in"). Its client id
 # and secret come from the 1Password item google/oauth-argus: google_client_id in the repository variable
 # TFVARS_AWS, google_client_secret in the GitHub secret TFVARS_AWS (the private tfvars of terraform.yml). Without
 # them the pool has no identity provider and nobody can sign in: it fails closed. The secret ends up in this
@@ -43,7 +43,7 @@ resource "aws_cognito_user_pool" "main" {
     }
   }
 
-  # Cognito still asks for a policy; nobody has a password, so it only guards an administrator's mistake.
+  # Cognito still asks for a policy. Nobody has a password, so it only guards an administrator's mistake.
   password_policy {
     minimum_length                   = 32
     require_lowercase                = true

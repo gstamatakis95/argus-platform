@@ -53,7 +53,7 @@ func (s *Service) Grant(ctx context.Context, req *connect.Request[accessv1.Grant
 	m := req.Msg
 	sub := m.GetSubject()
 	if m.GetNamespace() == "" {
-		return nil, invalid("name a namespace; workspace roles are changed on the member")
+		return nil, invalid("name a namespace, workspace roles are changed on the member")
 	}
 	if sub.GetKind() != policy.SubjectUser && sub.GetKind() != policy.SubjectTeam {
 		return nil, invalid("a grant is for a user or a team")

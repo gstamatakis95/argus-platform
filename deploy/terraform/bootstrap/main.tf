@@ -8,7 +8,7 @@
 #   budget.tf    the monthly AWS Budget alert
 #
 # Nothing here holds a secret. Account ids, the repository, the e-mail address and the budget come from
-# terraform.tfvars (git-ignored); terraform.tfvars.example shows the shape.
+# terraform.tfvars (git-ignored), terraform.tfvars.example shows the shape.
 
 provider "aws" {
   region              = var.aws_region

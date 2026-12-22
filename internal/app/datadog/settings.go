@@ -2,8 +2,8 @@
 //
 // It sends traces (requests, SQL, runs, searches, answers) with runtime metrics and the profiler, LLM Observability
 // (runs and answers are workflows, searches are retrievals, model calls sit under them), the argus.* metrics and JSON
-// logs that carry the trace. ARGUS_DD_MODE says how: agent sends everything through a Datadog Agent; agentless sends
-// metrics, logs and LLM Observability straight to Datadog with DD_API_KEY, without traces and profiles; auto picks
+// logs that carry the trace. ARGUS_DD_MODE says how: agent sends everything through a Datadog Agent, agentless sends
+// metrics, logs and LLM Observability straight to Datadog with DD_API_KEY, without traces and profiles, auto picks
 // agentless when there is a key and no Agent address. Keys come from the environment only.
 package datadog
 
@@ -55,7 +55,7 @@ func mode() string {
 	return agent
 }
 
-// load reads the settings; service and version name the process when DD_SERVICE and DD_VERSION do not.
+// load reads the settings, service and version name the process when DD_SERVICE and DD_VERSION do not.
 func load(service, version string) (settings, error) {
 	s := settings{mode: mode(), site: text("DD_SITE", "datadoghq.eu"), key: text("DD_API_KEY", ""),
 		env: text("DD_ENV", text("ARGUS_ENV", "local")), service: text("DD_SERVICE", service),

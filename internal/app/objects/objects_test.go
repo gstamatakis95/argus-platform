@@ -58,7 +58,7 @@ func post(t *testing.T, p Post, data string) int {
 	return res.StatusCode
 }
 
-// TestPresignedForm sends a file as a browser does; the bucket refuses one that is too large.
+// TestPresignedForm sends a file as a browser does. The bucket refuses one that is too large.
 func TestPresignedForm(t *testing.T) {
 	bucket, ctx := os.Getenv("ARGUS_TEST_S3_BUCKET"), context.Background()
 	if bucket == "" {

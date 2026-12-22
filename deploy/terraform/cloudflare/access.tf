@@ -1,14 +1,14 @@
 # Cloudflare Access in front of the admin and reviewer routes of the edge Worker's hostname (docs/hosting.md). The
 # hostname is the free <worker>.<subdomain>.workers.dev (docs/hosting.md: no domain for now). Access protects workers.dev
 # hostnames with a self-hosted application on that hostname (argus ran this setup on its staging and production
-# Workers in 2026); it protects the URL before the first deploy, as it is hostname based.
+# Workers in 2026). It protects the URL before the first deploy, as it is hostname based.
 #
 # Applications are path scoped: everything else on the host stays public, and the app itself still checks the
 # Cf-Access-Jwt-Assertion of these paths (team domain and audience are outputs). Who gets in:
 #   * admin paths: members of this Cloudflare account, plus access_admin_emails
 #   * reviewer paths: the same, plus access_reviewer_emails
 #   * machines (Synthetics, smoke tests): the service token argus-<env>-clients (headers CF-Access-Client-Id and
-#     CF-Access-Client-Secret); its secret is in this state and a sensitive output
+#     CF-Access-Client-Secret). Its secret is in this state and a sensitive output
 # E-mail addresses come from terraform.tfvars or TF_VAR_*, never a committed file.
 
 locals {

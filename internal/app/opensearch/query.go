@@ -158,7 +158,7 @@ func lexical(q search.Query, flt []obj, fields []string) obj {
 		"sort": []any{"_score", obj{"id": "asc"}}}
 }
 
-// nearest ranks by the cosine of the vectors; the filters apply during the search, so size results come back when
+// nearest ranks by the cosine of the vectors. The filters apply during the search, so size results come back when
 // there are that many.
 func nearest(q search.Query, flt []obj, fields []string) obj {
 	k := min(max(q.Size*4, 100), 10000)

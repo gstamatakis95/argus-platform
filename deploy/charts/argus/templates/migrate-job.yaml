@@ -9,7 +9,7 @@ metadata:
   annotations:
     helm.sh/hook: post-install,post-upgrade
     helm.sh/hook-weight: "0"
-    # Keep the last run (for `kubectl logs job/<release>-migrate`); replace it on the next upgrade.
+    # Keep the last run (for `kubectl logs job/<release>-migrate`), replace it on the next upgrade.
     helm.sh/hook-delete-policy: before-hook-creation
 spec:
   backoffLimit: {{ .Values.migrate.backoffLimit }}

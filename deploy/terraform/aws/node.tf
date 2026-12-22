@@ -124,7 +124,7 @@ resource "aws_instance" "node" {
   vpc_security_group_ids = [aws_security_group.node.id]
   iam_instance_profile   = aws_iam_instance_profile.node.name
 
-  # A public IPv4 for outbound traffic only (no NAT gateway); the security group admits nothing inbound.
+  # A public IPv4 for outbound traffic only (no NAT gateway). The security group admits nothing inbound.
   associate_public_ip_address = true
 
   metadata_options {
@@ -153,7 +153,7 @@ resource "aws_instance" "node" {
   tags = { Name = "${local.name}-k3s" }
 
   lifecycle {
-    # A newer AMI must not replace the running node on every plan; replace it deliberately (-replace).
+    # A newer AMI must not replace the running node on every plan, replace it deliberately (-replace).
     ignore_changes = [ami, user_data]
 
     precondition {
