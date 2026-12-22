@@ -61,7 +61,7 @@ answers 503. The column *Auth* says what is needed on top of that.
 while it is unset. *Shared secret* = `x-argus-edge-auth: <ORIGIN_SHARED_SECRET>` or
 `Authorization: Bearer <ORIGIN_SHARED_SECRET>`, open in env `local` while unset. The login token and the caller's own
 `Authorization` are forwarded to the origin unchanged. A request with the API token also gets
-`x-argus-edge-caller: machine`, so that the app lets it name whom it acts for
+`x-argus-edge-caller: machine`, so that the app lets it name whom it acts for when `ARGUS_REQUIRE_SIGN_IN` is on
 ([access](../docs/access.md#whose-name-a-request-carries)). The edge removes that header from every other request.
 
 **Past-read cache.** A GET whose `tx_at` (or `as_of`) parses as an ISO date or instant at least

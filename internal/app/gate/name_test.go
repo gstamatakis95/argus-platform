@@ -21,8 +21,8 @@ import (
 )
 
 // naming makes a gate in front of a handler that says whom core would see: the subject, the kind and the actor.
-func naming(f *fake) http.Handler {
-	g := New(config.Config{Env: "test", RequireAuth: true, EdgeSecret: "edge", APIToken: "tok",
+func naming(f *fake, signIn bool) http.Handler {
+	g := New(config.Config{Env: "test", RequireAuth: true, RequireSignIn: signIn, EdgeSecret: "edge", APIToken: "tok",
 		DefaultTenant: "default", AccessCache: 5 * time.Second})
 	if f != nil {
 		g.check = f
@@ -38,7 +38,8 @@ func signedIn(token string, more ...string) []string {
 	return append([]string{EdgeHeader, "edge", PersonHeader, token}, more...)
 }
 
-// TestWhoAsks checks the name every sort of caller gets, on every sort of path.
+// TestWhoAsks checks the name every sort of caller gets, on every sort of path, when callers through the edge must be
+// signed in. By default a visitor is a machine, and nothing else differs.
 func TestWhoAsks(t *testing.T) {
 	const actor = "x-argus-actor"
 	edge := []string{EdgeHeader, "edge", actor, "Vera"}
@@ -61,11 +62,16 @@ func TestWhoAsks(t *testing.T) {
 				"|visitor|Vera"},
 		} {
 			f := &fake{allow: []string{"ontology.read", "ontology.edit"}}
-			if code, got := send(naming(f), "GET", path, c.headers...); code != 200 || got != c.want {
+			if code, got := send(naming(f, true), "GET", path, c.headers...); code != 200 || got != c.want {
 				t.Errorf("%s on %s: %d %q, want %q", name, path, code, got, c.want)
 			}
+			want := strings.Replace(c.want, "|visitor|", "machine|service|", 1)
+			if code, got := send(naming(f, false), "GET", path, c.headers...); code != 200 || got != want {
+				t.Errorf("%s on %s by default: %d %q, want %q", name, path, code, got, want)
+			}
 		}
-		if _, got := send(naming(nil), "GET", path, signedIn("ann", actor, "Vera")...); got != "machine|service|Vera" {
+		_, got := send(naming(nil, true), "GET", path, signedIn("ann", actor, "Vera")...)
+		if got != "machine|service|Vera" {
 			t.Errorf("%s without an access service: %q", path, got)
 		}
 	}
@@ -84,7 +90,7 @@ func TestNobodyWithoutAName(t *testing.T) {
 		"blank":   {"blank", nil, 403, "permission_denied"},
 	} {
 		f := &fake{allow: []string{"ontology.read"}, nameErr: c.err}
-		h := naming(f)
+		h := naming(f, false)
 		for range 2 {
 			if code, got := send(h, "GET", "/ontology", signedIn(c.token)...); code != c.code {
 				t.Errorf("%s: %d %s, want %d", name, code, got, c.code)
@@ -105,7 +111,7 @@ func TestNobodyWithoutAName(t *testing.T) {
 func TestNamesAreKeptForAWhile(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := &fake{allow: []string{"ontology.read"}}
-		h := naming(f)
+		h := naming(f, false)
 		for i, c := range []struct {
 			token string
 			wait  time.Duration

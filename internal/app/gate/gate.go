@@ -8,7 +8,8 @@
 //
 // The access service also says who the person is. That name, and never one the request brings, is the Subject core
 // sees and the x-argus-actor header of the request, so a person reaches their own alerts only. A machine says whom it
-// acts for. Whoever comes through the edge with neither a person's token nor an API token is a visitor without a name.
+// acts for, and so does whoever comes through the edge with neither a person's token nor an API token. With
+// ARGUS_REQUIRE_SIGN_IN they are a visitor without a name instead.
 //
 // REST and MCP requests are judged by method and path, RPCs by core's own action names, both in the scope the request
 // will really work in.
@@ -236,7 +237,8 @@ func (g *Gate) identify(r *http.Request) (caller, bool) {
 		c.token = r.Header.Get(PersonHeader)
 	}
 	if c.token == "" {
-		c.visitor = g.check != nil && c.edge && !machine && r.Header.Get(EdgeCallerHeader) != EdgeMachine
+		c.visitor = g.cfg.RequireSignIn && g.check != nil && c.edge && !machine &&
+			r.Header.Get(EdgeCallerHeader) != EdgeMachine
 		telemetry.Count("argus.auth.requests", 1, map[string]string{"method": "machine", "outcome": "ok"})
 		return c, true
 	}

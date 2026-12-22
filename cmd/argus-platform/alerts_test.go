@@ -1,5 +1,5 @@
 // Tests of whose alerts a request reaches through the whole platform: a person has their own box, whatever name the
-// workbench sends, a visitor has none, and a machine says whom it acts for.
+// workbench sends, and a machine says whom it acts for. A visitor has none once people must be signed in.
 
 package main
 
@@ -55,9 +55,9 @@ func TestPeopleReachTheirOwnAlerts(t *testing.T) {
 }
 
 // TestVisitorsAndMachines asks for the alerts of Vera with the edge's secret alone, and as a machine that proves it is
-// one. Everything else stays open to a visitor.
+// one, when people must be signed in. Everything else stays open to a visitor.
 func TestVisitorsAndMachines(t *testing.T) {
-	p := launch(t)
+	p := launch(t, "ARGUS_REQUIRE_SIGN_IN", "1")
 	asked := []string{"x-argus-actor", "Vera", "content-type", "application/json"}
 	for name, c := range map[string]struct {
 		headers []string
@@ -81,6 +81,28 @@ func TestVisitorsAndMachines(t *testing.T) {
 		}
 		if code, got := p.call("GET", "/ui/team/me", nil, h...); code != http.StatusOK || got["name"] != "Vera" {
 			t.Errorf("%s: %d %v", name, code, got)
+		}
+	}
+}
+
+// TestAlertsThroughTheEdgeByDefault reads and changes the alerts of whom the workbench names, with the edge's secret
+// alone, as long as the edge passes no person's token on.
+func TestAlertsThroughTheEdgeByDefault(t *testing.T) {
+	p := launch(t)
+	for who, days := range map[string]float64{"Vera": 11, "Ann": 12} {
+		h := []string{"x-argus-edge-auth", "edge", "x-argus-actor", who, "content-type", "application/json"}
+		if code, got := p.call("PUT", prefsPath, map[string]any{"soon_days": days}, h...); code != http.StatusOK {
+			t.Fatalf("%s: %d %v", who, code, got)
+		}
+		if code, got := p.call("GET", prefsPath, nil, h...); code != http.StatusOK || got["soon_days"] != days {
+			t.Errorf("%s has %d %v", who, code, got)
+		}
+		if code, got := p.call("POST", "/ui/team/pulse", map[string]any{}, h...); code != http.StatusOK {
+			t.Errorf("the bell of %s: %d %v", who, code, got)
+		}
+		code, got := p.call("POST", alertsRPC+"GetPrefs", map[string]any{"memberId": who}, h...)
+		if code != http.StatusOK || got["soonDays"] != days {
+			t.Errorf("%s over RPC: %d %v", who, code, got)
 		}
 	}
 }

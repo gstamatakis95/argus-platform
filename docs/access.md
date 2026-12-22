@@ -40,7 +40,7 @@ These rules always hold:
 
 ## Whose name a request carries
 
-![What a request proves, the name it gets and the alerts it reaches](diagrams/who-asks.svg)
+![What a request proves, and whose alerts it reaches](diagrams/who-asks.svg)
 
 [Alerts](https://github.com/gstamatakis95/argus-core/blob/main/docs/review.md#alerts), watches and the bell belong to one person. The app asks the access service who the person of a sign-in token is, and gives core that name. A name that the browser sends is replaced, so choosing somebody else under **Choose who you are** changes nothing.
 
@@ -49,6 +49,20 @@ The name is the person's **verified address in lower case**, as the list of memb
 - **Nobody can say who it is** (the access service is down, the token is refused, the address is not verified): the request is refused.
 - **A script** proves that it is a machine with `ARGUS_API_TOKEN`, or with `EDGE_API_TOKEN` when it comes through the edge. It says whom it acts for in `x-argus-actor`.
 - **Without an access service** (`ARGUS_ACCESS_URL` is not set) everybody says who they are, as on one machine.
+
+### Requests through the edge without a sign-in token
+
+The edge does not pass a person's token on yet, so this is every browser that opens the workbench through it.
+
+| `ARGUS_REQUIRE_SIGN_IN` | What happens |
+| --- | --- |
+| off, the default | The request counts as a machine. Alerts and the bell work, and are those of the name chosen in the workbench. **This is an open hole**: whoever gets past the edge can name any member and read and change their alerts. |
+| on | The request is made for a visitor without a name. Alerts, the inbox, the bell and who else is here are refused (403), and the rest of the workbench works as before. |
+
+The hole stays open until the edge passes the person's token **and** the setting is on. Turning the setting on before that switches alerts off for everyone in a browser. On that day, deploy in this order:
+
+1. The edge, which passes the token and removes a forged `x-argus-edge-caller`, and the access service, which knows `WhoAmI`.
+2. The app, with `ARGUS_REQUIRE_SIGN_IN=1`.
 
 ## Under the hood
 
@@ -75,7 +89,7 @@ On a laptop a stand-in replaces Google, and any address signs in. It only starts
 
 ## Not there yet
 
-- The edge does not check the Google token or pass it on yet, so the app's check only sees callers that send the token themselves. Until then everyone who opens the workbench through the edge is a visitor: alerts, the inbox, the bell and who else is here are refused to them (403).
+- The edge does not check the Google token or pass it on yet, so the app's check only sees callers that send the token themselves. Until then a browser can [name any member](#requests-through-the-edge-without-a-sign-in-token) and reach their alerts.
 - A change is recorded under the name the workbench puts in it, when the person is not on the team of the workbench under their address. Core has to take the person's name there too.
 - The workbench still shows **Choose who you are** to someone who signed in.
 - Sign-in with Google through Cognito is written in Terraform but has never been applied.

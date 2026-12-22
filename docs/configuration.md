@@ -30,6 +30,7 @@ One binary, one process per subcommand: `serve`, `relay`, `worker`, `migrate`, `
 | `ARGUS_TAP_TENANT` | `default` | Tenant the live change tap's jobs are filed in. |
 | `ARGUS_TAP_NAMESPACE` | `wikipedia` | Namespace the live change tap's jobs are filed in. |
 | `ARGUS_ACCESS_URL` | none | Base URL of the access service (`argus-access`). Set: a person's requests (`x-argus-user-token`) are checked with `AccessService.Check` and named with `WhoAmI` before core's routes run ([access](access.md)). |
+| `ARGUS_REQUIRE_SIGN_IN` | `0` | `1`: a request through the edge must carry a person's token or an API token to reach [alerts, the inbox and the bell](access.md#requests-through-the-edge-without-a-sign-in-token). Off, such a request can name any member of the team. Turn it on only once the edge passes the person's token, or alerts stop for everyone in a browser. `serve` refuses to start with it when `ARGUS_ACCESS_URL` is not set. |
 | `ARGUS_ACCESS_CACHE_S` | `5` | Seconds the app keeps one answer of the access service per token, scope and action, and the name of a token's person. |
 | `ARGUS_TEST_OS_URL` | none | Tests: an OpenSearch server. Tests that need one are skipped without it. |
 | `ARGUS_TEST_S3_BUCKET` | none | Tests: a bucket, with the AWS SDK's own variables naming the endpoint and the credentials. |
@@ -84,7 +85,7 @@ Variables and secrets of the Worker are listed in [edge/README.md](../edge/READM
 | --- | --- | --- |
 | `ACCESS_TEAM_DOMAIN` | empty (*Terraform*) | Address of the Cloudflare Access team that signs the logins. Empty outside `local`: every route but `/healthz` answers 503. |
 | `ACCESS_AUD` | empty (*Terraform*) | The Access application a login must be for. Empty outside `local`: the same. |
-| `EDGE_API_TOKEN` | none (secret, *Terraform*) | Bearer token a machine needs to write and to reach the [alerts](access.md#whose-name-a-request-carries) of whom it names, and anyone needs for `/mcp`. |
+| `EDGE_API_TOKEN` | none (secret, *Terraform*) | Bearer token a machine needs to write, and anyone needs for `/mcp`. With `ARGUS_REQUIRE_SIGN_IN` on, a machine also needs it to reach the [alerts](access.md#whose-name-a-request-carries) of whom it names. |
 | `ORIGIN_SHARED_SECRET` | none (secret, *Terraform*) | Sent to the app with each request. The app's `ARGUS_ORIGIN_SHARED_SECRET` is the same value. |
 
 ## The deploy
