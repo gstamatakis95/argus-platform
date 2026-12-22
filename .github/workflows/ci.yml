@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suites: [alerts ask graph smoke, knowledge learning standards uploads, team temporal timeline]
+        suites: [alerts ask graph smoke, knowledge learning reasoner standards uploads, team temporal timeline]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
