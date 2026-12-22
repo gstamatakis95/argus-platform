@@ -35,6 +35,10 @@ The management account runs nothing, so a mistake in the running system cannot r
 - Our machine accepts no connections from outside. It opens a tunnel to Cloudflare, and requests arrive through that.
 - The edge signs each request it passes on, and the program refuses any other.
 
+## The GitHub Pages address
+
+`https://<owner>.github.io/<repository>/` is one static page that forwards to the edge, and links to a page of the app keep their path. The workflow [`pages`](../.github/workflows/pages.yml) publishes it as the last step of a deploy, and only after the edge has answered. The page itself is in [deploy/pages](../deploy/pages/redirect.html).
+
 ## What it costs
 
 | Part | A month |
