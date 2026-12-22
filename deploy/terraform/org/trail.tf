@@ -1,6 +1,6 @@
 # The organisation trail: every management event of every account and region, written to a bucket in the management
 # account that no member account can reach. Log file validation is on, so a changed or deleted file is detectable.
-# SSE-S3 rather than KMS keeps it at cents a month; the SCP argus-guardrails stops member accounts from touching it.
+# SSE-S3 rather than KMS keeps it at cents a month. The SCP argus-guardrails stops member accounts from touching it.
 
 locals {
   trail_name   = "argus-org-trail"

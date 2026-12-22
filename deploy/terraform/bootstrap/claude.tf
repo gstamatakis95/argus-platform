@@ -2,7 +2,7 @@
 # the owner assumes the role from their own IAM Identity Center session and hands the agent the short-lived
 # credentials (`aws sts assume-role`, an hour at most), or lists the agent's principal in claude_trusted_principals.
 #
-# Read-only by default, with secret values denied; claude_power_user = true adds PowerUserAccess (no IAM), still
+# Read-only by default, with secret values denied, claude_power_user = true adds PowerUserAccess (no IAM), still
 # inside argus-boundary. Changes to the accounts still go through the apply job, so every change is a reviewed commit.
 
 data "aws_iam_policy_document" "claude_trust" {

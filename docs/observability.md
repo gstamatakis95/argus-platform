@@ -33,7 +33,7 @@ A number on a dashboard turns red at the same value that alerts, because both re
 | Models | calls fail, get slow, or cost more than the daily limit |
 | Access | the service fails, the two permission engines disagree, or a policy change is not copied |
 | Postgres and OpenSearch | disk, memory, CPU or connections run out |
-| Programs | they restart, leak, log many errors, or go silent |
+| Programs | they restart, leak or log many errors. Silence alerts too once `live = true`, which is set when the environment is deployed |
 | Tests | one fails on main |
 
 There are also five promises (SLOs), such as "99.5% of requests do not fail". Each alerts when it is being broken fast.
@@ -42,7 +42,7 @@ There are also five promises (SLOs), such as "99.5% of requests do not fail". Ea
 
 | | With an Agent | Without one |
 | --- | --- | --- |
-| Used | in the cloud | on a laptop or in CI |
+| Used | in the cloud and in CI | on a laptop |
 | Needs | `DD_AGENT_HOST` | `DD_API_KEY` |
 | Metrics, logs, model calls | yes | yes |
 | Traces and profiles | yes | no |

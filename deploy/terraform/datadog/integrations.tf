@@ -54,7 +54,7 @@ locals {
     "argus.ask.latency"             = ["outcome"]
     "argus.relay.batch.duration"    = []
     "argus.jobs.duration"           = ["kind"]
-    "argus.rpc.latency"             = ["service", "method", "code"]
+    "argus.rpc.latency"             = ["rpc_service", "method", "code"]
     "argus.access.latency"          = ["method"]
     "argus.access.decision.latency" = ["engine"]
   }

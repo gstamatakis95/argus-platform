@@ -32,19 +32,19 @@ locals {
       title = "At a glance"
       rows = [
         [
-          { title = "Requests", kind = "query_value", w = 3, q = "sum:argus.http.requests{${local.e}}.as_count()" },
+          { title = "Requests", kind = "query_value", w = 3, q = "sum:argus.http.requests{${local.e},${local.no_probes}}.as_count()" },
           {
             title = "Failed requests (%)", kind = "query_value", w = 3, unit = "%"
             qs = {
-              bad = "sum:argus.http.requests{${local.e},status_class:5xx}.as_count()"
-              all = "sum:argus.http.requests{${local.e}}.as_count()"
+              bad = "sum:argus.http.requests{${local.e},${local.no_probes},status_class:5xx}.as_count()"
+              all = "sum:argus.http.requests{${local.e},${local.no_probes}}.as_count()"
             }
             f    = "100 * default_zero(bad) / all"
             warn = 100 * var.api_error_rate_warning, crit = 100 * var.api_error_rate_critical
           },
           {
             title = "Slowest 5% of requests take over (s)", kind = "query_value", w = 3, unit = "s"
-            q     = "p95:argus.http.latency{${local.e}}"
+            q     = "p95:argus.http.latency{${local.e},${local.no_probes}}"
             warn  = var.api_p95_warning_s, crit = var.api_p95_critical_s
           },
           {
@@ -99,10 +99,10 @@ locals {
         [
           {
             title = "Requests by result", w = 4, display = "bars"
-            q     = "sum:argus.http.requests{${local.e}} by {status_class}.as_count()"
+            q     = "sum:argus.http.requests{${local.e},${local.no_probes}} by {status_class}.as_count()"
           },
           { title = "Request time, slowest 5% (s)", w = 4
-            q     = "p95:argus.http.latency{${local.e}}"
+            q     = "p95:argus.http.latency{${local.e},${local.no_probes}}"
             warn  = var.api_p95_warning_s, crit = var.api_p95_critical_s
           },
           {

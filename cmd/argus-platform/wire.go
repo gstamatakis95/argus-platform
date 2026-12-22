@@ -183,7 +183,7 @@ func worker(ctx context.Context, cfg config.Config, args []string, out io.Writer
 }
 
 // migrate creates and upgrades the tables and the search indexes. The search documents of a scope are built by
-// whoever first looks at it; --reindex builds all of them again now.
+// whoever first looks at it, --reindex builds all of them again now.
 func migrate(ctx context.Context, cfg config.Config, args []string, out io.Writer) error {
 	reindex := false
 	if err := flags("migrate", args, func(fs *flag.FlagSet) {

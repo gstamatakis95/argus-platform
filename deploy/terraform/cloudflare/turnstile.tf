@@ -1,5 +1,5 @@
 # Turnstile in front of the public Ask box (docs/hosting.md): scripted questions would spend LLM budget. The site
-# key is public (it goes into the web app's config); the secret key is sensitive and becomes a Worker secret.
+# key is public (it goes into the web app's config). The secret key is sensitive and becomes a Worker secret.
 
 resource "cloudflare_turnstile_widget" "ask" {
   count = local.gateway_host != null ? 1 : 0

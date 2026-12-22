@@ -117,7 +117,7 @@ export function rel(ts) {
 }
 export const abs = ts => ts ? DTF.format(new Date(ts)) : "";
 export function Time({ ts, prefix }) {
-  if (!ts) return html`<span class="faint">—</span>`;
+  if (!ts) return html`<span class="faint">-</span>`;
   return html`<time datetime=${ts} title=${abs(ts)}>${prefix || ""}${rel(ts)}</time>`;
 }
 

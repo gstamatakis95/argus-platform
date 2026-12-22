@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smoke test of the local stack through the edge Worker on http://localhost:8787 (run by `make up`; `make smoke`).
+# Smoke test of the local stack through the edge Worker on http://localhost:8787 (run by `make up`, `make smoke`).
 #
 #  1. GET /healthz              the edge itself (does not call the origin)
 #  2. GET /health               through the edge to the app (core's health: store and search engine)
@@ -7,11 +7,11 @@
 #  4. the migrate Job completed (argus-platform migrate)
 #  5. POST /documents           a small document through the edge with the local EDGE_API_TOKEN
 #  6. OpenSearch has it         queried directly in the OpenSearch pod, without the API (so the relay put it there:
-#                               Postgres -> outbox -> relay -> OpenSearch); then the relay's log shows the apply
+#                               Postgres -> outbox -> relay -> OpenSearch), then the relay's log shows the apply
 #  7. GET /search?q=...         through the edge: the API finds it, engine opensearch
 #  8. argus-platform check      in the app pod: an object goes into and out of the uploads bucket (SeaweedFS), the jobs
 #                               table answers (docs/jobs.md), and the Postgres role is bound by row-level security
-#  9. a file                    dropped on the workbench through the edge; the worker takes its job and reads it
+#  9. a file                    dropped on the workbench through the edge. The worker takes its job and reads it
 # 10. the access service        GET /access/config.json through the edge (the stub issuer is on), the access screens
 #                               at /access/, and an unauthenticated Me call answering 401 (docs/access.md)
 # Exits non-zero at the first failed check.
@@ -114,7 +114,7 @@ done
 $(kc logs deployment/"$RELEASE"-worker -c worker --tail 5 2>&1)"
 pass "a dropped file was read by the worker (edge -> app -> S3 and queue -> worker)"
 
-# 10. the access service through the edge (sign-in, workspaces, teams, invites; docs/access.md)
+# 10. the access service through the edge (sign-in, workspaces, teams, invites, docs/access.md)
 cfg="$(http "$EDGE_URL/access/config.json")" || fail "GET /access/config.json failed"
 case "$cfg" in *'"stub":true'*) pass "GET /access/config.json (edge -> access, stub issuer on)" ;;
   *) fail "GET /access/config.json: $cfg" ;; esac

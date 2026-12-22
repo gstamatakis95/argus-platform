@@ -4,7 +4,7 @@
 # Local (kind):  helm upgrade --install argus . -f values-local.yaml   (what `make up` does)
 # AWS (k3s):     helm upgrade --install argus . -f values-aws.yaml     (local.enabled=false, edge.enabled=false)
 
-# ARGUS_ENV of every pod of the app image; also DD_ENV. Auth may be off only for local/test (we keep it on everywhere).
+# ARGUS_ENV of every pod of the app image, also DD_ENV. Auth may be off only for local/test (we keep it on everywhere).
 env: local
 
 images:
@@ -23,7 +23,7 @@ images:
 
 imagePullSecrets: []
 
-# The Secret every pod reads. Keys (all optional unless marked; each becomes the env var of the same name):
+# The Secret every pod reads. Keys (all optional unless marked, each becomes the env var of the same name):
 #   ARGUS_DATABASE_URL         required unless local.enabled (then built from POSTGRES_APP_PASSWORD)
 #   ARGUS_SEARCH_URL           required unless local.enabled (then opensearch+http://<release>-opensearch:9200)
 #   ARGUS_ORIGIN_SHARED_SECRET   required: the edge's x-argus-edge-auth secret (also the edge's ORIGIN_SHARED_SECRET)
@@ -31,7 +31,7 @@ imagePullSecrets: []
 #   ARGUS_SECRETS_KEY            32 bytes in base64 that seal the keys of connections (without it none can be stored)
 #   ARGUS_WIKI_CONTACT           contact appended to the Wikimedia User-Agent (edge)
 #   EDGE_API_TOKEN               edge: bearer token for write routes and /mcp
-#   POSTGRES_PASSWORD            local.enabled only (the admin role; migrate's db-roles step only)
+#   POSTGRES_PASSWORD            local.enabled only (the admin role, migrate's db-roles step only)
 #   POSTGRES_APP_PASSWORD        local.enabled only (the app role, local.postgres.appUser)
 #   S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY   local.enabled only (SeaweedFS)
 #   ANTHROPIC_API_KEY            optional, for ARGUS_BACKEND=llm with the Anthropic API
@@ -50,7 +50,7 @@ config:
 # Extra env entries (list of {name, value} or valueFrom) for every pod of the app image.
 extraEnv: []
 
-# The S3 bucket uploads go to (presigned POST from the browser; the worker reads them back). The queue itself is the
+# The S3 bucket uploads go to (presigned POST from the browser, the worker reads them back). The queue itself is the
 # jobs table in Postgres (docs/jobs.md). Empty: argus-uploads-local in SeaweedFS (local.enabled).
 uploadsBucket: ""
 
@@ -118,7 +118,7 @@ access:
   publicUrl: ""
   # Addresses (comma separated) that own the "default" workspace, made on their first sign-in.
   bootstrapOwners: ""
-  # Any other ARGUS_ACCESS_* setting (docs/configuration.md, "Access service"); empty values are skipped.
+  # Any other ARGUS_ACCESS_* setting (docs/configuration.md, "Access service"), empty values are skipped.
   env: {}
   resources:
     requests: { cpu: 50m, memory: 64Mi }
@@ -162,7 +162,7 @@ edge:
     requests: { cpu: 100m, memory: 384Mi }
     limits: { memory: 1536Mi }
 
-# Datadog: the Agent is installed separately (its official chart; up.sh does it when DD_API_KEY is set). This only
+# Datadog: the Agent is installed separately (its official chart, up.sh does it when DD_API_KEY is set). This only
 # points the pods at it: ARGUS_TELEMETRY=datadog, DD_AGENT_HOST = the node IP (the Agent's hostPorts 8125/8126).
 datadog:
   enabled: false

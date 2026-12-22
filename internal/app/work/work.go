@@ -127,7 +127,7 @@ func (w *Worker) Sample(ctx context.Context) error {
 	return err
 }
 
-// Once sweeps, runs at most one batch and samples; it says how many jobs ran.
+// Once sweeps, runs at most one batch and samples. It says how many jobs ran.
 func (w *Worker) Once(ctx context.Context) (int, error) {
 	if err := w.Sweep(ctx); err != nil {
 		return 0, err
@@ -151,7 +151,7 @@ func (w *Worker) Run(ctx context.Context) error {
 	return w.Queue.Run(ctx, w.queueWorker())
 }
 
-// repeat calls fn now and then every interval until ctx ends; a failure is logged and tried again.
+// repeat calls fn now and then every interval until ctx ends. A failure is logged and tried again.
 func repeat(ctx context.Context, every time.Duration, what string, fn func(context.Context) error) {
 	t := time.NewTicker(every)
 	defer t.Stop()

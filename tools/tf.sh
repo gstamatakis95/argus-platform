@@ -12,13 +12,13 @@
 #   tools/tf.sh <stack> backup             write a history copy of the current state
 #   tools/tf.sh <owner stack> migrate      move an owner stack's state from the owner's disk into its bucket
 #
-# Stacks: org, bootstrap, aws, cloudflare, datadog. State key: <stack>.tfstate in the bootstrap stack's bucket; the org
+# Stacks: org, bootstrap, aws, cloudflare, datadog. State key: <stack>.tfstate in the bootstrap stack's bucket. The org
 # stack (management account) keeps its own bucket. Owner stacks (org, bootstrap) start with local state.
 #
 # Who may apply (docs/hosting.md): `apply` (and `migrate`) run only
 #   * for the owner stacks org and bootstrap, which the owner applies from their own machine, or
 #   * in GitHub Actions in a job of the protected environment dev, which the workflow declares by setting
-#     ARGUS_DEPLOY_ENVIRONMENT=dev in the job that has `environment: dev`. This guard stops mistakes; the real
+#     ARGUS_DEPLOY_ENVIRONMENT=dev in the job that has `environment: dev`. This guard stops mistakes. The real
 #     barrier is AWS: only that environment's OIDC token can assume argus-deploy, and only it holds the edit tokens, or
 #   * from the owner's machine through deploy/aws/from-machine.sh (it sets ARGUS_OWNER_DEPLOY=dev), for the times when
 #     GitHub Actions is not available.
@@ -30,10 +30,10 @@
 #   AWS credentials                      the standard AWS_* / profile chain (OIDC in Actions)
 #   CLOUDFLARE_API_TOKEN                 cloudflare: provider credential (read token for plans, edit token for applies)
 #   CLOUDFLARE_ACCOUNT_ID                cloudflare: TF_VAR_account_id
-#   DD_API_KEY, DD_APP_KEY               datadog: provider credentials; cloudflare: TF_VAR_datadog_api_key (Logpush)
+#   DD_API_KEY, DD_APP_KEY               datadog: provider credentials, cloudflare: TF_VAR_datadog_api_key (Logpush)
 #   CLOUDFLARE_DATADOG_TOKEN             datadog: TF_VAR_cloudflare_integration_token (optional)
 #   TF_PLAN_DIR                          saved plans and provider dirs (default $RUNNER_TEMP/tf or a private temp dir)
-#   TERRAFORM                            terraform binary (default terraform; pinned in check-terraform.sh)
+#   TERRAFORM                            terraform binary (default terraform, pinned in check-terraform.sh)
 set -euo pipefail
 umask 077
 
@@ -79,7 +79,7 @@ export TF_DATA_DIR="${PLAN_DIR}/${STACK}.terraform"
 export TF_IN_AUTOMATION=1 TF_INPUT=0 CHECKPOINT_DISABLE=1
 
 # --- Backend ----------------------------------------------------------------------------------------------------------
-# The owner stacks keep local state until `migrate`; afterwards <stack>/backend.hcl exists and a git-ignored
+# The owner stacks keep local state until `migrate`, afterwards <stack>/backend.hcl exists and a git-ignored
 # backend_override.tf switches it to the bucket on every run.
 BACKEND_ARGS=()
 backend_args() {
@@ -190,7 +190,7 @@ write_summary() {
 }
 
 # A copy of the state after every apply: history/<key>/<utc>-<commit>.tfstate in the state bucket (the bucket is
-# versioned too; these copies are easy to find and survive a bucket without versioning, such as R2). Before
+# versioned too, these copies are easy to find and survive a bucket without versioning, such as R2). Before
 # `migrate`, an owner stack's state is local and the copy goes next to it (git-ignored).
 backup() {
   local stamp sha tmp bucket endpoint

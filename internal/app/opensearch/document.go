@@ -19,7 +19,7 @@ var head = map[string][]string{"entities": {"name", "aliases"}, "facts": {"subje
 var body = map[string][]string{"entities": {"summary"}, "facts": {"text", "value_norm", "quotes"}, "chunks": {"text"},
 	"schema": {"definition", "hint"}, "documents": {"body"}}
 
-// opening is how much of a source's text a search result carries, in characters; the source is a row of its own.
+// opening is how much of a source's text a search result carries, in characters. The source is a row of its own.
 const opening = 600
 
 // keyword writes a scalar the way core compares filter values: every f_ field is a keyword, whatever its type.
@@ -63,7 +63,7 @@ func vectorField(dims int) string {
 	return "vector_" + strconv.Itoa(dims)
 }
 
-// source makes the stored form of a document of a scope; gen marks the write that made it.
+// source makes the stored form of a document of a scope, gen marks the write that made it.
 func source(s search.Scope, kind, gen string, d search.Doc) (map[string]any, error) {
 	id := d.Str("id")
 	if id == "" {

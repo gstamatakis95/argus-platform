@@ -1,4 +1,4 @@
-// The signed-in person's invites: accept to join, reject to decline. Nothing is e-mailed; this is where invites land.
+// The signed-in person's invites: accept to join, reject to decline. Nothing is e-mailed. This is where invites land.
 import { html, useState, useAsync, Avatar, Time, Loading, Failure, Empty, Icon, act, abs, plural } from "./components.js";
 import { call, stateName } from "./api.js";
 import { go } from "./main.js";
