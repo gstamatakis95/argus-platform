@@ -45,7 +45,7 @@ psql postgresql://argus:argus@localhost:5432/argus -c "CREATE ROLE argus_app LOG
 export ARGUS_TEST_DATABASE_URL=postgres://argus_app:argus_app@localhost:5432/argus?sslmode=disable
 export ARGUS_TEST_OS_URL=opensearch+http://localhost:9200
 make test                        # tests that need a service are skipped without its variable
-make ui                          # core's 11 browser suites against this binary, each on a database of its own
+make ui                          # core's 12 browser suites against this binary, each on a database of its own
 make up                          # the whole stack on kind, then the smoke test through the edge (make down removes it)
 ```
 
