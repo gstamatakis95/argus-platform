@@ -58,7 +58,8 @@ tools/tf.sh aws plan              # with read credentials and TF_STATE_BUCKET se
 tools/check-action-pins.sh        # every workflow action pinned to a commit SHA
 ```
 
-`tf.sh <stack> apply` refuses to run outside a GitHub Actions job of the environment `dev`, except for `bootstrap`.
+`tf.sh <stack> apply` refuses to run outside a GitHub Actions job of the environment `dev`, except for the owner stacks
+and through `deploy/aws/from-machine.sh`, the owner's way when Actions is not available ([hosting](../../docs/hosting.md)).
 After every apply it writes a copy of the state to `history/<stack>.tfstate/<utc>-<commit>.tfstate` in the state
 bucket (also versioned). A plan that deletes or replaces anything stops the apply unless the dispatch sets
 `allow_destroy`.

@@ -18,6 +18,18 @@ The workflow [`deploy`](../.github/workflows/deploy.yml) puts one commit of `mai
 
 Our machine is not reachable from outside, so the workflow hands it the install script through AWS Systems Manager. The machine then fetches the programs from our private registry and the secrets from AWS Secrets Manager. The secrets never pass through the workflow's log.
 
+When GitHub Actions is not available, the owner can run the same steps from their own machine with [from-machine.sh](../deploy/aws/from-machine.sh). It deploys only a clean copy of the latest `main`, uses the same Terraform state, and reads its credentials from 1Password. Do not run it while a workflow is running.
+
+```sh
+aws sso login --profile argus-dev
+export AWS_PROFILE=argus-dev
+deploy/aws/from-machine.sh plan aws          # read the list, then apply exactly that
+deploy/aws/from-machine.sh apply aws
+deploy/aws/from-machine.sh plan cloudflare
+deploy/aws/from-machine.sh apply cloudflare
+deploy/aws/from-machine.sh deploy
+```
+
 ## Who can open it
 
 ![Who gets in, and how often that is checked](diagrams/front-door.svg)

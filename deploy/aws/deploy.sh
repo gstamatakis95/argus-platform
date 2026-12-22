@@ -8,11 +8,13 @@
 #   deploy/aws/deploy.sh edge      deploy the edge Worker with its secrets and account ids
 #   deploy/aws/deploy.sh verify    a stranger is refused, a machine with a token gets an answer from the services
 #
-# Runs only in the GitHub environment dev, after a person approved the run. The log is public: values are written to
+# Runs in the GitHub environment dev, after a person approved the run, or on the owner's machine through
+# from-machine.sh in this folder. The GitHub log is public: values are written to
 # files only this user can read, and account ids are masked (the workflow takes them from GitHub secrets).
 #
 # Environment: AWS credentials (OIDC), TF_STATE_BUCKET, TF_STATE_REGION, DD_API_KEY, CLOUDFLARE_API_TOKEN,
-# CLOUDFLARE_ACCOUNT_ID, GITHUB_SHA. ARGUS_DEPLOY_ENVIRONMENT=dev is set by the workflow's job.
+# CLOUDFLARE_ACCOUNT_ID, GITHUB_SHA (default: the checked out commit). ARGUS_DEPLOY_ENVIRONMENT=dev is set by the
+# workflow's job, ARGUS_OWNER_DEPLOY=dev by from-machine.sh.
 set -euo pipefail
 umask 077
 
@@ -26,10 +28,17 @@ mkdir -p "$OUT"
 log() { printf '==> %s\n' "$*" >&2; }
 die() { printf 'xx %s\n' "$*" >&2; exit 1; }
 
-[[ "${GITHUB_ACTIONS:-}" == "true" && "${ARGUS_DEPLOY_ENVIRONMENT:-}" == "dev" ]] ||
-  die "runs only in GitHub Actions, in the environment dev (.github/workflows/deploy.yml)"
+# mask <value>: GitHub hides it from the log from here on. Anywhere else the line would show it, so nothing is printed.
+mask() { [[ "${GITHUB_ACTIONS:-}" != "true" ]] || printf '::add-mask::%s\n' "$1"; }
+# The base64 of macOS has no -w0.
+b64() { base64 | tr -d '\n'; }
 
-TAG="${GITHUB_SHA:0:12}"
+[[ "${GITHUB_ACTIONS:-}" == "true" && "${ARGUS_DEPLOY_ENVIRONMENT:-}" == "dev" ]] ||
+  [[ "${ARGUS_OWNER_DEPLOY:-}" == "dev" ]] ||
+  die "runs only in GitHub Actions, in the environment dev (.github/workflows/deploy.yml), or through from-machine.sh"
+
+TAG="${GITHUB_SHA:-$(git -C "$REPO" rev-parse HEAD)}"
+TAG="${TAG:0:12}"
 # A letter first: a version part made of digits only may not start with a zero.
 CHART_VERSION="0.1.0-g$TAG"
 
@@ -42,13 +51,13 @@ cmd_outputs() {
   "$REPO/tools/tf.sh" cloudflare output -json > "$OUT/cloudflare.json"
   for key in registry_host node_instance_id rds_host rds_master_secret opensearch_host uploads_bucket; do
     value="$(aws_out "$key")"
-    [[ "$key" != registry_host ]] || printf '::add-mask::%s\n' "${value%%.*}"
+    [[ "$key" != registry_host ]] || mask "${value%%.*}"
   done
   # Without the login's two ids the Worker refuses everyone, so stop before anything changes.
   for key in gateway_host vpc_service_id access_team_domain access_aud; do value="$(cf_out "$key")"; done
   for key in access_client_id access_client_secret origin_shared_secret edge_api_token tunnel_token; do
     value="$(cf_out "$key")"
-    printf '::add-mask::%s\n' "$value"
+    mask "$value"
   done
   command -v go >/dev/null || die "Go is needed later, to copy the workbench pages into the edge"
   value="$(cf_out gateway_host)"
@@ -150,12 +159,12 @@ datadog_checks() {
 # node_script: node-deploy.sh with its settings in front.
 node_script() {
   local values checks
-  values="$(chart_values | base64 -w0)"
-  checks="$(datadog_checks | base64 -w0)"
+  values="$(chart_values | b64)"
+  checks="$(datadog_checks | b64)"
   echo '#!/usr/bin/env bash'
   jq -r --arg chart "$CHART_VERSION" --arg helm "$HELM_VERSION" --arg helm_sha "$HELM_SHA256_linux_arm64" \
     --arg dd "$DATADOG_CHART_VERSION" --arg values "$values" --arg checks "$checks" \
-    --arg dd_values "$(base64 -w0 "$HERE/datadog-values.yaml")" '
+    --arg dd_values "$(b64 < "$HERE/datadog-values.yaml")" '
     .deploy.value as $d | {
       REGION: $d.region, SECRET_PREFIX: $d.secret_prefix, REGISTRY_HOST: $d.registry_host,
       CHART_REPOSITORY: $d.repositories.argus, CHART_VERSION: $chart, RDS_HOST: $d.rds_host,
@@ -176,7 +185,7 @@ cmd_node() {
   node_script > "$OUT/node.sh"
   # Systems Manager runs its commands with sh, so the script travels packed and is started with bash. It stays on the
   # node (it holds no secret), which helps when a deploy has to be looked into.
-  jq -n --arg s "$(gzip -9c "$OUT/node.sh" | base64 -w0)" '{
+  jq -n --arg s "$(gzip -9c "$OUT/node.sh" | b64)" '{
     commands: ["set -eu", "umask 077", "echo \($s) | base64 -d | gunzip > /root/argus-deploy.sh", "bash /root/argus-deploy.sh"], executionTimeout: ["1800"] }' > "$OUT/params.json"
 
   log "waiting for the node to answer"

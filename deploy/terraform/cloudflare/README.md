@@ -37,7 +37,7 @@ AI Gateway: no charge at this size.
 
 ## How to plan and apply
 
-Applies only from GitHub Actions in the environment `dev`. Credentials: `CLOUDFLARE_API_TOKEN` (read token for plans,
+Applies from GitHub Actions in the environment `dev`, or from the owner's machine (`deploy/aws/from-machine.sh`). Credentials: `CLOUDFLARE_API_TOKEN` (read token for plans,
 edit token for applies), `CLOUDFLARE_ACCOUNT_ID` (variable), `DD_API_KEY` (the Logpush destination), and AWS
 credentials for the state bucket and the node's address. `tools/tf.sh` asks Cloudflare for the account's workers.dev name.
 
