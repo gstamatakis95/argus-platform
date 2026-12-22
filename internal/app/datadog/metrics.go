@@ -25,9 +25,13 @@ type meter interface {
 // dogstatsd sends to the Agent, a datagram a value. Datadog's own client takes whole numbers only for counts, and the
 // cost of a model call is a fraction of a dollar.
 type dogstatsd struct {
-	c    net.Conn
-	base []string
+	c      net.Conn
+	base   []string
+	socket bool
 }
+
+// socketWait is how long a value may wait for a full Unix socket before it is dropped. UDP never waits.
+const socketWait = 5 * time.Millisecond
 
 // newDogstatsd makes the client, which never waits for an Agent. Of a name's addresses it takes the IPv4 one if there
 // is one, because an Agent may not listen on ::1 and UDP does not tell.
@@ -39,7 +43,7 @@ func newDogstatsd(s settings) (dogstatsd, error) {
 		addr = a.String()
 	}
 	c, err := net.Dial(network, addr)
-	return dogstatsd{c: c, base: s.tags()}, err
+	return dogstatsd{c: c, base: s.tags(), socket: network == "unixgram"}, err
 }
 
 // types are the letters DogStatsD has for the kinds of the catalogue.
@@ -47,6 +51,9 @@ var types = map[string]string{"count": "c", "gauge": "g", "histogram": "d"}
 
 // add sends a value. One that nobody receives is lost.
 func (d dogstatsd) add(name, kind string, value float64, tags []string) {
+	if d.socket {
+		_ = d.c.SetWriteDeadline(time.Now().Add(socketWait))
+	}
 	_, _ = fmt.Fprintf(d.c, "%s:%s|%s|#%s\n", name, strconv.FormatFloat(value, 'f', -1, 64), types[kind],
 		strings.Join(append(tags, d.base...), ","))
 }

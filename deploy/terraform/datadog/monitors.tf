@@ -7,11 +7,14 @@
 # Thresholds are variables (variables.tf). None is a measured number yet, because nothing has run in the cloud.
 
 locals {
+  # Health checks are most of the traffic of a quiet service and always fast, so they never count as requests.
+  no_probes = "!route:/healthz,!route:/readyz,!route:/health"
+
   monitor_definitions = {
     "api-p95-latency" = {
       name     = "API p95 latency"
       type     = "query alert"
-      query    = "percentile(last_10m):p95:argus.http.latency{env:${var.env}} > ${var.api_p95_critical_s}"
+      query    = "percentile(last_10m):p95:argus.http.latency{env:${var.env},${local.no_probes}} > ${var.api_p95_critical_s}"
       service  = local.services.api
       priority = 2
       critical = var.api_p95_critical_s
@@ -29,8 +32,8 @@ locals {
       name = "API 5xx rate"
       type = "query alert"
       query = join("", [
-        "sum(last_10m):sum:argus.http.requests{env:${var.env},status_class:5xx}.as_count() / ",
-        "sum:argus.http.requests{env:${var.env}}.as_count() > ${var.api_error_rate_critical}",
+        "sum(last_10m):sum:argus.http.requests{env:${var.env},${local.no_probes},status_class:5xx}.as_count() / ",
+        "sum:argus.http.requests{env:${var.env},${local.no_probes}}.as_count() > ${var.api_error_rate_critical}",
       ])
       service         = local.services.api
       priority        = 1
@@ -53,10 +56,14 @@ locals {
       critical = var.relay_lag_critical_s
       warning  = var.relay_lag_warning_s
       message  = <<-EOT
-        {{#is_alert}}The outbox relay is {{value}} s behind (alert above ${var.relay_lag_critical_s} s).{{/is_alert}}
+        {{#is_alert}}A change has waited {{value}} s to reach search (alert above ${var.relay_lag_critical_s} s),
+        or the relay reports nothing any more.{{/is_alert}}
         {{#is_recovery}}The relay has caught up.{{/is_recovery}}
         Search results lag the database by this much. Check the relay's logs and OpenSearch's health.
       EOT
+      # A relay that hangs or cannot read the database sends nothing.
+      notify_no_data    = var.live
+      no_data_timeframe = 20
     }
 
     "jobs-backlog" = {
@@ -70,7 +77,7 @@ locals {
       message  = <<-EOT
         {{#is_alert}}The oldest ready job has waited {{value}} s (alert above ${var.jobs_ready_age_critical_s} s).{{/is_alert}}
         {{#is_recovery}}The jobs backlog is draining again.{{/is_recovery}}
-        Workers are down, all busy, or one tenant is at its cap. See `argus-platform jobs stats` and the worker's logs.
+        Workers are all busy or stuck, or one tenant is at its cap. See `argus-platform jobs stats` and the worker's logs.
       EOT
     }
 
@@ -180,8 +187,8 @@ locals {
       ])
       service         = local.services.worker
       priority        = 2
-      critical        = 0.2
-      warning         = 0.05
+      critical        = var.llm_error_rate_critical
+      warning         = var.llm_error_rate_warning
       message         = <<-EOT
         {{#is_alert}}{{value}} of model calls failed in the last 15 minutes.{{/is_alert}}
         {{#is_recovery}}Model calls succeed again.{{/is_recovery}}

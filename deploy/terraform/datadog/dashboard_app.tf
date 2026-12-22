@@ -10,10 +10,10 @@ locals {
         [
           {
             title = "Requests by result", w = 4, display = "bars"
-            q     = "sum:argus.http.requests{${local.e}} by {status_class}.as_count()"
+            q     = "sum:argus.http.requests{${local.e},${local.no_probes}} by {status_class}.as_count()"
           },
           { title = "Request time by route, slowest 5% (s)", w = 5
-            q     = "p95:argus.http.latency{${local.e}} by {route}"
+            q     = "p95:argus.http.latency{${local.e},${local.no_probes}} by {route}"
             crit  = var.api_p95_critical_s
           },
           {
@@ -24,14 +24,14 @@ locals {
         [
           {
             title = "Busiest routes", kind = "toplist", w = 4
-            q     = "sum:argus.http.requests{${local.e}} by {route}.as_count()"
+            q     = "sum:argus.http.requests{${local.e},${local.no_probes}} by {route}.as_count()"
           },
           { title = "Routes that fail", kind = "toplist", w = 4
-            q     = "sum:argus.http.requests{${local.e},status_class:5xx} by {route}.as_count()"
+            q     = "sum:argus.http.requests{${local.e},${local.no_probes},status_class:5xx} by {route}.as_count()"
           },
           {
             title = "How request times spread (s)", kind = "heatmap", w = 4
-            q     = "histogram:argus.http.latency{${local.e}}"
+            q     = "histogram:argus.http.latency{${local.e},${local.no_probes}}"
           },
         ],
       ]
@@ -45,9 +45,9 @@ locals {
         },
         {
           title = "Busiest methods", kind = "toplist", w = 4
-          q     = "sum:argus.rpc.requests{${local.e}} by {service,method}.as_count()"
+          q     = "sum:argus.rpc.requests{${local.e}} by {rpc_service,method}.as_count()"
         },
-        { title = "Call time by service, slowest 5% (s)", q = "p95:argus.rpc.latency{${local.e}} by {service}", w = 4 },
+        { title = "Call time by service, slowest 5% (s)", q = "p95:argus.rpc.latency{${local.e}} by {rpc_service}", w = 4 },
       ]]
     },
     {
