@@ -44,5 +44,8 @@ the app, access and runtime metrics with real data under `env:ci` (the `telemetr
 open until something is deployed: `aws.*`, `postgresql.*`, `elasticsearch.*` and `container.*` numbers, the SLOs, and
 that the permission list fits the chunk size of 120 actions per managed policy.
 
+Percentiles can be set only on a metric Datadog has received. Five histograms have never been sent
+(`distributions_never_sent`), so their "slowest 5%" stays empty until they are, and are taken off that list.
+
 The first apply must import the Cloudflare integration that already exists in the organisation, not create a second one:
 `terraform import 'datadog_integration_cloudflare_account.argus[0]' <id>`.

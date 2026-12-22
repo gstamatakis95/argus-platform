@@ -64,6 +64,9 @@ locals {
 resource "datadog_service_level_objective" "argus" {
   for_each = { for slug, s in local.slo_definitions : slug => s if var.manage_slos }
 
+  # An SLO that counts fast answers reads percentile data.
+  depends_on = [datadog_metric_tag_configuration.distribution]
+
   name        = "${local.name_prefix} ${each.value.name}"
   type        = can(each.value.slice) ? "time_slice" : "metric"
   description = each.value.description

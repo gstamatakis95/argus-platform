@@ -34,6 +34,15 @@ variable "manage_anthropic_integration" {
   default     = false
 }
 
+variable "distributions_never_sent" {
+  description = "Histograms Datadog has not received yet. It sets percentiles only on a metric it knows, so take a name out once it was sent."
+  type        = list(string)
+  default = [
+    "argus.llm.latency", "argus.jobs.duration", "argus.rpc.latency", "argus.relay.batch.duration",
+    "argus.access.decision.latency",
+  ]
+}
+
 locals {
   # Histograms of the metric catalogue with their tags (internal/app/metrics keeps this in step).
   distributions = {
@@ -72,7 +81,10 @@ resource "datadog_integration_anthropic_usage_and_costs_account" "argus" {
 
 # Percentile configuration is per metric and organisation-wide: only the state that owns the catalogue sets it.
 resource "datadog_metric_tag_configuration" "distribution" {
-  for_each = local.manage_catalog ? local.distributions : {}
+  for_each = {
+    for name, tags in local.distributions : name => tags
+    if local.manage_catalog && !contains(var.distributions_never_sent, name)
+  }
 
   metric_name         = each.key
   metric_type         = "distribution"
