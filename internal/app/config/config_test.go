@@ -30,14 +30,14 @@ func TestAuthGuards(t *testing.T) {
 	}
 }
 
-// TestLoad checks defaults, the old names and a bad number.
+// TestLoad checks defaults, values from the environment and a bad number.
 func TestLoad(t *testing.T) {
 	for _, kv := range os.Environ() {
 		if name, _, _ := strings.Cut(kv, "="); strings.HasPrefix(name, "ARGUS_") {
 			t.Setenv(name, "")
 		}
 	}
-	t.Setenv("ONTOSVC_DATABASE_URL", "postgres://x")
+	t.Setenv("ARGUS_DATABASE_URL", "postgres://x")
 	t.Setenv("ARGUS_JOBS_KEEP_DONE_DAYS", "2")
 	c, err := Load()
 	if err != nil || c.DatabaseURL != "postgres://x" || !c.RequireAuth || c.JobsKeepDone != 48*time.Hour ||

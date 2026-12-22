@@ -60,7 +60,7 @@ func list(name, def string) []string {
 func load() (settings, error) {
 	s := settings{
 		env: env("ARGUS_ENV", "local"), addr: env("ARGUS_ACCESS_ADDR", ":8790"),
-		dbURL:  env("ARGUS_ACCESS_DATABASE_URL", env("ARGUS_DATABASE_URL", os.Getenv("ONTOSVC_DATABASE_URL"))),
+		dbURL:  env("ARGUS_ACCESS_DATABASE_URL", os.Getenv("ARGUS_DATABASE_URL")),
 		schema: env("ARGUS_ACCESS_SCHEMA", "argus_access"), publicURL: env("ARGUS_ACCESS_PUBLIC_URL", ""),
 		issuer: env("ARGUS_ACCESS_ISSUER", ""), clientID: env("ARGUS_ACCESS_CLIENT_ID", "argus-local"),
 		authorizeURL: env("ARGUS_ACCESS_AUTHORIZE_URL", ""), tokenURL: env("ARGUS_ACCESS_TOKEN_URL", ""),
