@@ -1,0 +1,132 @@
+// Package config is everything the platform's processes read from their environment. Core's own settings
+// (ARGUS_DATABASE_URL, the model and search settings) are read here only where the platform needs them too. Every
+// variable is listed in docs/configuration.md, which a test checks. Secrets have no default.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Config are the settings of one process.
+type Config struct {
+	Env         string
+	Addr        string
+	DatabaseURL string
+	SearchURL   string
+	LogLevel    string
+	Telemetry   string
+
+	EdgeSecret    string
+	APIToken      string
+	RequireAuth   bool
+	AccessURL     string
+	AccessCache   time.Duration
+	DefaultTenant string
+
+	RelayInterval time.Duration
+
+	JobsBatch     int
+	JobsLease     time.Duration
+	JobsAttempts  int
+	JobsTenantCap int
+	JobsKeepDone  time.Duration
+
+	Bucket       string
+	UploadMax    int64
+	UploadTTL    time.Duration
+	TapTenant    string
+	TapNamespace string
+}
+
+// reader collects the first unreadable value while settings are read.
+type reader struct{ err error }
+
+// text reads a variable with a default.
+func (r *reader) text(name, def string) string {
+	if v := strings.TrimSpace(os.Getenv(name)); v != "" {
+		return v
+	}
+	return def
+}
+
+// core reads a setting core has too, by its new name and by the one the Python package used.
+func (r *reader) core(name string) string {
+	return r.text("ARGUS_"+name, r.text("ONTOSVC_"+name, ""))
+}
+
+// flag reads a yes or no.
+func (r *reader) flag(name string, def bool) bool {
+	v := strings.ToLower(r.text(name, strconv.FormatBool(def)))
+	return slices.Contains([]string{"1", "true", "yes", "on"}, v)
+}
+
+// number reads a number that must be positive.
+func (r *reader) number(name string, def float64) float64 {
+	v := r.text(name, "")
+	if v == "" {
+		return def
+	}
+	f, err := strconv.ParseFloat(v, 64)
+	if err != nil || f <= 0 {
+		if r.err == nil {
+			r.err = fmt.Errorf("%s must be a number above zero, not %q", name, v)
+		}
+		return def
+	}
+	return f
+}
+
+// seconds reads a duration in seconds.
+func (r *reader) seconds(name string, def float64) time.Duration {
+	return time.Duration(r.number(name, def) * float64(time.Second))
+}
+
+// Load reads the settings.
+func Load() (Config, error) {
+	r := &reader{}
+	c := Config{
+		Env: r.text("ARGUS_ENV", "local"), Addr: r.text("ARGUS_ADDR", ":8000"),
+		DatabaseURL: r.core("DATABASE_URL"), SearchURL: r.core("SEARCH_URL"),
+		LogLevel: r.text("ARGUS_LOG_LEVEL", "INFO"), Telemetry: r.text("ARGUS_TELEMETRY", "datadog"),
+		EdgeSecret: r.text("ARGUS_ORIGIN_SHARED_SECRET", ""), APIToken: r.text("ARGUS_API_TOKEN", ""),
+		RequireAuth: r.flag("ARGUS_REQUIRE_AUTH", true),
+		AccessURL:   strings.TrimRight(r.text("ARGUS_ACCESS_URL", ""), "/"),
+		AccessCache: r.seconds("ARGUS_ACCESS_CACHE_S", 5), DefaultTenant: r.text("ARGUS_DEFAULT_TENANT", "default"),
+		RelayInterval: r.seconds("ARGUS_RELAY_INTERVAL_S", 1),
+		JobsBatch:     int(r.number("ARGUS_JOBS_BATCH", 4)), JobsLease: r.seconds("ARGUS_JOBS_LEASE_S", 300),
+		JobsAttempts:  int(r.number("ARGUS_JOBS_MAX_ATTEMPTS", 5)),
+		JobsTenantCap: int(r.number("ARGUS_JOBS_TENANT_CAP", 2)),
+		JobsKeepDone:  86400 * r.seconds("ARGUS_JOBS_KEEP_DONE_DAYS", 7),
+		Bucket:        r.text("ARGUS_UPLOADS_BUCKET", ""),
+		UploadMax:     int64(r.number("ARGUS_UPLOAD_MAX_BYTES", 50<<20)),
+		UploadTTL:     r.seconds("ARGUS_UPLOAD_URL_TTL_S", 900),
+		TapTenant:     r.text("ARGUS_TAP_TENANT", "default"),
+		TapNamespace:  r.text("ARGUS_TAP_NAMESPACE", "wikipedia"),
+	}
+	if r.err == nil && c.DatabaseURL == "" {
+		r.err = errors.New("ARGUS_DATABASE_URL must name the Postgres database")
+	}
+	return c, r.err
+}
+
+// Local tells whether this is a run on somebody's machine or in a test.
+func (c Config) Local() bool {
+	return slices.Contains([]string{"local", "dev", "test"}, c.Env)
+}
+
+// CheckAuth refuses to serve without protection anywhere but in a local run.
+func (c Config) CheckAuth() error {
+	if c.RequireAuth && c.EdgeSecret == "" && c.APIToken == "" {
+		return errors.New("ARGUS_REQUIRE_AUTH is on but neither ARGUS_ORIGIN_SHARED_SECRET nor ARGUS_API_TOKEN is set")
+	}
+	if !c.RequireAuth && !c.Local() {
+		return fmt.Errorf("auth may be off only when ARGUS_ENV is local, dev or test, not %q", c.Env)
+	}
+	return nil
+}

@@ -1,37 +1,40 @@
 # syntax=docker/dockerfile:1.7
-# The platform image: argus-core (ontosvc, at the release pyproject.toml pins) and ontoplatform in one virtualenv. One image, several processes:
-#   ontoplatform api | relay | worker | migrate      (the Helm chart picks the command per Deployment or Job)
+# The platform image: argus-platform, one static Go binary that holds argus-core (at the commit go.mod pins), the
+# workbench and the platform's adapters. One image, several processes:
+#   argus-platform serve | relay | worker | migrate      (the Helm chart picks the command per Deployment or Job)
 #
 # Build from the repository root (see /.dockerignore):
 #   docker build -f deploy/images/app.Dockerfile -t argus/app:dev .
-# Behind a TLS-intercepting proxy, pass its CA as a build secret; it is used by pip only and never lands in a layer:
+# Behind a TLS-intercepting proxy, pass its CA as a build secret; the Go module download uses it, no layer keeps it:
 #   docker build --secret id=ca,src=$HOME/.ccr/ca-bundle.crt ...
-# Multi-arch: every dependency has manylinux wheels for amd64 and arm64 (`docker buildx build --platform linux/amd64,linux/arm64`).
-ARG PYTHON_IMAGE=mirror.gcr.io/library/python:3.12.16-slim-trixie
+# Multi-arch: pure Go with CGO off (`docker buildx build --platform linux/amd64,linux/arm64`).
+ARG GO_IMAGE=mirror.gcr.io/library/golang:1.26.12-trixie
+ARG RUNTIME_IMAGE=gcr.io/distroless/static-debian12:nonroot
 
-FROM ${PYTHON_IMAGE} AS build
-ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONDONTWRITEBYTECODE=1
-RUN python -m venv /opt/venv
-ENV PATH=/opt/venv/bin:$PATH
+FROM ${GO_IMAGE} AS build
+ARG VERSION=dev
+ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOFLAGS=-mod=readonly
 WORKDIR /src
-COPY pyproject.toml pyproject.toml
-COPY src src
-# Extras: aws (boto3, SigV4 for OpenSearch Service). argus-core comes from its tagged release archive (no git needed).
-RUN --mount=type=secret,id=ca,required=false \
-    if [ -s /run/secrets/ca ]; then export PIP_CERT=/run/secrets/ca; fi; \
-    pip install ".[aws]" \
-    && python -c "import ontosvc, ontoplatform, psycopg, opensearchpy, uvicorn"
+COPY go.mod go.sum ./
+RUN --mount=type=secret,id=ca,required=false --mount=type=cache,target=/go/pkg/mod \
+    if [ -s /run/secrets/ca ]; then export SSL_CERT_FILE=/run/secrets/ca GIT_SSL_CAINFO=/run/secrets/ca; fi; \
+    go mod download
+COPY cmd cmd
+COPY internal internal
+COPY gen gen
+RUN --mount=type=secret,id=ca,required=false --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    if [ -s /run/secrets/ca ]; then export SSL_CERT_FILE=/run/secrets/ca GIT_SSL_CAINFO=/run/secrets/ca; fi; \
+    go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/argus-platform ./cmd/argus-platform \
+    && /out/argus-platform version
 
-FROM ${PYTHON_IMAGE}
+FROM ${RUNTIME_IMAGE}
 LABEL org.opencontainers.image.title="argus-app" \
-      org.opencontainers.image.description="Argus platform: ontoplatform api, relay, worker and migrate" \
+      org.opencontainers.image.description="Argus platform: argus-platform serve, relay, worker and migrate" \
       org.opencontainers.image.licenses="Apache-2.0"
-ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
-    ONTOSVC_STATE_DIR=/var/lib/argus ARGUS_ENV=local
-RUN groupadd --gid 10001 argus && useradd --uid 10001 --gid argus --home-dir /var/lib/argus --create-home --shell /usr/sbin/nologin argus
-COPY --from=build /opt/venv /opt/venv
-USER 10001:10001
-WORKDIR /var/lib/argus
+COPY --from=build /out/argus-platform /usr/local/bin/argus-platform
+ENV ARGUS_ENV=local ARGUS_ADDR=:8000
 EXPOSE 8000
-ENTRYPOINT ["ontoplatform"]
-CMD ["api", "--host", "0.0.0.0", "--port", "8000"]
+USER 65532:65532
+ENTRYPOINT ["/usr/local/bin/argus-platform"]
+CMD ["serve"]

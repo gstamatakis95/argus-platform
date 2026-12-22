@@ -3,7 +3,7 @@
 	"version": "0.1.0",
 	"private": true,
 	"type": "module",
-	"description": "Argus edge Worker: workbench UI assets, gateway to the Python origin, Wikipedia tap and per-page debounce on Durable Objects, local queue buffer",
+	"description": "Argus edge Worker: workbench UI assets, gateway to the origin, Wikipedia tap and per-page debounce on Durable Objects, local queue buffer",
 	"scripts": {
 		"sync-assets": "node scripts/sync-assets.mjs",
 		"mock-stream": "node scripts/mock-stream.mjs",

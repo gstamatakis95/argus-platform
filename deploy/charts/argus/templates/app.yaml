@@ -15,22 +15,22 @@ spec:
         {{- include "argus.ddLabels" (dict "ctx" . "service" "argus-api") | nindent 8 }}
       {{- if .Values.datadog.enabled }}
       annotations:
-        ad.datadoghq.com/app.logs: '[{"source":"python","service":"argus-api"}]'
+        ad.datadoghq.com/app.logs: '[{"source":"go","service":"argus-api"}]'
       {{- end }}
     spec:
       securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
       enableServiceLinks: false
       {{- include "argus.scheduling" . | nindent 6 }}
-      initContainers: {{- include "argus.waitForDeps" . | nindent 8 }}
+      initContainers: {{- include "argus.waitForDeps" (dict "ctx" . "service" "argus-api" "migrated" true) | nindent 8 }}
       containers:
         - name: app
           image: {{ include "argus.appImage" . }}
           imagePullPolicy: {{ .Values.images.app.pullPolicy }}
-          args: ["api", "--host", "0.0.0.0", "--port", "{{ .Values.app.port }}"]
+          args: ["serve", "--addr", ":{{ .Values.app.port }}"]
           ports:
             - name: http
               containerPort: {{ .Values.app.port }}
-          env: {{- include "argus.pythonEnv" (dict "ctx" . "service" "argus-api") | nindent 12 }}
+          env: {{- include "argus.appEnv" (dict "ctx" . "service" "argus-api") | nindent 12 }}
           startupProbe:
             httpGet: { path: /healthz, port: http }
             periodSeconds: 3
@@ -46,8 +46,8 @@ spec:
           resources: {{- toYaml .Values.app.resources | nindent 12 }}
           securityContext: {{- toYaml .Values.containerSecurityContext | nindent 12 }}
             readOnlyRootFilesystem: true
-          volumeMounts: {{- include "argus.pythonVolumeMounts" . | nindent 12 }}
-      volumes: {{- include "argus.pythonVolumes" . | nindent 8 }}
+          volumeMounts: {{- include "argus.appVolumeMounts" . | nindent 12 }}
+      volumes: {{- include "argus.appVolumes" . | nindent 8 }}
 ---
 apiVersion: v1
 kind: Service

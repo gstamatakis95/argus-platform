@@ -41,8 +41,8 @@ locals {
     url  = "${local.catalog_app_url}${datadog_dashboard_json.overview[0].url}"
   }] : []
 
-  # Shared by every Python service: the lockfile and pyproject.toml (which pins argus-core).
-  catalog_python_shared = ["pyproject.toml", "uv.lock"] # argus-core comes in through the pin in pyproject.toml
+  # Shared by every process of the app image: go.mod pins argus-core.
+  catalog_app_shared = ["cmd/argus-platform/**", "go.mod", "go.sum", "internal/app/config/**", "internal/app/datadog/**"]
 
   catalog_services = {
     (local.services.edge) = {
@@ -57,13 +57,13 @@ locals {
     }
     (local.services.api) = {
       display     = "Argus API"
-      description = "Python HTTP API, MCP agent tools and the review workbench backend, on the k3s node."
+      description = "The HTTP and gRPC API, MCP agent tools and the review workbench backend, on the k3s node."
       tier        = "1"
       type        = "http"
-      languages   = ["python"]
+      languages   = ["go"]
       depends_on  = []
       paths = concat(
-        ["src/ontoplatform/api/**", "src/ontoplatform/adapters/**"], local.catalog_python_shared,
+        ["internal/app/gate/**", "internal/app/uploads/**", "internal/app/opensearch/**"], local.catalog_app_shared,
       )
       docs = "docs/24-core-and-platform.md"
     }
@@ -72,10 +72,10 @@ locals {
       description = "Claims jobs from the Postgres jobs table (uploads from S3, tap events) and runs extraction."
       tier        = "2"
       type        = "custom"
-      languages   = ["python"]
+      languages   = ["go"]
       depends_on  = ["service:${local.services.edge}"]
       paths = concat(
-        ["src/ontoplatform/ingest/**", "src/ontoplatform/adapters/**"], local.catalog_python_shared,
+        ["internal/app/work/**", "internal/app/objects/**"], local.catalog_app_shared,
       )
       docs = "docs/24-core-and-platform.md"
     }
@@ -84,9 +84,9 @@ locals {
       description = "Follows the Postgres version log (transactional outbox) and indexes it into OpenSearch."
       tier        = "2"
       type        = "custom"
-      languages   = ["python"]
+      languages   = ["go"]
       depends_on  = []
-      paths       = concat(["src/ontoplatform/adapters/**"], local.catalog_python_shared)
+      paths       = concat(["internal/app/opensearch/**"], local.catalog_app_shared)
       docs        = "docs/24-core-and-platform.md"
     }
   }

@@ -9,12 +9,10 @@ SHELL := /usr/bin/env bash
 .DEFAULT_GOAL := help
 
 LOCAL := deploy/local
-# The repository's virtualenv when there is one (uv sync --all-packages), else whatever python3 is on PATH.
-PY := $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 export PATH := $(CURDIR)/.argus/bin:$(PATH)
 export KUBECONFIG := $(CURDIR)/.argus/kubeconfig
 
-.PHONY: help up down smoke logs images kind-load deploy core-checkout test conformance ui lint access access-e2e
+.PHONY: help up down smoke logs images kind-load deploy test ui lint access access-e2e
 
 help: ## List the targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z][a-z0-9-]+:.*## / {printf "  \033[1m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -56,38 +54,23 @@ access: ## The access service alone with the stub issuer on :8790 (ARGUS_ACCESS_
 access-e2e: ## The access screens end to end in Chromium against ACCESS_URL (default http://localhost:8790; NODE_PATH reaches playwright)
 	ACCESS_URL=$(ACCESS_URL) node tests/ui/access.mjs
 
-CORE_DIR := .argus/argus-core
-CORE_REF = $(shell $(PY) -c "import tomllib,re; d=tomllib.load(open('pyproject.toml','rb'))['project']['dependencies']; print(re.search(r'argus-core.*/archive/(?:refs/tags/)?([^/]+)\.tar\.gz', ' '.join(d)).group(1))")
+test: ## Every Go test (ARGUS_TEST_DATABASE_URL, ARGUS_TEST_OS_URL and ARGUS_TEST_S3_BUCKET for those that need a service)
+	go test ./...
 
-core-checkout: ## Check out argus-core at the release pyproject.toml pins into .argus/argus-core (its tests and boundary check)
-	@git init -q $(CORE_DIR)
-	@git -C $(CORE_DIR) fetch -q --depth 1 https://github.com/gstamatakis95/argus-core.git $(CORE_REF)
-	@git -C $(CORE_DIR) checkout -q --force --detach FETCH_HEAD
+ui: ## argus-core's browser suites on argus-platform, Postgres and OpenSearch (SUITES="smoke graph" for some; needs Node + Playwright)
+	tools/ui-on-services.sh $(SUITES)
 
-test: ## The platform's tests (ARGUS_TEST_PG_URL / ARGUS_TEST_OS_URL for the adapters)
-	$(PY) -m pytest -q tests
-
-conformance: core-checkout ## The pinned argus-core suite on Postgres and OpenSearch (ONTOSVC_MEMORY_STORE_URL, ONTOSVC_SEARCH_URL)
-	cd $(CORE_DIR) && $(abspath $(PY)) -m pytest -q tests
-
-ui: core-checkout ## The pinned argus-core browser suites on Postgres + OpenSearch (SUITES="smoke graph" for some; needs Node + Playwright)
-	cd $(CORE_DIR) && PATH=$(abspath $(dir $(PY))):$$PATH $(CURDIR)/tools/ui-on-services.sh $(SUITES)
-
-lint: ## Boundary check, ruff, the Helm chart, the shell scripts and the edge Worker (Biome)
-	$(MAKE) -s core-checkout
-	$(PY) $(CORE_DIR)/tools/check_boundary.py src/ontoplatform
-	@# ruff: syntax errors and undefined names only (the repository has no ruff configuration of its own yet)
-	@if command -v ruff >/dev/null 2>&1; then ruff check --select E9,F63,F7,F82 src; \
-	  elif [ -x .venv/bin/ruff ]; then .venv/bin/ruff check --select E9,F63,F7,F82 src; \
-	  else echo "ruff not installed: skipped"; fi
+lint: ## Go (vet, golangci-lint, house rules), the Helm chart, the shell scripts and the edge Worker (Biome)
+	go vet ./...
+	@if command -v golangci-lint >/dev/null 2>&1; then golangci-lint run ./...; else echo "golangci-lint not installed: skipped"; fi
+	go run ./tools/gostyle .
 	$(LOCAL)/up.sh tools
 	helm lint deploy/charts/argus -f deploy/charts/argus/values-local.yaml --set images.app.tag=lint
 	helm template argus deploy/charts/argus -f deploy/charts/argus/values-aws.yaml \
 	  --set images.app.repository=registry.invalid/argus-app --set images.app.tag=lint \
 	  --set images.access.repository=registry.invalid/argus-access --set images.access.tag=lint \
-	  --set uploadsBucket=lint-bucket \
-	  --set queueUrl=https://queue.invalid >/dev/null
-	bash -n $(LOCAL)/*.sh deploy/images/edge-entrypoint.sh
-	@if command -v shellcheck >/dev/null 2>&1; then shellcheck -x -P SCRIPTDIR $(LOCAL)/*.sh deploy/images/edge-entrypoint.sh; \
+	  --set uploadsBucket=lint-bucket >/dev/null
+	bash -n $(LOCAL)/*.sh tools/ui-on-services.sh deploy/images/edge-entrypoint.sh
+	@if command -v shellcheck >/dev/null 2>&1; then shellcheck -x -P SCRIPTDIR $(LOCAL)/*.sh tools/ui-on-services.sh deploy/images/edge-entrypoint.sh; \
 	  else echo "shellcheck not installed: skipped"; fi
 	@if [ -d edge/node_modules ]; then cd edge && pnpm run lint; else echo "edge: pnpm install first (skipped)"; fi

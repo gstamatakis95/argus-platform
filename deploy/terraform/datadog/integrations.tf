@@ -2,10 +2,10 @@
 #
 #   RUM application       the workbench's Real User Monitoring and Session Replay (typed input masked). Its client
 #                         token is public by design; the app reads ARGUS_RUM_APPLICATION_ID and ARGUS_RUM_CLIENT_TOKEN
-#                         (argus-core src/ontosvc/lab/http/app.py, rum_snippet). One per environment.
+#                         (argus-core internal/gateway/rum.go). One per environment.
 #   Anthropic usage/cost  Datadog reads the Anthropic organisation's usage and cost report (Admin API key, write-only,
 #                         never in state). Off until TF_VAR_anthropic_admin_key is set.
-#   Distributions         percentiles on for every histogram of core's catalogue (ontosvc.telemetry.METRICS), so
+#   Distributions         percentiles on for every histogram of core's catalogue (ports/telemetry), so
 #                         dashboards and monitors can ask for p50/p95/p99.
 
 variable "manage_rum" {
@@ -35,7 +35,7 @@ variable "manage_anthropic_integration" {
 }
 
 locals {
-  # Histograms of ontosvc.telemetry.METRICS with their tags (tests/test_observability.py keeps this in step).
+  # Histograms of the metric catalogue with their tags (internal/app/metrics keeps this in step).
   distributions = {
     "argus.http.latency"         = ["route", "method", "status_class"]
     "argus.llm.latency"          = ["step", "model", "provider"]
@@ -45,6 +45,7 @@ locals {
     "argus.ask.latency"          = ["outcome"]
     "argus.relay.batch.duration" = []
     "argus.jobs.duration"        = ["kind"]
+    "argus.rpc.latency"          = ["service", "method", "code"]
   }
 }
 

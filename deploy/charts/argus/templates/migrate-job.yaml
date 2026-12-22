@@ -1,4 +1,4 @@
-{{- /* ontoplatform migrate: the tables and the search indexes. A hook, so helm upgrade --install returns after it. */}}
+{{- /* argus-platform migrate: the tables and the search indexes. A hook, so helm upgrade --install returns after it. */}}
 {{- if .Values.migrate.enabled }}
 apiVersion: batch/v1
 kind: Job
@@ -23,19 +23,19 @@ spec:
       securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
       enableServiceLinks: false
       {{- include "argus.scheduling" . | nindent 6 }}
-      initContainers: {{- include "argus.waitForDeps" . | nindent 8 }}
+      initContainers: {{- include "argus.waitForDeps" (dict "ctx" . "service" "argus-migrate" "migrated" false) | nindent 8 }}
         {{- include "argus.dbRoles" . | nindent 8 }}
       containers:
         - name: migrate
           image: {{ include "argus.appImage" . }}
           imagePullPolicy: {{ .Values.images.app.pullPolicy }}
           args: {{- toYaml .Values.migrate.args | nindent 12 }}
-          env: {{- include "argus.pythonEnv" (dict "ctx" . "service" "argus-migrate") | nindent 12 }}
+          env: {{- include "argus.appEnv" (dict "ctx" . "service" "argus-migrate") | nindent 12 }}
           resources: {{- toYaml .Values.migrate.resources | nindent 12 }}
           securityContext: {{- toYaml .Values.containerSecurityContext | nindent 12 }}
             readOnlyRootFilesystem: true
-          volumeMounts: {{- include "argus.pythonVolumeMounts" . | nindent 12 }}
-      volumes: {{- include "argus.pythonVolumes" . | nindent 8 }}
+          volumeMounts: {{- include "argus.appVolumeMounts" . | nindent 12 }}
+      volumes: {{- include "argus.appVolumes" . | nindent 8 }}
         {{- if .Values.local.enabled }}
         - name: db-roles
           configMap: { name: {{ .Release.Name }}-db-roles }

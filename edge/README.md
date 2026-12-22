@@ -2,7 +2,7 @@
 
 One Cloudflare Worker (TypeScript, wrangler 4) with three jobs (docs/24 sections 5 and 6.0, docs/23 sections 2 and 3):
 
-1. **Gateway.** Serves the workbench UI as Workers static assets and proxies everything else to the Python origin,
+1. **Gateway.** Serves the workbench UI as Workers static assets and proxies everything else to the origin,
    adding a request id, W3C and Datadog trace headers, bearer auth on writes, a per-IP rate limit, the edge
    signature `x-argus-edge-auth`, and an edge cache for immutable past reads (`tx_at`/`as_of` in the past).
 2. **Wikipedia tap.** A Durable Object holds the EventStreams SSE connection, filters it to a tracked set of pages
@@ -21,12 +21,12 @@ Lance or engine specific came along.
 pnpm install
 pnpm mock-stream                      # mock EventStreams on 127.0.0.1:8099 (replays test/fixtures/*.jsonl)
 pnpm dev                              # wrangler dev --env local --local on 127.0.0.1:8787 (syncs ./public first)
-# optional: the Python app on 127.0.0.1:8000 for the proxied routes (else they answer 502)
+# optional: the app (`argus-platform serve`) on 127.0.0.1:8000 for the proxied routes (else they answer 502)
 
 curl -X PUT localhost:8787/internal/tap/pages -H 'content-type: application/json' \
   --data @test/fixtures/tracked.json   # track Apple Inc., Microsoft, Nvidia, Q312, Q2283, Q182477, ...
 curl localhost:8787/internal/tap/status
-# with the Python app running: ontoplatform jobs stats
+# with the app running: argus-platform jobs stats
 ```
 
 Jobs appear after `DEBOUNCE_SECONDS` (900); add `--var DEBOUNCE_SECONDS:5` to `pnpm dev` for a quick look. Copy
@@ -40,7 +40,7 @@ env `local`, the mock stream started by `vitest.config.ts`) and `wrangler deploy
 
 | Method | Path | What | Auth |
 | --- | --- | --- | --- |
-| GET | `/`, `/app/*` | workbench UI (static assets, from `argus-core src/ontosvc/static/app` via `scripts/sync-assets.mjs`) | none |
+| GET | `/`, `/app/*` | workbench UI (static assets, argus-core's, via `scripts/sync-assets.mjs`) | none |
 | GET | `/healthz` | edge liveness; does not call the origin | none |
 | GET | `/internal/tap/status` | connected, last event id and time, lag, counts, tracked totals, next alarm | shared secret or API token |
 | GET, PUT | `/internal/tap/pages` | read or replace the tracked set: JSON list of `{wiki, title, page_id?}` or `"Q123"` | shared secret or API token |

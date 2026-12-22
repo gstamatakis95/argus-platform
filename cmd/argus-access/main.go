@@ -60,7 +60,7 @@ func list(name, def string) []string {
 func load() (settings, error) {
 	s := settings{
 		env: env("ARGUS_ENV", "local"), addr: env("ARGUS_ACCESS_ADDR", ":8790"),
-		dbURL:  env("ARGUS_ACCESS_DATABASE_URL", env("ARGUS_JOBS_DATABASE_URL", os.Getenv("ONTOSVC_DATABASE_URL"))),
+		dbURL:  env("ARGUS_ACCESS_DATABASE_URL", env("ARGUS_DATABASE_URL", os.Getenv("ONTOSVC_DATABASE_URL"))),
 		schema: env("ARGUS_ACCESS_SCHEMA", "argus_access"), publicURL: env("ARGUS_ACCESS_PUBLIC_URL", ""),
 		issuer: env("ARGUS_ACCESS_ISSUER", ""), clientID: env("ARGUS_ACCESS_CLIENT_ID", "argus-local"),
 		authorizeURL: env("ARGUS_ACCESS_AUTHORIZE_URL", ""), tokenURL: env("ARGUS_ACCESS_TOKEN_URL", ""),
@@ -84,7 +84,7 @@ func load() (settings, error) {
 func (s settings) check() error {
 	switch {
 	case s.dbURL == "":
-		return errors.New("ARGUS_ACCESS_DATABASE_URL (or ONTOSVC_DATABASE_URL) is required")
+		return errors.New("ARGUS_ACCESS_DATABASE_URL (or ARGUS_DATABASE_URL) is required")
 	case s.stub && !slices.Contains([]string{"local", "dev", "test"}, s.env):
 		return errors.New("the stub issuer signs in anyone: it runs only with ARGUS_ENV local, dev or test")
 	case !s.stub && s.issuer == "":

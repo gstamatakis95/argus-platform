@@ -1,6 +1,6 @@
 # k3s on the AWS node (docs/24 section 6.0): RDS and OpenSearch Service, the edge on Cloudflare, Datadog on.
-# The Secret (secrets.name) is filled from Secrets Manager and must hold ONTOSVC_DATABASE_URL
-# (postgresql://argus:...@<rds endpoint>:5432/argus?sslmode=require), ONTOSVC_SEARCH_URL
+# The Secret (secrets.name) is filled from Secrets Manager and must hold ARGUS_DATABASE_URL
+# (postgresql://argus:...@<rds endpoint>:5432/argus?sslmode=require), ARGUS_SEARCH_URL
 # (opensearch+https://<domain endpoint>:443?aws=<region>) and ARGUS_ORIGIN_SHARED_SECRET.
 # Images come from a registry (ECR or GHCR), pinned by tag; set images.app.repository/tag at deploy time.
 env: prod

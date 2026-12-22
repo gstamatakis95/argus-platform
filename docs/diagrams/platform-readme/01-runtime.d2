@@ -5,20 +5,24 @@
 
 direction: right
 edge: "Edge Worker (Cloudflare)\nauth, UI assets, source taps"
-queue: "Queue\n(Cloudflare Queues, pull;\nlocally the edge buffer)" {shape: queue}
-node: "App node (k3s on EC2; kind locally)" {
-  api: "argus api\nFastAPI: lab routes + /mcp"
-  worker: "argus worker\npull -> handler by source -> ack"
-  relay: "argus relay\nfollows the version log"
+node: "App node (k3s on EC2; kind locally)\none binary: argus-platform" {
+  api: "serve\nREST, gRPC, MCP, workbench"
+  worker: "worker\nclaims jobs, runs extraction"
+  relay: "relay\nfollows the version log"
 }
-pg: "Postgres (RDS)\nsource of truth + version log (outbox)" {shape: cylinder}
+access: "argus-access\nworkspaces, teams, roles, invites"
+pg: "Postgres (RDS)\nsource of truth, version log,\njobs queue" {shape: cylinder}
+s3: "S3\nuploaded files" {shape: cylinder}
 os: "OpenSearch\nlexical + kNN read side" {shape: cylinder}
 
 edge -> node.api: "x-argus-edge-auth\n(via Tunnel)"
-edge -> queue: "source events"
-queue -> node.worker: "pull / ack"
-node.worker -> pg: "facts, one tx"
-node.api -> pg: "reads, writes"
+edge -> access: "sign-in, screens"
+node.api -> access: "may this person do this?"
+node.api -> pg: "reads, writes, new jobs"
+node.api -> s3: "presigned uploads"
+node.api -> os: "search"
+pg -> node.worker: "claim, lease"
+s3 -> node.worker: "bytes"
+node.worker -> pg: "facts, one transaction"
 pg -> node.relay: "version log"
 node.relay -> os: "index"
-node.api -> os: "search"

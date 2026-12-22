@@ -1,6 +1,8 @@
 # Design overview
 
 > **Two repositories since 21 December 2026.** `core/` became [argus-core](https://github.com/gstamatakis95/argus-core) (package `ontosvc`, released as tags) and `platform/` became this repository's root (`src/`, `edge/`, `deploy/`, `tools/`). Paths below that start with `core/` or `platform/` are from before the split; the boundary, the interfaces and their checks are unchanged (the boundary check and the conformance suite now run against the pinned core release).
+>
+> **Go since 22 December 2026.** Core and platform are Go now: core is the module `github.com/gstamatakis95/argus-core` (binary `argus`, [its doc 23](https://github.com/gstamatakis95/argus-core/blob/main/docs/23-go-port.md)) and the platform is the binary `argus-platform` ([README](../README.md)). Where this page says Python, FastAPI, `ontosvc`, `ontoplatform` or `ONTOSVC_*`, it describes the design as it was decided; the split, the boundary and the hosting still hold.
 
 Status: current design as of 21 December 2026. Start here. This page says what is decided, what is built, and what is still being worked out. The numbered docs hold the detail.
 

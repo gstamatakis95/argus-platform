@@ -3,13 +3,13 @@
 #
 #   deploy/local/up.sh [all|tools|cluster|images|kind-load|deploy|smoke]   (default: all; `make up`)
 #
-# all = tools, cluster (create if missing), images (build both), kind-load, deploy (secret, optional Datadog Agent,
+# all = tools, cluster (create if missing), images (build all three), kind-load, deploy (secret, optional Datadog Agent,
 # helm upgrade --install, wait), smoke. The edge Worker is then on http://localhost:8787.
 #
 # Environment:
 #   DD_API_KEY            set: install the Datadog Agent (official chart, datadoghq.eu, env:local) and turn telemetry on
 #   ARGUS_WIKI_CONTACT    optional contact for the Wikimedia User-Agent (stored in the local secret)
-#   ANTHROPIC_API_KEY     optional, stored in the local secret (for ONTOSVC_BACKEND=claude via --set config...)
+#   ANTHROPIC_API_KEY     optional, stored in the local secret (for --set config.ARGUS_BACKEND=llm)
 #   ARGUS_BUILD_CA        a CA bundle for image builds behind a TLS-intercepting proxy (passed as a build secret, never
 #                         stored in an image); defaults to ~/.ccr/ca-bundle.crt when that file exists
 #   ARGUS_HELM_ARGS       extra arguments for helm upgrade (e.g. "--set worker.replicas=0")
@@ -52,8 +52,10 @@ PATCH
 
 # docker build with the proxy and CA of this machine, if any. Prints nothing; the tag is content-addressed.
 build_one() {
-  local name="$1" dockerfile="$2" base_arg="$3" base_val="$4"
-  local -a args=(build -f "$dockerfile" -t "argus/$name:dev" --build-arg "$base_arg=$base_val")
+  local name="$1" dockerfile="$2" image
+  shift 2
+  local -a args=(build -f "$dockerfile" -t "argus/$name:dev")
+  for image in "$@"; do args+=(--build-arg "$image"); done
   local ca="${ARGUS_BUILD_CA:-}"
   if [ -z "$ca" ] && [ -s "$HOME/.ccr/ca-bundle.crt" ]; then ca="$HOME/.ccr/ca-bundle.crt"; fi
   if [ -n "$ca" ]; then args+=(--secret "id=ca,src=$ca"); fi
@@ -62,7 +64,7 @@ build_one() {
     args+=(--network host --build-arg "HTTPS_PROXY=${HTTPS_PROXY:-$https_proxy}" --build-arg "NO_PROXY=$NO_PROXY")
   fi
   log "building argus/$name ($dockerfile)"
-  DOCKER_BUILDKIT=1 docker "${args[@]}" "$REPO_ROOT" >&2
+  DOCKER_BUILDKIT=1 docker "${args[@]}" "$REPO_ROOT" >&2 || die "building argus/$name failed"
   local id; id="$(docker image inspect -f '{{.Id}}' "argus/$name:dev")"; id="${id#sha256:}"
   docker tag "argus/$name:dev" "argus/$name:${id:0:12}"
   printf '%s' "${id:0:12}"
@@ -70,9 +72,10 @@ build_one() {
 
 cmd_images() {
   local app edge access
-  app="$(build_one app "$REPO_ROOT/deploy/images/app.Dockerfile" PYTHON_IMAGE "$PYTHON_IMAGE")"
-  edge="$(build_one edge "$REPO_ROOT/deploy/images/edge.Dockerfile" NODE_IMAGE "$NODE_IMAGE")"
-  access="$(build_one access "$REPO_ROOT/deploy/images/access.Dockerfile" GO_IMAGE "$GO_IMAGE")"
+  app="$(build_one app "$REPO_ROOT/deploy/images/app.Dockerfile" "GO_IMAGE=$GO_IMAGE")" || exit 1
+  edge="$(build_one edge "$REPO_ROOT/deploy/images/edge.Dockerfile" "NODE_IMAGE=$NODE_IMAGE" \
+    "GO_IMAGE=$GO_IMAGE")" || exit 1
+  access="$(build_one access "$REPO_ROOT/deploy/images/access.Dockerfile" "GO_IMAGE=$GO_IMAGE")" || exit 1
   mkdir -p "$(dirname "$IMAGES_ENV")"
   printf 'APP_TAG=%s\nEDGE_TAG=%s\nACCESS_TAG=%s\n' "$app" "$edge" "$access" > "$IMAGES_ENV"
   log "images: argus/app:$app argus/edge:$edge argus/access:$access"
@@ -189,14 +192,10 @@ cmd_deploy() {
   log "waiting for the rollouts"
   local r
   for r in statefulset/"$RELEASE"-postgres statefulset/"$RELEASE"-opensearch statefulset/"$RELEASE"-seaweedfs \
-           deployment/"$RELEASE"-access deployment/"$RELEASE"-app deployment/"$RELEASE"-relay deployment/"$RELEASE"-edge; do
+           deployment/"$RELEASE"-access deployment/"$RELEASE"-app deployment/"$RELEASE"-relay deployment/"$RELEASE"-worker \
+           deployment/"$RELEASE"-edge; do
     kc rollout status "$r" --timeout 10m
   done
-  # The worker's module may still be in progress elsewhere: report its state, never fail on it.
-  if ! kc rollout status deployment/"$RELEASE"-worker --timeout 60s >/dev/null 2>&1; then
-    log "note: deployment/$RELEASE-worker is not ready (expected until ontoplatform.ingest.worker lands):"
-    kc get pods -l app.kubernetes.io/component=worker --no-headers >&2 || true
-  fi
   kc get pods -o wide >&2
 }
 

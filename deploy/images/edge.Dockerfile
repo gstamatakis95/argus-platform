@@ -8,15 +8,18 @@
 # Multi-arch: workerd ships linux-64 and linux-arm64 binaries, both glibc (hence a Debian base, not Alpine).
 ARG NODE_IMAGE=mirror.gcr.io/library/node:22.24.0-trixie-slim
 
-ARG PYTHON_IMAGE=mirror.gcr.io/library/python:3.12.16-slim-trixie
+ARG GO_IMAGE=mirror.gcr.io/library/golang:1.26.12-trixie
 
-# The workbench UI is argus-core's: fetch the release pyproject.toml pins and keep only its static files.
-FROM ${PYTHON_IMAGE} AS core
-COPY pyproject.toml /tmp/pyproject.toml
-RUN --mount=type=secret,id=ca,required=false \
-    if [ -s /run/secrets/ca ]; then export PIP_CERT=/run/secrets/ca; fi; \
-    python -c "import tomllib; d = tomllib.load(open('/tmp/pyproject.toml', 'rb'))['project']['dependencies']; print(next(x for x in d if x.startswith('argus-core')))" > /tmp/core.txt \
-    && pip install --no-cache-dir --no-deps --target /core -r /tmp/core.txt && test -f /core/ontosvc/static/app/index.html
+# The workbench UI is argus-core's: its files at the commit go.mod pins.
+FROM ${GO_IMAGE} AS core
+ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOFLAGS=-mod=readonly
+WORKDIR /src
+COPY go.mod go.sum ./
+COPY tools/workbench tools/workbench
+RUN --mount=type=secret,id=ca,required=false --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    if [ -s /run/secrets/ca ]; then export SSL_CERT_FILE=/run/secrets/ca GIT_SSL_CAINFO=/run/secrets/ca; fi; \
+    go run ./tools/workbench /core && test -f /core/index.html
 
 FROM ${NODE_IMAGE}
 LABEL org.opencontainers.image.title="argus-edge" \
@@ -39,7 +42,7 @@ RUN --mount=type=secret,id=ca,required=false,uid=1000 \
     if [ -s /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; \
     pnpm install --frozen-lockfile && ./node_modules/.bin/wrangler --version
 COPY --chown=node:node edge/ ./
-COPY --chown=node:node --from=core /core/ontosvc/static/app /srv/core-static
+COPY --chown=node:node --from=core /core /srv/core-static
 RUN ARGUS_CORE_STATIC=/srv/core-static node scripts/sync-assets.mjs && mkdir -p .wrangler
 COPY --chown=node:node --chmod=0755 deploy/images/edge-entrypoint.sh /usr/local/bin/edge-entrypoint
 EXPOSE 8787

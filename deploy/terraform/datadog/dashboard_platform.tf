@@ -3,11 +3,11 @@
 # Datadog AI Gateway, per-tenant spend), feature flags, then Postgres and OpenSearch. Same widget shape as dashboard.tf.
 #
 # Where each number comes from (docs/27-observability.md, "What tracks each platform component"):
-#   argus.*                 the app (ontosvc.telemetry catalogue) and the edge Worker (argus.edge.*)
+#   argus.*                 the app (the catalogue of core's ports/telemetry) and the edge Worker (argus.edge.*)
 #   aws.cognito.*, aws.bedrock_agentcore.*, aws.rds.*, aws.s3.*
 #                           CloudWatch polling, the four namespaces of var.aws_metric_namespaces (George 2026-12-21)
 #   ecs.fargate.*           the Datadog Agent sidecar in each Fargate task
-#   ml_obs.*                LLM Observability (ddtrace on BYOK and Bedrock calls; the AI Gateway's own spans)
+#   ml_obs.*                LLM Observability (the app on BYOK and Bedrock calls; the AI Gateway's own spans)
 #   postgresql.*, elasticsearch.*
 #                           the cluster-checks Agent service (RDS Database Monitoring, the elastic check on OpenSearch)
 #   cloudflare.*            the Cloudflare integration

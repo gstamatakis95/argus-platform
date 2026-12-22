@@ -6,8 +6,8 @@
 direction: right
 
 APP: "argus process (ARGUS_TELEMETRY=datadog)" {
-  TR: "ddtrace\npatch_all: FastAPI, SQLAlchemy, psycopg,\nhttpx, botocore, anthropic, opensearch"
-  LLM: "LLM Observability\nworkflows: runs, Ask\nretrievals: search"
+  TR: "dd-trace-go\nrequests, SQL, runs, searches, answers,\nruntime metrics, profiler"
+  LLM: "LLM Observability\nworkflows: runs, Ask\nretrievals: search\nmodel calls: numbers only"
   MET: "argus.* metrics\ncounts, gauges, distributions"
   LOGS: "JSON logs\nwith dd.trace_id"
 }
