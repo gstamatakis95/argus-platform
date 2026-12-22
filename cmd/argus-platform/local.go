@@ -33,7 +33,7 @@ func demo(ctx context.Context, cfg config.Config, args []string, out io.Writer) 
 	if err := flags("demo", args, func(fs *flag.FlagSet) {
 		fs.StringVar(&cfg.Addr, "addr", cfg.Addr, "where to listen")
 		fs.StringVar(&d.Domain, "domain", "saas_support", "saas_support | insurance_claims | knowledge | temporal")
-		fs.StringVar(&d.GoldDir, "gold", "data/gold", "folder of the gold sets (in a checkout of argus-core)")
+		fs.StringVar(&d.GoldDir, "gold", "benchmarks/gold", "folder of the gold sets (in a checkout of argus-core)")
 		fs.BoolVar(&d.Backdate, "backdate", false, "temporal only: learn each call the day after it took place")
 	}); err != nil {
 		return err

@@ -13,6 +13,8 @@ Work that takes time, such as reading a file, is a **job**: one row in a Postgre
 
 The workbench does not use this path yet. It still sends files through the API, which stores them in the same place and writes the same kind of job.
 
+Cloning a namespace is a job as well, one for each clone.
+
 ## Whose turn it is
 
 ![Each workspace gets its turn](diagrams/fair-queue.svg)
