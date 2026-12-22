@@ -10,7 +10,7 @@ func overview() *canvas {
 	c.Box(495, 30, 435, 60, draw.Plain, "Programs and agents", "REST, gRPC and MCP")
 	c.Area(30, 124, 900, 104, "Cloudflare")
 	c.Box(50, 156, 860, 60, draw.Plain, "Edge Worker",
-		"serves the web UI, checks the token, limits the rate, passes the rest on")
+		"serves the web UI, asks writes for the API token, limits the rate")
 	c.Down("", pt{X: 247, Y: 90}, 124)
 	c.Down("", pt{X: 712, Y: 90}, 124)
 	c.Area(30, 268, 900, 150, "One Go program, argus-platform, and the access service next to it")
@@ -65,7 +65,7 @@ func oneRequest() *canvas {
 	steps := []struct {
 		name, text, no string
 	}{
-		{"Edge", "Is the token there? Is this caller too fast?", "401 or 429"},
+		{"Edge", "Does a write carry the API token? Is this caller too fast?", "401 or 429"},
 		{"Who is it?", "The workspace comes from the token, not from the request.", "401"},
 		{"May they?", "The access service checks this action here.", "403"},
 		{"The wall", "Postgres shows only rows of this workspace.", "no rows"},

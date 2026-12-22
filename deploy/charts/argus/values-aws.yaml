@@ -29,7 +29,7 @@ images:
     tag: ""
     pullPolicy: IfNotPresent
 # Sign-in through Cognito (Google only) and decisions by Verified Permissions. Every value comes from the aws stack's
-# output `access_env` at deploy time (deploy/aws/deploy.sh); the placeholders here are not real ids.
+# output `access_env` at deploy time (deploy/aws/deploy.sh). The placeholders here are not real ids.
 access:
   publicUrl: ""   # https://<edge host>
   env:

@@ -84,7 +84,7 @@ func (t *tx) enqueue(ctx context.Context, tenant, grantID, op, cedar string) err
 const inviteCols = `i.tenant, i.id, i.email, i.role, i.message, i.state, i.invited_by, i.decided_by, w.name,
 	i.team_ids, i.grants, i.created_at, i.expires_at, i.decided_at, i.role_name, i.team_names`
 
-// scanInvite reads one invite row; a pending invite past its expiry reads as expired.
+// scanInvite reads one invite row. A pending invite past its expiry reads as expired.
 func scanInvite(row pgx.Row) (store.Invite, error) {
 	var in store.Invite
 	var grants []byte

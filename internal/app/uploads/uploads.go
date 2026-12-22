@@ -40,7 +40,7 @@ import (
 // Kind is the kind of an upload's job.
 const Kind = "upload"
 
-// maxBody bounds a request's JSON; the files themselves never come through here.
+// maxBody bounds a request's JSON. The files themselves never come through here.
 const maxBody = 1 << 20
 
 var (
@@ -102,7 +102,7 @@ func (u *Uploads) Routes(mux *http.ServeMux) {
 	}
 }
 
-// refuse answers with an error; one nobody expected is not described to the caller.
+// refuse answers with an error. One nobody expected is not described to the caller.
 func refuse(w http.ResponseWriter, err error) {
 	var f *failure
 	var no *gate.Denied
@@ -242,7 +242,7 @@ func (u *Uploads) job(r *http.Request) (int, any, error) {
 	return http.StatusOK, map[string]any{"job": View(j)}, err
 }
 
-// complete checks an uploaded object and queues its job; completing twice is fine.
+// complete checks an uploaded object and queues its job. Completing twice is fine.
 func (u *Uploads) complete(r *http.Request) (int, any, error) {
 	if u.Bucket == nil {
 		return 0, nil, fail(http.StatusServiceUnavailable, "uploads are not configured (ARGUS_UPLOADS_BUCKET)")
@@ -271,12 +271,12 @@ func completed(outcome string) {
 	telemetry.Count("argus.uploads.completions", 1, map[string]string{"outcome": outcome})
 }
 
-// verify compares the stored object with what was announced; one that differs is deleted and its job given up.
+// verify compares the stored object with what was announced. One that differs is deleted and its job given up.
 func (u *Uploads) verify(ctx context.Context, j jobs.Job) error {
 	got, err := u.Bucket.Stat(ctx, j.BlobKey)
 	if errors.Is(err, blob.ErrNotFound) {
 		completed("missing")
-		return fail(http.StatusConflict, "the file is not in the bucket yet; send the form first")
+		return fail(http.StatusConflict, "the file is not in the bucket yet, send the form first")
 	}
 	if err != nil {
 		return err

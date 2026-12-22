@@ -25,7 +25,7 @@ datadog:
     enabled: false
   networkMonitoring:
     enabled: false
-  # The chart enables the Datadog Operator sub-chart by default (3.2xx); plain Agent DaemonSet is enough locally.
+  # The chart enables the Datadog Operator sub-chart by default (3.2xx), plain Agent DaemonSet is enough locally.
   operator:
     enabled: false
 clusterAgent:

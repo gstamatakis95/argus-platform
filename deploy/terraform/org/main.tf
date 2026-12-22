@@ -13,7 +13,7 @@
 # Two steps cannot be done by Terraform and are done once in the console with the root user (docs/hosting.md):
 # creating the Organization (then imported here) and enabling IAM Identity Center. Requiring MFA for Identity Center
 # sign-ins is a console setting too. Account ids, e-mail addresses and names come from terraform.tfvars
-# (git-ignored); terraform.tfvars.example shows the shape.
+# (git-ignored), terraform.tfvars.example shows the shape.
 
 provider "aws" {
   region = var.aws_region

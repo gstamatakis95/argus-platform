@@ -1,5 +1,5 @@
 // Package identity turns a sign-in token into a person. In the cloud the token is a Cognito ID token for a Google
-// account; locally it comes from the stub issuer in this package. Either way it is an OIDC ID token checked against
+// account. Locally it comes from the stub issuer in this package. Either way it is an OIDC ID token checked against
 // the issuer's published keys, its audience (the app client) and its expiry, and the address counts only when the
 // issuer says it is verified.
 package identity

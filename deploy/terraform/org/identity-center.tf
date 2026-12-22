@@ -1,5 +1,5 @@
-# IAM Identity Center (enabled once in the console in aws_region; there is no API to enable an organisation
-# instance). People sign in here, with MFA; nobody uses root or IAM users.
+# IAM Identity Center (enabled once in the console in aws_region, there is no API to enable an organisation
+# instance). People sign in here, with MFA, nobody uses root or IAM users.
 #
 #   Group argus-admins   the owner. AdministratorAccess on the management account and on every member account,
 #                        ReadOnlyAccess everywhere (for looking without the power to break).
@@ -7,7 +7,7 @@
 #
 # ArgusAgent is what the coding agent (Claude) gets: the owner approves a device-code sign-in
 # (`aws sso login --use-device-code`) from the agent's session, picks this permission set, and the agent holds
-# credentials for agent_session_hours. Read-only, no secret values, no Terraform state writes; changes still go
+# credentials for agent_session_hours. Read-only, no secret values, no Terraform state writes. Changes still go
 # through a reviewed commit and the GitHub deploy role. The owner's user is in both groups.
 
 data "aws_ssoadmin_instances" "this" {}
@@ -20,7 +20,7 @@ locals {
 # The owner's user. Terraform creates it in a fresh account (a user made through the API gets no invitation e-mail:
 # the owner opens the access portal, and an administrator sends a password reset from the console, or the owner
 # uses the e-mail one-time password if it is turned on). The owner sets the password and registers a passkey in
-# their own browser, where their password manager saves both; Terraform never holds a credential. In an account where
+# their own browser, where their password manager saves both. Terraform never holds a credential. In an account where
 # the user already exists: terraform import aws_identitystore_user.admin <identity store id>/<user id>.
 resource "aws_identitystore_user" "admin" {
   identity_store_id = local.identity_store_id

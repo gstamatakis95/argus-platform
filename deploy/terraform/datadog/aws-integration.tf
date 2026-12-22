@@ -4,7 +4,7 @@
 # Role based, no access key. The order Datadog documents for Terraform: datadog_integration_aws_external_id makes the
 # external id first, the IAM role trusts Datadog's AWS account with that external id, then the integration account
 # names the role. The permissions are Datadog's own list (data source, so it follows Datadog's changes), split into
-# managed policies that stay under IAM's 6,144-character limit; SecurityAudit adds what resource collection reads.
+# managed policies that stay under IAM's 6,144-character limit. SecurityAudit adds what resource collection reads.
 
 data "aws_caller_identity" "current" {}
 data "aws_partition" "current" {}
@@ -103,7 +103,7 @@ resource "datadog_integration_aws_account" "argus" {
   }
 
   # CloudWatch metric polling covers only var.aws_metric_namespaces (Cognito, AgentCore, RDS, S3 by default):
-  # Datadog pulls it with GetMetricData, which AWS bills ($0.01 per 1,000 metrics; about $1-3 a month here).
+  # Datadog pulls it with GetMetricData, which AWS bills ($0.01 per 1,000 metrics, about $1-3 a month here).
   # OpenSearch, Postgres internals, Fargate and Bedrock come from the Agent and LLM Observability instead (free).
   # Resource collection and Cloud Security scanning below use free Describe/List calls.
   metrics_config {

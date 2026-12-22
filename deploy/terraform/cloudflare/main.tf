@@ -5,7 +5,7 @@
 #                  Worker binds to (no zone needed)
 #   access.tf      the Cloudflare Access login in front of the whole workers.dev hostname
 #   turnstile.tf   the Turnstile widget of the public Ask box
-#   logpush.tf     Logpush of Workers trace events to Datadog (EU); zone datasets once a zone exists
+#   logpush.tf     Logpush of Workers trace events to Datadog (EU), zone datasets once a zone exists
 #   ai-gateway.tf  AI Gateway in front of Bedrock (optional)
 #   secrets.tf     the edge-to-origin shared secret and the edge's API token
 #
@@ -16,7 +16,7 @@
 #   * a queue: there is none. The tap files each change as a job on the origin, whose Postgres jobs table is the
 #     queue (docs/jobs.md).
 #   * DNS records, WAF and rate-limit rules: there is no zone yet (workers.dev). Setting zone_id turns on the zone
-#     Logpush jobs; DNS and WAF resources are added with the domain.
+#     Logpush jobs, DNS and WAF resources are added with the domain.
 #
 # Authentication: CLOUDFLARE_API_TOKEN in the environment (tools/tf.sh), never a variable or a file.
 

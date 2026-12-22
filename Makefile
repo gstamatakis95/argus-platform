@@ -61,7 +61,7 @@ ui: ## argus-core's browser suites on argus-platform, Postgres and OpenSearch (S
 
 diagrams: ## Redraw docs/diagrams, then check the wording and the links of the docs
 	go run ./tools/diagrams
-	go run github.com/gstamatakis95/argus-core/tools/prose docs README.md AGENTS.md edge/README.md deploy/terraform/README.md deploy/terraform/*/README.md
+	go run github.com/gstamatakis95/argus-core/tools/prose .
 
 lint: ## Go (vet, golangci-lint, house rules), the Helm chart, the shell scripts and the edge Worker (Biome)
 	go vet ./...

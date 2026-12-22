@@ -31,7 +31,7 @@ text{font-family:"Argus Sans",system-ui,sans-serif;fill:var(--ink)}
 <text class="strong" x="46" y="149">Cloudflare</text>
 <rect class="box plain" x="50" y="156" width="860" height="60" rx="8"/>
 <text class="strong" x="64" y="180">Edge Worker</text>
-<text class="body" x="64" y="202">serves the web UI, checks the token, limits the rate, passes the rest on</text>
+<text class="body" x="64" y="202">serves the web UI, asks writes for the API token, limits the rate</text>
 <path class="flow" d="M247 90L247 117"/>
 <path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(247 124) rotate(90)"/>
 <path class="flow" d="M712 90L712 117"/>
