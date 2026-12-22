@@ -110,7 +110,7 @@ for _ in $(seq 1 60); do
   case "$state" in done | failed) break ;; esac
   sleep 1
 done
-[ "$state" = done ] || fail "the worker did not read upload $upload in 60 s (status: ${state:-none}): \
+[ "$state" = "done" ] || fail "the worker did not read upload $upload in 60 s (status: ${state:-none}): \
 $(kc logs deployment/"$RELEASE"-worker -c worker --tail 5 2>&1)"
 pass "a dropped file was read by the worker (edge -> app -> S3 and queue -> worker)"
 

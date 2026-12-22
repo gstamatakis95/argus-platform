@@ -40,7 +40,7 @@ up() {
     "$SEAWEEDFS_IMAGE" -c 'echo "$0" > /tmp/s3.json && exec weed mini -dir=/data -ip.bind=0.0.0.0 -s3.config=/tmp/s3.json -admin.ui=false -bucket=argus-test' \
     '{"identities":[{"name":"test","credentials":[{"accessKey":"test-only","secretKey":"test-only"}],"actions":["Admin"]}]}' >/dev/null
   wait_for Postgres sql -c "SELECT 1"
-  sql <<'SQL'
+  sql -f - <<'SQL'
 SELECT 'CREATE ROLE argus_app LOGIN PASSWORD ''argus_app'' NOSUPERUSER NOBYPASSRLS CREATEDB'
 WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'argus_app') \gexec
 GRANT CREATE, CONNECT ON DATABASE argus TO argus_app;
