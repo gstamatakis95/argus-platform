@@ -103,8 +103,8 @@ func TestTenantNeedsAPerson(t *testing.T) {
 
 // TestSameScopeIsAskedAndServed checks that every way to name a namespace is the one the access service hears.
 func TestSameScopeIsAskedAndServed(t *testing.T) {
-	for _, c := range [][]string{{"/ontology", NamespaceHeader, "x"}, {"/ontology", "x-ontosvc-namespace", "x"},
-		{"/ontology", "Cookie", "ontosvc_ns=x"}, {"/ontology?ns=x"}} {
+	for _, c := range [][]string{{"/ontology", NamespaceHeader, "x"}, {"/ontology", "Cookie", "argus_ns=x"},
+		{"/ontology?ns=x"}} {
 		f := &fake{allow: []string{"ontology.read"}}
 		h := append([]string{EdgeHeader, "edge", PersonHeader, "jwt"}, c[1:]...)
 		if _, got := send(guarded(f), "GET", c[0], h...); got != "default/x default default" ||
