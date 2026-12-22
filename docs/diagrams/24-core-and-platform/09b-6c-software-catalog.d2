@@ -7,9 +7,9 @@ direction: right
 
 SYS: "system:argus (owner team argus)" {
   EDGE: "service:argus-edge\nCloudflare Worker (TS)\nedge"
-  API: "service:argus-api\nHTTP API + MCP tools (Python)\nontoplatform.api"
-  WORKER: "service:argus-worker\nqueue consumer, extraction\nontoplatform.ingest"
-  RELAY: "service:argus-relay\noutbox -> OpenSearch\nontoplatform.adapters"
+  API: "service:argus-api\nHTTP API + MCP tools\nargus-platform serve"
+  WORKER: "service:argus-worker\njobs, extraction\nargus-platform worker"
+  RELAY: "service:argus-relay\noutbox -> OpenSearch\nargus-platform relay"
 }
 PG: "RDS Postgres" {shape: cylinder}
 OS: "OpenSearch" {shape: cylinder}

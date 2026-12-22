@@ -9,7 +9,7 @@ Argus observability as code on the Datadog EU site (docs/24 section 6c, docs/25 
 | --- | --- |
 | AWS integration | `datadog_integration_aws_external_id`, then the IAM role `DatadogIntegrationRole` (trusts Datadog's account `464622532012` with that external id, carries `argus-boundary`), Datadog's own permission list from `datadog_integration_aws_iam_permissions` split into managed policies, `SecurityAudit` for resource collection, then `datadog_integration_aws_account` for `aws_region` and us-east-1, namespaces RDS, ES, EC2, EBS, S3, Bedrock, PrivateLink endpoints; Cloud Security scanning on (`aws_cspm`) |
 | Cloudflare integration | Workers metrics; only when `cloudflare_integration_token` is set |
-| Monitors | API p95 latency and 5xx rate (APM trace metrics `trace.fastapi.request.*` of `argus-api`), relay lag `argus.relay.lag_seconds` (W9), stream freshness `argus.tap.last_event_age_seconds` (W5, W6; alerts on no data too), LLM spend per day `argus.llm.cost_usd` (W7), RDS free storage, OpenSearch red and yellow |
+| Monitors | API p95 latency and 5xx rate (APM trace metrics `trace.http.request.*` of `argus-api`), relay lag `argus.relay.lag_seconds` (W9), stream freshness `argus.tap.last_event_age_seconds` (W5, W6; alerts on no data too), LLM spend per day `argus.llm.cost_usd` (W7), RDS free storage, OpenSearch red and yellow |
 | SLO | API availability: requests without a 5xx, 99.5 % over 30 and 7 days |
 | Dashboard | "Argus · Overview": edge requests, API, relay lag, tap freshness, LLM spend, RDS, OpenSearch |
 | Log pipeline | "Argus app (JSON)": date, status, message, service, trace id remappers, `route` -> `http.route` |
