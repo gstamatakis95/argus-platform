@@ -21,6 +21,19 @@ Next to it, `argus-access` knows who is in which workspace and what they may do.
 
 Core works alone and knows nothing about this repository. It offers interfaces, for example for search, files and telemetry, and this repository plugs in OpenSearch, S3 and Datadog. `go.mod` names the exact version of core in use.
 
+Nothing is tied to one product. Each outside service is behind an interface, with a stand-in that needs no server.
+
+| What | In the cloud | Without a server | Interface |
+| --- | --- | --- | --- |
+| Facts, documents, jobs | Postgres | `ARGUS_DATABASE_URL=memory://` | in core |
+| People, teams, roles, invites | Postgres | `ARGUS_ACCESS_DATABASE_URL=memory://` | `internal/access/store` |
+| Uploaded files | S3 | `ARGUS_UPLOADS_BUCKET=memory` | `internal/app/objects` |
+| Search | OpenSearch | leave `ARGUS_SEARCH_URL` empty | core's `ports/search` |
+| Permission checks | Verified Permissions | `ARGUS_ACCESS_ENGINE=cedar-go` | `internal/access/authz` |
+| Sign-in | Cognito | the stub issuer | `internal/access/identity` |
+
+To keep people and roles in another database, write a second `store.Store` and run `storetest.Run` on it.
+
 ## What happens to a request
 
 ![The checks a request passes before it reaches any data](diagrams/one-request.svg)

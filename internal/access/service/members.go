@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 
 	"connectrpc.com/connect"
-	"github.com/jackc/pgx/v5"
 
 	accessv1 "github.com/gstamatakis95/argus-platform/gen/go/argus/access/v1"
 	"github.com/gstamatakis95/argus-platform/internal/access/policy"
@@ -21,15 +20,13 @@ func details(v map[string]any) json.RawMessage {
 }
 
 // owners counts a workspace's owners.
-func owners(ctx context.Context, tx pgx.Tx, tenant string) (int, error) {
-	var n int
-	err := tx.QueryRow(ctx, `SELECT count(*) FROM members WHERE tenant = $1 AND role = 'owner'`, tenant).Scan(&n)
-	return n, err
+func owners(ctx context.Context, tx store.Tx, tenant string) (int, error) {
+	return tx.CountMembers(ctx, tenant, policy.RoleOwner)
 }
 
 // nameOf is a person's name or address for audit summaries.
-func nameOf(ctx context.Context, tx pgx.Tx, user string) string {
-	users, err := store.Users(ctx, tx, []string{user})
+func nameOf(ctx context.Context, tx store.Tx, user string) string {
+	users, err := tx.Users(ctx, []string{user})
 	u, ok := users[user]
 	switch {
 	case err != nil || !ok:
@@ -48,8 +45,8 @@ func (s *Service) ListMembers(ctx context.Context, req *connect.Request[accessv1
 		return nil, err
 	}
 	out := &accessv1.ListMembersResponse{}
-	err = s.inTenant(ctx, c, req.Msg.GetTenant(), "workspace.read", func(tx pgx.Tx) error {
-		ms, err := store.Members(ctx, tx, req.Msg.GetTenant())
+	err = s.inTenant(ctx, c, req.Msg.GetTenant(), "workspace.read", func(tx store.Tx) error {
+		ms, err := tx.Members(ctx, req.Msg.GetTenant())
 		for _, m := range ms {
 			out.Members = append(out.Members, memberOut(m))
 		}
@@ -59,11 +56,11 @@ func (s *Service) ListMembers(ctx context.Context, req *connect.Request[accessv1
 }
 
 // guardOwner refuses to change or remove an owner unless the caller is one, and refuses to lose the last owner.
-func guardOwner(ctx context.Context, tx pgx.Tx, c caller, tenant, current, next string) error {
+func guardOwner(ctx context.Context, tx store.Tx, c caller, tenant, current, next string) error {
 	if current != policy.RoleOwner || next == policy.RoleOwner {
 		return nil
 	}
-	mine, _, err := store.MembershipOf(ctx, tx, tenant, c.Subject)
+	mine, _, err := tx.MembershipOf(ctx, tenant, c.Subject)
 	if err != nil {
 		return err
 	}
@@ -89,8 +86,8 @@ func (s *Service) SetMemberRole(ctx context.Context, req *connect.Request[access
 	}
 	tenant, user, role := req.Msg.GetTenant(), req.Msg.GetUserId(), req.Msg.GetRole()
 	var out *accessv1.Member
-	err = s.inTenant(ctx, c, tenant, "members.manage", func(tx pgx.Tx) error {
-		current, _, err := store.MembershipOf(ctx, tx, tenant, user)
+	err = s.inTenant(ctx, c, tenant, "members.manage", func(tx store.Tx) error {
+		current, _, err := tx.MembershipOf(ctx, tenant, user)
 		if err != nil {
 			return err
 		}
@@ -105,7 +102,7 @@ func (s *Service) SetMemberRole(ctx context.Context, req *connect.Request[access
 			return err
 		}
 		_, rn, _ := roleActions(ctx, tx, tenant, role)
-		err = store.Audit(ctx, tx, tenant, store.AuditEvent{ActorID: c.Subject, Action: "member.role_changed",
+		err = tx.Audit(ctx, tenant, store.AuditEvent{ActorID: c.Subject, Action: "member.role_changed",
 			TargetKind: "user", TargetID: user, Summary: "made " + nameOf(ctx, tx, user) + " " + rn,
 			Details: details(map[string]any{"from": current, "to": role})})
 		if err != nil {
@@ -118,8 +115,8 @@ func (s *Service) SetMemberRole(ctx context.Context, req *connect.Request[access
 }
 
 // findMember reads one member.
-func findMember(ctx context.Context, tx pgx.Tx, tenant, user string) (*accessv1.Member, error) {
-	ms, err := store.Members(ctx, tx, tenant)
+func findMember(ctx context.Context, tx store.Tx, tenant, user string) (*accessv1.Member, error) {
+	ms, err := tx.Members(ctx, tenant)
 	if err != nil {
 		return nil, err
 	}
@@ -143,8 +140,8 @@ func (s *Service) RemoveMember(ctx context.Context, req *connect.Request[accessv
 	if user == c.Subject {
 		action, verb = "workspace.read", "member.left"
 	}
-	err = s.inTenant(ctx, c, tenant, action, func(tx pgx.Tx) error {
-		current, _, err := store.MembershipOf(ctx, tx, tenant, user)
+	err = s.inTenant(ctx, c, tenant, action, func(tx store.Tx) error {
+		current, _, err := tx.MembershipOf(ctx, tenant, user)
 		if err != nil {
 			return err
 		}
@@ -152,18 +149,17 @@ func (s *Service) RemoveMember(ctx context.Context, req *connect.Request[accessv
 			return err
 		}
 		who := nameOf(ctx, tx, user)
-		_, err = store.DeleteGrants(ctx, tx, tenant, `subject_kind = 'user' AND subject_id = $2`, user)
-		if err != nil {
+		if err := tx.DeleteGrantsOf(ctx, tenant, policy.SubjectUser, user); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `DELETE FROM members WHERE tenant = $1 AND user_id = $2`, tenant, user); err != nil {
+		if err := tx.RemoveMember(ctx, tenant, user); err != nil {
 			return err
 		}
 		summary := "removed " + who
 		if verb == "member.left" {
 			summary = "left the workspace"
 		}
-		return store.Audit(ctx, tx, tenant, store.AuditEvent{ActorID: c.Subject, Action: verb, TargetKind: "user",
+		return tx.Audit(ctx, tenant, store.AuditEvent{ActorID: c.Subject, Action: verb, TargetKind: "user",
 			TargetID: user, Summary: summary, Details: details(map[string]any{"role": current})})
 	})
 	return connect.NewResponse(&accessv1.RemoveMemberResponse{}), err

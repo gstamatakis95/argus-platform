@@ -87,14 +87,14 @@ func TestTwoVectorSizes(t *testing.T) {
 // TestLostIndex checks that indexes deleted under a running process are made again, with their mapping.
 func TestLostIndex(t *testing.T) {
 	x, ctx, s := open(t), context.Background(), search.Scope{Tenant: "a", Namespace: "n"}
-	if err := x.Keep(ctx, s, search.State{Cursor: "c"}); err != nil {
+	if err := x.Keep(ctx, s, search.KnowledgeLayer, search.State{Cursor: "c"}); err != nil {
 		t.Fatal(err)
 	}
 	other := &Index{c: x.c, prefix: x.prefix}
 	if err := other.Drop(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, err := x.State(ctx, s); ok || err != nil {
+	if _, ok, err := x.State(ctx, s, search.KnowledgeLayer); ok || err != nil {
 		t.Fatalf("the state of a deleted index: %v %v", ok, err)
 	}
 	if err := x.Put(ctx, s, "facts", []search.Doc{{"id": "f", "text": "t", "live": true,

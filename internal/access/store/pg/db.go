@@ -1,6 +1,6 @@
-// Package store is the access domain's Postgres: one schema (argus_access by default), goose migrations embedded in
+// Package pg keeps the access domain in Postgres: one schema (argus_access by default), goose migrations embedded in
 // the binary, and transactions that bind the caller to the session settings the row-level security policies read.
-package store
+package pg
 
 import (
 	"context"
@@ -11,10 +11,13 @@ import (
 	"regexp"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 	"github.com/pressly/goose/v3/lock"
+
+	"github.com/gstamatakis95/argus-platform/internal/access/store"
 )
 
 //go:embed migrations/*.sql
@@ -26,13 +29,6 @@ var schemaRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
 type DB struct {
 	Pool   *pgxpool.Pool
 	Schema string
-}
-
-// Bind is who a transaction acts for: the tenant it works in, and the person whose own rows it may also see.
-type Bind struct {
-	Tenant string
-	User   string
-	Email  string
 }
 
 // Open connects with search_path set to schema, creating the schema when it is missing.
@@ -82,24 +78,64 @@ func (d *DB) Migrate(ctx context.Context) error {
 	return err
 }
 
+// tx is a transaction bound to a tenant and a person.
+type tx struct{ tx pgx.Tx }
+
 // Tx runs fn in a transaction bound to b. Settings are local to the transaction, so a pooled connection never
 // carries one caller's scope into the next.
-func (d *DB) Tx(ctx context.Context, b Bind, fn func(pgx.Tx) error) error {
-	tx, err := d.Pool.Begin(ctx)
+func (d *DB) Tx(ctx context.Context, b store.Bind, fn func(store.Tx) error) error {
+	return d.begin(ctx, b, func(p pgx.Tx) error { return fn(&tx{p}) })
+}
+
+// begin runs fn in a bound transaction and gives the errors of Postgres the store's names.
+func (d *DB) begin(ctx context.Context, b store.Bind, fn func(pgx.Tx) error) error {
+	p, err := d.Pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	_, err = tx.Exec(ctx, `SELECT set_config('argus.tenant', $1, true), set_config('argus.user', $2, true),
+	defer func() { _ = p.Rollback(ctx) }()
+	_, err = p.Exec(ctx, `SELECT set_config('argus.tenant', $1, true), set_config('argus.user', $2, true),
 		set_config('argus.email', $3, true)`, b.Tenant, b.User, b.Email)
 	if err != nil {
 		return err
 	}
-	if err := fn(tx); err != nil {
-		return err
+	if err := fn(p); err != nil {
+		return named(err)
 	}
-	return tx.Commit(ctx)
+	return named(p.Commit(ctx))
 }
 
-// ErrNotFound is returned when a row the caller named does not exist or is not visible to them.
-var ErrNotFound = errors.New("not found")
+// named adds the store's error to one of Postgres that the caller can put right.
+func named(err error) error {
+	var pe *pgconn.PgError
+	if !errors.As(err, &pe) {
+		return err
+	}
+	switch pe.Code {
+	case "23505":
+		return fmt.Errorf("%w: %w", store.ErrExists, err)
+	case "23514", "23503", "42501":
+		return fmt.Errorf("%w: %w", store.ErrNotAllowed, err)
+	}
+	return err
+}
+
+// SkipsRowSecurity tells whether the role is a superuser or has BYPASSRLS, which leaves the wall between tenants to
+// the queries alone.
+func (d *DB) SkipsRowSecurity(ctx context.Context) (bool, error) {
+	var skips bool
+	err := d.Pool.QueryRow(ctx, `SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user`).
+		Scan(&skips)
+	return skips, err
+}
+
+// changed runs a write that must find a row.
+func (t *tx) changed(ctx context.Context, sql string, args ...any) error {
+	tag, err := t.tx.Exec(ctx, sql, args...)
+	if err == nil && tag.RowsAffected() == 0 {
+		return store.ErrNotFound
+	}
+	return err
+}
+
+var _ store.Store = (*DB)(nil)

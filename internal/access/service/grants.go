@@ -6,10 +6,10 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
+	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
-	"github.com/jackc/pgx/v5"
 
 	accessv1 "github.com/gstamatakis95/argus-platform/gen/go/argus/access/v1"
 	"github.com/gstamatakis95/argus-platform/internal/access/authz"
@@ -27,8 +27,8 @@ func (s *Service) ListGrants(ctx context.Context, req *connect.Request[accessv1.
 	}
 	m := req.Msg
 	out := &accessv1.ListGrantsResponse{}
-	err = s.inTenant(ctx, c, m.GetTenant(), "workspace.read", func(tx pgx.Tx) error {
-		gs, err := store.Grants(ctx, tx, m.GetTenant())
+	err = s.inTenant(ctx, c, m.GetTenant(), "workspace.read", func(tx store.Tx) error {
+		gs, err := tx.Grants(ctx, m.GetTenant())
 		for _, g := range gs {
 			if m.GetNamespace() != "" && g.Namespace != m.GetNamespace() {
 				continue
@@ -59,7 +59,7 @@ func (s *Service) Grant(ctx context.Context, req *connect.Request[accessv1.Grant
 		return nil, invalid("a grant is for a user or a team")
 	}
 	var out *accessv1.GrantRecord
-	err = s.inTenant(ctx, c, m.GetTenant(), "members.manage", func(tx pgx.Tx) error {
+	err = s.inTenant(ctx, c, m.GetTenant(), "members.manage", func(tx store.Tx) error {
 		g, err := s.grant(ctx, tx, c, m.GetTenant(), sub.GetKind(), sub.GetId(), m.GetNamespace(), m.GetRole())
 		if err != nil {
 			return err
@@ -71,7 +71,7 @@ func (s *Service) Grant(ctx context.Context, req *connect.Request[accessv1.Grant
 }
 
 // grant checks and stores one namespace grant with its audit event.
-func (s *Service) grant(ctx context.Context, tx pgx.Tx, c caller, tenant, kind, subject, ns, role string) (
+func (s *Service) grant(ctx context.Context, tx store.Tx, c caller, tenant, kind, subject, ns, role string) (
 	store.Grant, error) {
 	if err := subjectExists(ctx, tx, tenant, kind, subject, ns); err != nil {
 		return store.Grant{}, err
@@ -81,7 +81,7 @@ func (s *Service) grant(ctx context.Context, tx pgx.Tx, c caller, tenant, kind, 
 		return store.Grant{}, err
 	}
 	pg := policy.Grant{Tenant: tenant, SubjectKind: kind, SubjectID: subject, Role: role, Namespace: ns}
-	g, err := store.PutGrant(ctx, tx, tenant, store.Grant{SubjectKind: kind, SubjectID: subject, Role: role,
+	g, err := tx.PutGrant(ctx, tenant, store.Grant{SubjectKind: kind, SubjectID: subject, Role: role,
 		Namespace: ns, Cedar: policy.Compile(pg, actions), CreatedBy: c.Subject})
 	if err != nil {
 		return g, err
@@ -91,27 +91,31 @@ func (s *Service) grant(ctx context.Context, tx pgx.Tx, c caller, tenant, kind, 
 	if kind == policy.SubjectUser {
 		who = nameOf(ctx, tx, subject)
 	}
-	err = store.Audit(ctx, tx, tenant, store.AuditEvent{ActorID: c.Subject, Action: "grant.created",
+	err = tx.Audit(ctx, tenant, store.AuditEvent{ActorID: c.Subject, Action: "grant.created",
 		TargetKind: kind, TargetID: subject, Summary: "gave " + who + " " + rn + " on " + ns,
 		Details: details(map[string]any{"namespace": ns, "role": role, "grant": g.ID})})
 	return g, err
 }
 
 // subjectExists checks that a grant's user is a member or its team exists, and that the namespace exists.
-func subjectExists(ctx context.Context, tx pgx.Tx, tenant, kind, subject, ns string) error {
-	var n int
-	q := `SELECT count(*) FROM members WHERE tenant = $1 AND user_id = $2`
+func subjectExists(ctx context.Context, tx store.Tx, tenant, kind, subject, ns string) error {
+	var ok bool
+	var err error
 	if kind == policy.SubjectTeam {
-		q = `SELECT count(*) FROM teams WHERE tenant = $1 AND id = $2`
+		var ts []store.Team
+		ts, err = tx.Teams(ctx, tenant)
+		ok = slices.ContainsFunc(ts, func(t store.Team) bool { return t.ID == subject })
+	} else {
+		_, _, err = tx.MembershipOf(ctx, tenant, subject)
+		ok = err == nil
 	}
-	if err := tx.QueryRow(ctx, q, tenant, subject).Scan(&n); err != nil || n == 0 {
-		return errors.Join(err, invalid("there is no %s %q in this workspace", kind, subject))
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return err
 	}
-	err := tx.QueryRow(ctx, `SELECT count(*) FROM namespaces WHERE tenant = $1 AND name = $2`, tenant, ns).Scan(&n)
-	if err != nil || n == 0 {
-		return errors.Join(err, invalid("there is no namespace %q", ns))
+	if !ok {
+		return invalid("there is no %s %q in this workspace", kind, subject)
 	}
-	return nil
+	return namespaceExists(ctx, tx, tenant, ns)
 }
 
 // Revoke removes a namespace grant.
@@ -122,12 +126,11 @@ func (s *Service) Revoke(ctx context.Context, req *connect.Request[accessv1.Revo
 		return nil, err
 	}
 	tenant, id := req.Msg.GetTenant(), req.Msg.GetId()
-	err = s.inTenant(ctx, c, tenant, "members.manage", func(tx pgx.Tx) error {
-		n, err := store.DeleteGrants(ctx, tx, tenant, `id = $2 AND namespace <> ''`, id)
-		if err != nil || n == 0 {
-			return orNotFound(err)
+	err = s.inTenant(ctx, c, tenant, "members.manage", func(tx store.Tx) error {
+		if err := tx.DeleteNamespaceGrant(ctx, tenant, id); err != nil {
+			return err
 		}
-		return store.Audit(ctx, tx, tenant, store.AuditEvent{ActorID: c.Subject, Action: "grant.revoked",
+		return tx.Audit(ctx, tenant, store.AuditEvent{ActorID: c.Subject, Action: "grant.revoked",
 			TargetKind: "grant", TargetID: id, Summary: "revoked a namespace grant"})
 	})
 	return connect.NewResponse(&accessv1.RevokeResponse{}), err
@@ -146,8 +149,8 @@ func (s *Service) Effective(ctx context.Context, req *connect.Request[accessv1.E
 		action, user = "workspace.read", c.Subject
 	}
 	out := &accessv1.EffectiveResponse{}
-	err = s.inTenant(ctx, c, tenant, action, func(tx pgx.Tx) error {
-		users, err := store.Users(ctx, tx, []string{user})
+	err = s.inTenant(ctx, c, tenant, action, func(tx store.Tx) error {
+		users, err := tx.Users(ctx, []string{user})
 		if err != nil {
 			return err
 		}
@@ -205,9 +208,9 @@ func (s *Service) Check(ctx context.Context, req *connect.Request[accessv1.Check
 		return nil, invalid("there is no action %q", m.GetAction())
 	}
 	out := &accessv1.CheckResponse{}
-	err := s.DB.Tx(ctx, store.Bind{Tenant: m.GetTenant(), User: subject}, func(tx pgx.Tx) error {
+	err := s.DB.Tx(ctx, store.Bind{Tenant: m.GetTenant(), User: subject}, func(tx store.Tx) error {
 		if email == "" {
-			users, err := store.Users(ctx, tx, []string{subject})
+			users, err := tx.Users(ctx, []string{subject})
 			if err != nil {
 				return err
 			}

@@ -32,12 +32,12 @@ import (
 
 const page = "# Plans\n\nAcme Corp uses the Summit plan. Globex uses the Basic plan.\n"
 
-// database makes an empty database and drops it after the test.
-func database(t *testing.T) string {
+// emptyDatabase makes an empty database, in memory without a test server, and drops it after the test.
+func emptyDatabase(t *testing.T) string {
 	t.Helper()
 	base := os.Getenv("ARGUS_TEST_DATABASE_URL")
 	if base == "" {
-		t.Skip("ARGUS_TEST_DATABASE_URL is not set")
+		return "memory://" + strings.ToLower(rand.Text())
 	}
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
@@ -92,7 +92,7 @@ func launch(t *testing.T) *platform {
 	mux.Handle(accessv1connect.NewAccessServiceHandler(people{}))
 	access := httptest.NewServer(mux)
 	t.Cleanup(access.Close)
-	set := map[string]string{"ARGUS_DATABASE_URL": database(t), "ARGUS_ENV": "test", "ARGUS_API_TOKEN": "tok",
+	set := map[string]string{"ARGUS_DATABASE_URL": emptyDatabase(t), "ARGUS_ENV": "test", "ARGUS_API_TOKEN": "tok",
 		"ARGUS_ORIGIN_SHARED_SECRET": "edge", "ARGUS_UPLOADS_BUCKET": "memory", "ARGUS_TELEMETRY": "none",
 		"ARGUS_ACCESS_URL": access.URL, "ARGUS_SEARCH_URL": ""}
 	if os.Getenv("ARGUS_TEST_OS_URL") != "" {
@@ -376,7 +376,10 @@ func TestProbesAndMCP(t *testing.T) {
 
 // TestWaitAndCheck waits for the tables before and after migrate, and checks what the process depends on.
 func TestWaitAndCheck(t *testing.T) {
-	t.Setenv("ARGUS_DATABASE_URL", database(t))
+	if os.Getenv("ARGUS_TEST_DATABASE_URL") == "" {
+		t.Skip("ARGUS_TEST_DATABASE_URL is not set")
+	}
+	t.Setenv("ARGUS_DATABASE_URL", emptyDatabase(t))
 	t.Setenv("ARGUS_SEARCH_URL", "")
 	t.Setenv("ARGUS_UPLOADS_BUCKET", "memory")
 	t.Setenv("ARGUS_TELEMETRY", "none")

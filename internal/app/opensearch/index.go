@@ -1,9 +1,9 @@
 // Package opensearch is the platform's search engine: OpenSearch behind core's index port (ports/search).
 //
 // There is one index per kind of document (<prefix>-entities, -facts, -documents, -chunks, -schema) and a small one
-// for where each scope's documents stand (<prefix>-state). A document carries head and body for the words, a
-// vector field per vector size, every scalar or list as a keyword f_<field> for filters, and the projected document
-// itself, stored but not indexed.
+// for where the documents of each scope and layer stand (<prefix>-state). A document carries head and body for the
+// words, a vector field per vector size, every scalar or list as a keyword f_<field> for filters, and the projected
+// document itself, stored but not indexed.
 //
 // The indexes are shared by every tenant, which keeps the shard count flat. A document's id starts with its scope, it
 // is routed by tenant, it carries f_tenant and f_namespace, and every read, count and delete filters on both. The
@@ -421,12 +421,12 @@ func (x *Index) plan(ctx context.Context, s search.Scope, q search.Query, out *s
 	return names, reqs, nil
 }
 
-// State reads where a scope's documents stand; false when they were never built or the index is gone.
-func (x *Index) State(ctx context.Context, s search.Scope) (search.State, bool, error) {
+// State reads where the documents of one layer of a scope stand; false when they were never built or the index is gone.
+func (x *Index) State(ctx context.Context, s search.Scope, layer string) (search.State, bool, error) {
 	var got struct {
 		Source search.State `json:"_source"`
 	}
-	err := x.c.call(ctx, http.MethodGet, "/"+x.name("state")+"/_doc/"+url.PathEscape(s.Slug())+"?routing="+
+	err := x.c.call(ctx, http.MethodGet, "/"+x.name("state")+"/_doc/"+url.PathEscape(key(s, layer))+"?routing="+
 		url.QueryEscape(s.Tenant), nil, &got)
 	if is(err, http.StatusNotFound, "") {
 		x.mu.Lock()
@@ -437,13 +437,13 @@ func (x *Index) State(ctx context.Context, s search.Scope) (search.State, bool, 
 	return got.Source, err == nil, err
 }
 
-// Keep writes where a scope's documents stand.
-func (x *Index) Keep(ctx context.Context, s search.Scope, st search.State) error {
+// Keep writes where the documents of one layer of a scope stand.
+func (x *Index) Keep(ctx context.Context, s search.Scope, layer string, st search.State) error {
 	if err := x.Setup(ctx); err != nil {
 		return err
 	}
-	return x.c.call(ctx, http.MethodPut, "/"+x.name("state")+"/_doc/"+url.PathEscape(s.Slug())+"?refresh=true&routing="+
-		url.QueryEscape(s.Tenant), st, nil)
+	return x.c.call(ctx, http.MethodPut, "/"+x.name("state")+"/_doc/"+url.PathEscape(key(s, layer))+
+		"?refresh=true&routing="+url.QueryEscape(s.Tenant), st, nil)
 }
 
 // Drop deletes every index, for tests.

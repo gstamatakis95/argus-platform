@@ -14,8 +14,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/gstamatakis95/argus-platform/gen/go/argus/access/v1/accessv1connect"
 	"github.com/gstamatakis95/argus-platform/internal/access/authz"
@@ -33,7 +31,7 @@ type Config struct {
 
 // Service is the access domain.
 type Service struct {
-	DB       *store.DB
+	DB       store.Store
 	Verifier *identity.Verifier
 	Engine   authz.Engine
 	Cfg      Config
@@ -65,17 +63,17 @@ func (s *Service) authenticate(ctx context.Context, h http.Header) (caller, erro
 		return caller{}, connect.NewError(connect.CodeUnauthenticated, err)
 	}
 	c := caller{p}
-	err = s.DB.Tx(ctx, c.bind(""), func(tx pgx.Tx) error {
-		return store.UpsertUser(ctx, tx, store.User{ID: p.Subject, Email: p.Email, Name: p.Name, Picture: p.Picture})
+	err = s.DB.Tx(ctx, c.bind(""), func(tx store.Tx) error {
+		return tx.UpsertUser(ctx, store.User{ID: p.Subject, Email: p.Email, Name: p.Name, Picture: p.Picture})
 	})
 	return c, s.internal(err)
 }
 
 // request gathers what an engine needs to decide whether the caller may act on a scope of the bound tenant.
-func (s *Service) request(ctx context.Context, tx pgx.Tx, subject, email, tenant, ns, action string) (
+func (s *Service) request(ctx context.Context, tx store.Tx, subject, email, tenant, ns, action string) (
 	authz.Request, bool, error) {
 	r := authz.Request{Tenant: tenant, Namespace: ns, Subject: subject, Email: email, Action: action}
-	_, teams, err := store.MembershipOf(ctx, tx, tenant, subject)
+	_, teams, err := tx.MembershipOf(ctx, tenant, subject)
 	if errors.Is(err, store.ErrNotFound) {
 		return r, false, nil
 	}
@@ -83,26 +81,26 @@ func (s *Service) request(ctx context.Context, tx pgx.Tx, subject, email, tenant
 		return r, false, err
 	}
 	r.Teams = teams
-	nss, err := store.Namespaces(ctx, tx, tenant)
+	nss, err := tx.Namespaces(ctx, tenant)
 	if err != nil {
 		return r, false, err
 	}
 	for _, n := range nss {
 		r.Namespaces = append(r.Namespaces, n.Name)
 	}
-	grants, err := store.Grants(ctx, tx, tenant)
+	grants, err := tx.Grants(ctx, tenant)
 	if err != nil {
 		return r, false, err
 	}
 	for _, g := range grants {
 		r.Policies = append(r.Policies, policy.Compiled{ID: policy.ForGrant(g.ID), Cedar: g.Cedar})
 	}
-	r.Synced, err = store.Synced(ctx, tx, tenant)
+	r.Synced, err = tx.Synced(ctx, tenant)
 	return r, true, err
 }
 
 // decide answers one request inside a transaction bound to the tenant.
-func (s *Service) decide(ctx context.Context, tx pgx.Tx, subject, email, tenant, ns, action string) (
+func (s *Service) decide(ctx context.Context, tx store.Tx, subject, email, tenant, ns, action string) (
 	policy.Decision, error) {
 	r, member, err := s.request(ctx, tx, subject, email, tenant, ns, action)
 	if err != nil || !member {
@@ -112,7 +110,7 @@ func (s *Service) decide(ctx context.Context, tx pgx.Tx, subject, email, tenant,
 }
 
 // require fails with permission_denied unless the caller may do action on the scope.
-func (s *Service) require(ctx context.Context, tx pgx.Tx, c caller, tenant, ns, action string) error {
+func (s *Service) require(ctx context.Context, tx store.Tx, c caller, tenant, ns, action string) error {
 	d, err := s.decide(ctx, tx, c.Subject, c.Email, tenant, ns, action)
 	if err != nil {
 		return err
@@ -125,11 +123,11 @@ func (s *Service) require(ctx context.Context, tx pgx.Tx, c caller, tenant, ns, 
 }
 
 // inTenant runs fn bound to tenant after checking the caller may do action on the whole workspace.
-func (s *Service) inTenant(ctx context.Context, c caller, tenant, action string, fn func(pgx.Tx) error) error {
+func (s *Service) inTenant(ctx context.Context, c caller, tenant, action string, fn func(store.Tx) error) error {
 	if tenant == "" {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("tenant is required"))
 	}
-	err := s.DB.Tx(ctx, c.bind(tenant), func(tx pgx.Tx) error {
+	err := s.DB.Tx(ctx, c.bind(tenant), func(tx store.Tx) error {
 		if err := s.require(ctx, tx, c, tenant, "", action); err != nil {
 			return err
 		}
@@ -141,7 +139,6 @@ func (s *Service) inTenant(ctx context.Context, c caller, tenant, action string,
 // internal maps storage errors to Connect codes and keeps their details out of responses.
 func (s *Service) internal(err error) error {
 	var ce *connect.Error
-	var pe *pgconn.PgError
 	switch {
 	case err == nil:
 		return nil
@@ -149,9 +146,9 @@ func (s *Service) internal(err error) error {
 		return err
 	case errors.Is(err, store.ErrNotFound):
 		return connect.NewError(connect.CodeNotFound, errors.New("not found"))
-	case errors.As(err, &pe) && pe.Code == "23505":
+	case errors.Is(err, store.ErrExists):
 		return connect.NewError(connect.CodeAlreadyExists, errors.New("that already exists"))
-	case errors.As(err, &pe) && (pe.Code == "23514" || pe.Code == "23503"):
+	case errors.Is(err, store.ErrNotAllowed):
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("that value is not allowed"))
 	}
 	s.logger().Error("access call failed", "err", err)

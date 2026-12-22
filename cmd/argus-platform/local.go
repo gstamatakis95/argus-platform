@@ -12,19 +12,14 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
-
 	"github.com/gstamatakis95/argus-core/ports/scope"
 	"github.com/gstamatakis95/argus-core/server"
 
 	"github.com/gstamatakis95/argus-platform/internal/app/config"
+	"github.com/gstamatakis95/argus-platform/internal/app/database"
 	"github.com/gstamatakis95/argus-platform/internal/app/objects"
 	"github.com/gstamatakis95/argus-platform/internal/app/opensearch"
 )
-
-// startingUp is what Postgres says while it starts.
-const startingUp = "57P03"
 
 // demo seeds sample data and serves it without credentials, on this machine only.
 func demo(ctx context.Context, cfg config.Config, args []string, out io.Writer) error {
@@ -66,7 +61,7 @@ func wait(ctx context.Context, cfg config.Config, args []string, _ io.Writer) er
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	if err := until(ctx, "Postgres", func(ctx context.Context) error {
-		return postgresUp(ctx, cfg.DatabaseURL, migrated)
+		return database.Up(ctx, cfg.DatabaseURL, migrated)
 	}); err != nil || cfg.SearchURL == "" {
 		return err
 	}
@@ -94,40 +89,13 @@ func until(ctx context.Context, what string, fn func(context.Context) error) err
 	}
 }
 
-// postgresUp tells whether Postgres answers. Before migrate has run, an answer that refuses this role is fine: the
-// role is made by then.
-func postgresUp(ctx context.Context, url string, migrated bool) error {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	c, err := pgx.Connect(ctx, url)
-	var said *pgconn.PgError
-	if !migrated && errors.As(err, &said) && said.Code != startingUp {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	defer func() { _ = c.Close(ctx) }()
-	if !migrated {
-		return nil
-	}
-	schemas := server.Schemas()
-	var n int
-	err = c.QueryRow(ctx, `SELECT count(DISTINCT n.nspname) FROM pg_namespace n JOIN pg_class c
-		ON c.relnamespace = n.oid AND c.relkind = 'r' WHERE n.nspname = ANY ($1)`, schemas).Scan(&n)
-	if err == nil && n < len(schemas) {
-		err = fmt.Errorf("%d of %d schemas have tables", n, len(schemas))
-	}
-	return err
-}
-
 // check tries what a process depends on: its Postgres role is bound by row-level security, the queue answers, search
 // is there, and the bucket takes, returns and drops an object.
 func check(ctx context.Context, cfg config.Config, args []string, out io.Writer) error {
 	if err := flags("check", args, func(*flag.FlagSet) {}); err != nil {
 		return err
 	}
-	role, err := boundRole(ctx, cfg.DatabaseURL)
+	role, err := database.Role(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
 	}
@@ -152,23 +120,6 @@ func check(ctx context.Context, cfg config.Config, args []string, out io.Writer)
 		res["bucket"] = "ok"
 	}
 	return answer(out, res)
-}
-
-// boundRole names the role of the database URL, which must not be able to look past row-level security.
-func boundRole(ctx context.Context, url string) (string, error) {
-	c, err := pgx.Connect(ctx, url)
-	if err != nil {
-		return "", err
-	}
-	defer func() { _ = c.Close(ctx) }()
-	var role string
-	var free bool
-	err = c.QueryRow(ctx, `SELECT rolname, rolsuper OR rolbypassrls FROM pg_roles
-		WHERE rolname = current_user`).Scan(&role, &free)
-	if err == nil && free {
-		err = fmt.Errorf("the role %s bypasses row-level security", role)
-	}
-	return role, err
 }
 
 // roundTrip writes, reads and deletes an object.

@@ -7,6 +7,7 @@ linters:
   default: standard
   enable:
     - cyclop
+    - depguard
     - gocyclo
     - lll
     - revive
@@ -18,6 +19,26 @@ linters:
   settings:
     cyclop:
       max-complexity: 15
+    depguard:
+      rules:
+        database:
+          files:
+            - "!$test"
+            - "!**/internal/access/store/pg/*.go"
+            - "!**/internal/access/store/storetest/*.go"
+            - "!**/internal/app/database/*.go"
+          deny:
+            - pkg: github.com/jackc/pgx
+              desc: SQL stays in the Postgres adapters (internal/access/store/pg, internal/app/database)
+            - pkg: github.com/pressly/goose
+              desc: migrations stay in the Postgres adapter (internal/access/store/pg)
+        files:
+          files:
+            - "!$test"
+            - "!**/internal/app/objects/*.go"
+          deny:
+            - pkg: github.com/aws/aws-sdk-go-v2/service/s3
+              desc: S3 stays behind objects.Store (internal/app/objects)
     gocyclo:
       min-complexity: 16
     lll:

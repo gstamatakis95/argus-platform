@@ -8,7 +8,7 @@ One binary, one process per subcommand: `serve`, `relay`, `worker`, `migrate`, `
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `ARGUS_DATABASE_URL` | none (required) | Postgres of every process: core's tables, the settings and the jobs queue, each in a schema of its own. The role must not be a superuser or have `BYPASSRLS`. |
+| `ARGUS_DATABASE_URL` | none (required) | Postgres of every process: core's tables, the settings and the jobs queue, each in a schema of its own. The role must not be a superuser or have `BYPASSRLS`. `memory://` keeps everything in the process and needs no server. It is refused unless `ARGUS_ENV` is `local` or `test`. |
 | `ARGUS_SEARCH_URL` | none | OpenSearch, as `opensearch+http(s)://host:port[?prefix=...&aws=<region>]` (`aws` signs requests for OpenSearch Service). Without it, search runs inside the process and there is no relay. |
 | `ARGUS_ADDR` | `:8000` | Where `serve` listens (`--addr` wins). `demo` listens on `127.0.0.1:8000`. |
 | `ARGUS_ENV` | `local` | Where it runs: `local`, `test`, or the name of a deployed environment (today only `dev`). Tags telemetry, auth can be off only for `local` and `test`. |
@@ -42,7 +42,7 @@ The in-platform workspaces, members, teams, roles, grants, invites and audit log
 | --- | --- | --- |
 | `ARGUS_ACCESS_ADDR` | `:8790` | Listen address (HTTP/1.1 and cleartext HTTP/2, so gRPC and Connect JSON share it). |
 | `ARGUS_ACCESS_PUBLIC_URL` | `http://localhost` + the port | The address browsers use. The sign-in redirect is this plus `/access/`. |
-| `ARGUS_ACCESS_DATABASE_URL` | `ARGUS_DATABASE_URL` | Postgres of the access schema. The role must not be a superuser or have `BYPASSRLS`. |
+| `ARGUS_ACCESS_DATABASE_URL` | `ARGUS_DATABASE_URL` | Postgres of the access schema. The role must not be a superuser or have `BYPASSRLS`. `memory://` keeps everything in the process, for `local` and `test` only. |
 | `ARGUS_ACCESS_SCHEMA` | `argus_access` | Schema of the access tables, migrations run at start. |
 | `ARGUS_ACCESS_ISSUER` | none (*Terraform*) | OIDC issuer of the sign-in tokens: `https://cognito-idp.<region>.amazonaws.com/<pool id>`. Unset in `local` or `test`: the stub issuer. |
 | `ARGUS_ACCESS_CLIENT_ID` | `argus-local` (*Terraform*) | The app client the ID tokens are for (their audience). |
@@ -53,7 +53,7 @@ The in-platform workspaces, members, teams, roles, grants, invites and audit log
 | `ARGUS_ACCESS_SERVICE_TOKEN` | none | A bearer token other services present to `Check` on behalf of a person (from Secrets Manager, copy in 1Password `argus-access/service-token`). |
 | `ARGUS_ACCESS_BOOTSTRAP_OWNERS` | none | Addresses (comma separated) that own the `default` workspace, made on their first sign-in. |
 | `ARGUS_ACCESS_WORKSPACE_CREATORS` | `*` | Who may create workspaces: `*`, addresses, or `@domain` entries. |
-| `ARGUS_TEST_DATABASE_URL` | none | Tests: a Postgres server for the Go tests (a plain role, so row-level security applies, that may create databases). |
+| `ARGUS_TEST_DATABASE_URL` | none | Tests: a Postgres server for the Go tests (a plain role, so row-level security applies, that may create databases). Without it the tests run in memory. |
 | `ACCESS_URL` | `http://localhost:8790` | Tests: the access service `tests/ui/access.mjs` drives. |
 
 ## Telemetry (on by default here)

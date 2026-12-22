@@ -1,4 +1,4 @@
-// Tests of the access service on Postgres through its Connect handler: the invite life cycle, the rules that stop
+// Tests of the access service on every store, through its Connect handler: the invite life cycle, the rules that stop
 // escalation and orphaned workspaces, the tenancy wall, team and namespace grants, custom roles and Check.
 
 package service
@@ -6,22 +6,19 @@ package service
 import (
 	"context"
 	"errors"
-	"fmt"
-	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
-	"github.com/jackc/pgx/v5"
 
 	accessv1 "github.com/gstamatakis95/argus-platform/gen/go/argus/access/v1"
 	"github.com/gstamatakis95/argus-platform/gen/go/argus/access/v1/accessv1connect"
 	"github.com/gstamatakis95/argus-platform/internal/access/authz"
 	"github.com/gstamatakis95/argus-platform/internal/access/identity"
 	"github.com/gstamatakis95/argus-platform/internal/access/store"
+	"github.com/gstamatakis95/argus-platform/internal/access/store/storetest"
 )
 
 // harness is a service on a fresh schema with a stub issuer to sign people in.
@@ -29,29 +26,18 @@ type harness struct {
 	t      *testing.T
 	stub   *identity.Stub
 	client accessv1connect.AccessServiceClient
-	db     *store.DB
+	db     store.Store
 }
 
-// newHarness starts the service, skipping without ARGUS_TEST_DATABASE_URL.
-func newHarness(t *testing.T) *harness {
+// onEach runs a test against the service on an empty store of every adapter.
+func onEach(t *testing.T, fn func(t *testing.T, h *harness)) {
 	t.Helper()
-	url := os.Getenv("ARGUS_TEST_DATABASE_URL")
-	if url == "" {
-		t.Skip("ARGUS_TEST_DATABASE_URL is not set")
-	}
-	ctx := context.Background()
-	schema := fmt.Sprintf("t_%x", rand.Uint64())
-	db, err := store.Open(ctx, url, schema)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		_, _ = db.Pool.Exec(ctx, "DROP SCHEMA "+pgx.Identifier{schema}.Sanitize()+" CASCADE")
-		db.Close()
-	})
-	if err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
+	storetest.Each(t, func(t *testing.T, db store.Store) { fn(t, newHarness(t, db)) })
+}
+
+// newHarness starts the service on a store.
+func newHarness(t *testing.T, db store.Store) *harness {
+	t.Helper()
 	stub, err := identity.NewStub("http://stub.test")
 	if err != nil {
 		t.Fatal(err)
@@ -122,7 +108,11 @@ func (h *harness) join(email, role string, teams ...string) string {
 
 // TestInviteLifeCycle covers pending, accepted, rejected, revoked and expired.
 func TestInviteLifeCycle(t *testing.T) {
-	h := newHarness(t)
+	onEach(t, testInviteLifeCycle)
+}
+
+// testInviteLifeCycle is TestInviteLifeCycle on one store.
+func testInviteLifeCycle(t *testing.T, h *harness) {
 	ctx := context.Background()
 	h.workspace()
 	inv := must(h.client.CreateInvite(ctx, as(h, "owner@example.org", &accessv1.CreateInviteRequest{
@@ -171,15 +161,13 @@ func TestInviteLifeCycle(t *testing.T) {
 		Id: rev.Msg.GetId()}))
 	code(t, err, connect.CodeFailedPrecondition)
 
-	exp := must(h.client.CreateInvite(ctx, as(h, "owner@example.org", &accessv1.CreateInviteRequest{
-		Tenant: "acme", Email: "eve@example.org", Role: "viewer", ExpiresInDays: 1})))
-	_, err = h.db.Pool.Exec(ctx, `SELECT set_config('argus.tenant', 'acme', false);
-		UPDATE invites SET expires_at = now() - interval '1 minute' WHERE id = '`+exp.Msg.GetId()+`'`)
-	if err != nil {
-		t.Fatal(err)
-	}
+	eve := store.Invite{Tenant: "acme", ID: "ran-out", Email: "eve@example.org", Role: "viewer",
+		InvitedBy: h.userID("owner@example.org"), CreatedAt: time.Now(), ExpiresAt: time.Now().Add(-time.Minute)}
+	storetest.In(t, h.db, store.Bind{Tenant: "acme"}, func(ctx context.Context, tx store.Tx) error {
+		return tx.InsertInvite(ctx, eve)
+	})
 	_, err = h.client.AcceptInvite(ctx, as(h, "eve@example.org", &accessv1.InviteRef{Tenant: "acme",
-		Id: exp.Msg.GetId()}))
+		Id: eve.ID}))
 	code(t, err, connect.CodeFailedPrecondition)
 	must(h.client.CreateInvite(ctx, as(h, "owner@example.org", &accessv1.CreateInviteRequest{
 		Tenant: "acme", Email: "eve@example.org", Role: "viewer"})))
@@ -198,7 +186,11 @@ func TestInviteLifeCycle(t *testing.T) {
 
 // TestNoEscalationAndOwnersStay covers giving more than you have and losing the last owner.
 func TestNoEscalationAndOwnersStay(t *testing.T) {
-	h := newHarness(t)
+	onEach(t, testNoEscalationAndOwnersStay)
+}
+
+// testNoEscalationAndOwnersStay is TestNoEscalationAndOwnersStay on one store.
+func testNoEscalationAndOwnersStay(t *testing.T, h *harness) {
 	ctx := context.Background()
 	h.workspace()
 	adminID := h.join("adm@example.org", "admin")
@@ -225,9 +217,13 @@ func TestNoEscalationAndOwnersStay(t *testing.T) {
 	_ = adminID
 }
 
-// TestTenancyWall checks that a member of one workspace sees nothing of another, even in Postgres.
+// TestTenancyWall checks that a member of one workspace sees nothing of another, even in the store.
 func TestTenancyWall(t *testing.T) {
-	h := newHarness(t)
+	onEach(t, testTenancyWall)
+}
+
+// testTenancyWall is TestTenancyWall on one store.
+func testTenancyWall(t *testing.T, h *harness) {
 	ctx := context.Background()
 	h.workspace()
 	must(h.client.CreateWorkspace(ctx, as(h, "other@example.org", &accessv1.CreateWorkspaceRequest{
@@ -235,17 +231,15 @@ func TestTenancyWall(t *testing.T) {
 	_, err := h.client.ListMembers(ctx, as(h, "other@example.org", &accessv1.ListMembersRequest{Tenant: "acme"}))
 	code(t, err, connect.CodePermissionDenied)
 	other := h.userID("other@example.org")
-	var n int
-	err = h.db.Tx(ctx, store.Bind{Tenant: "globex", User: other}, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM teams) + (SELECT count(*) FROM grants
-			WHERE tenant = 'acme') + (SELECT count(*) FROM workspaces WHERE tenant = 'acme')`).Scan(&n)
+	storetest.In(t, h.db, store.Bind{Tenant: "globex", User: other}, func(ctx context.Context, tx store.Tx) error {
+		ts, err := tx.Teams(ctx, "acme")
+		gs, err2 := tx.Grants(ctx, "acme")
+		ok, err3 := tx.WorkspaceExists(ctx, "acme")
+		if len(ts)+len(gs) != 0 || ok {
+			t.Errorf("rows of acme came through: %v %v, workspace %v", ts, gs, ok)
+		}
+		return errors.Join(err, err2, err3)
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if n != 0 {
-		t.Fatalf("row-level security let %d rows of acme through", n)
-	}
 	me := must(h.client.Me(ctx, as(h, "other@example.org", &accessv1.MeRequest{})))
 	if len(me.Msg.GetWorkspaces()) != 1 || me.Msg.GetWorkspaces()[0].GetId() != "globex" {
 		t.Fatalf("workspaces: %v", me.Msg.GetWorkspaces())
@@ -254,7 +248,11 @@ func TestTenancyWall(t *testing.T) {
 
 // TestTeamGrantsAndCustomRoles covers a team's namespace grant, a custom role, its recompile and Effective.
 func TestTeamGrantsAndCustomRoles(t *testing.T) {
-	h := newHarness(t)
+	onEach(t, testTeamGrantsAndCustomRoles)
+}
+
+// testTeamGrantsAndCustomRoles is TestTeamGrantsAndCustomRoles on one store.
+func testTeamGrantsAndCustomRoles(t *testing.T, h *harness) {
 	ctx := context.Background()
 	h.workspace()
 	sam := h.join("sam@example.org", "viewer", "sales")
@@ -295,7 +293,11 @@ func TestTeamGrantsAndCustomRoles(t *testing.T) {
 
 // TestCheckNeedsServiceToken refuses a person checking for someone else.
 func TestCheckNeedsServiceToken(t *testing.T) {
-	h := newHarness(t)
+	onEach(t, testCheckNeedsServiceToken)
+}
+
+// testCheckNeedsServiceToken is TestCheckNeedsServiceToken on one store.
+func testCheckNeedsServiceToken(t *testing.T, h *harness) {
 	h.workspace()
 	owner := h.userID("owner@example.org")
 	_, err := h.client.Check(context.Background(), as(h, "nobody@example.org", &accessv1.CheckRequest{

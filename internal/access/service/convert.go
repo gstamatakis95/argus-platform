@@ -5,7 +5,6 @@ package service
 import (
 	"context"
 
-	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	accessv1 "github.com/gstamatakis95/argus-platform/gen/go/argus/access/v1"
@@ -44,7 +43,7 @@ var states = map[string]accessv1.InviteState{
 }
 
 // inviteOut converts an invite, naming its inviter, role and teams.
-func inviteOut(ctx context.Context, tx pgx.Tx, in store.Invite) (*accessv1.Invite, error) {
+func inviteOut(ctx context.Context, tx store.Tx, in store.Invite) (*accessv1.Invite, error) {
 	out := &accessv1.Invite{Id: in.ID, Tenant: in.Tenant, WorkspaceName: in.WorkspaceName, Email: in.Email,
 		Role: in.Role, TeamIds: in.Teams, Message: in.Message, State: states[in.State], DecidedBy: in.DecidedBy,
 		CreatedAt: timestamppb.New(in.CreatedAt), ExpiresAt: timestamppb.New(in.ExpiresAt)}
@@ -54,7 +53,7 @@ func inviteOut(ctx context.Context, tx pgx.Tx, in store.Invite) (*accessv1.Invit
 	for _, g := range in.Grants {
 		out.Grants = append(out.Grants, &accessv1.NamespaceGrant{Namespace: g.Namespace, Role: g.Role})
 	}
-	users, err := store.Users(ctx, tx, []string{in.InvitedBy})
+	users, err := tx.Users(ctx, []string{in.InvitedBy})
 	if err != nil {
 		return nil, err
 	}
@@ -64,12 +63,12 @@ func inviteOut(ctx context.Context, tx pgx.Tx, in store.Invite) (*accessv1.Invit
 }
 
 // auditOut converts audit events with their actors.
-func auditOut(ctx context.Context, tx pgx.Tx, evs []store.AuditEvent) ([]*accessv1.AuditEvent, error) {
+func auditOut(ctx context.Context, tx store.Tx, evs []store.AuditEvent) ([]*accessv1.AuditEvent, error) {
 	ids := make([]string, len(evs))
 	for i, e := range evs {
 		ids[i] = e.ActorID
 	}
-	users, err := store.Users(ctx, tx, ids)
+	users, err := tx.Users(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
