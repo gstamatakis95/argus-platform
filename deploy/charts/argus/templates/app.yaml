@@ -20,6 +20,7 @@ spec:
     spec:
       securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
       enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
       {{- include "argus.scheduling" . | nindent 6 }}
       initContainers: {{- include "argus.waitForDeps" (dict "ctx" . "service" "argus-api" "migrated" true) | nindent 8 }}
       containers:
