@@ -119,12 +119,11 @@ locals {
               label        = m[0] == "error" ? " alerts " : " warns "
             }]
           })
-          query_value = jsonencode({
-            type        = "query_value"
-            title       = w.title
-            precision   = 2
-            autoscale   = true
-            custom_unit = w.unit
+          query_value = jsonencode(merge(w.unit == null ? {} : { custom_unit = w.unit }, {
+            type      = "query_value"
+            title     = w.title
+            precision = 2
+            autoscale = true
             requests = [{
               response_format = "scalar"
               queries         = jsondecode(w.queries)
@@ -144,7 +143,7 @@ locals {
               )
             }]
             timeseries_background = { type = "area" }
-          })
+          }))
           toplist = jsonencode({
             type  = "toplist"
             title = w.title
@@ -274,6 +273,13 @@ resource "datadog_dashboard_json" "argus" {
     description = each.value.description
     widgets     = local.dashboard_widgets[each.key]
   }))
+
+  lifecycle {
+    precondition {
+      condition     = !strcontains(jsonencode(local.dashboard_widgets[each.key]), ":null")
+      error_message = "A widget of this dashboard has a null field, which Datadog refuses: leave the field out instead."
+    }
+  }
 }
 
 # The start page is on its own because it links to the others, whose addresses exist only once they do. The list goes in

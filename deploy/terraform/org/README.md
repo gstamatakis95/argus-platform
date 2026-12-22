@@ -50,7 +50,7 @@ CLI is signed in (`ARGUS_OP_VAULT` renames the vault, default `argus`). Items an
 | --- | --- |
 | `aws-org` | `admin_user_name`, `admin_email`, `admin_given_name`, `admin_family_name`, `budget_email`, `argus_dev_root_email` |
 | `aws-argus-dev` | `account_id` |
-| `github` | `owner`, `repository` |
+| `github` | `owner`, `repository`, `owner_id`, `repository_id` |
 
 A fork that wants its own organisation fills the same items in its own vault and runs the steps below.
 
