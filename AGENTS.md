@@ -5,7 +5,7 @@ How to change argus-platform without breaking it. [README.md](README.md) says wh
 ## Rules
 
 - **Core is a dependency, not a directory.** argus-core is a Go module pinned in `go.mod` to a commit or a release. Change core in its own repository, merge it there, then move the pin here in one change (`go get github.com/gstamatakis95/argus-core@<commit>`). CI runs core's browser suites from that commit against this binary.
-- **Only core's public packages** (`server`, `ports/*`). Go enforces it: everything else in core is under `internal/`.
+- **Only core's public packages** (`server`, `ports/*`, `workbench`). Go enforces it: everything else in core is under `internal/`.
 - **Go code rules**, checked in CI (`golangci-lint`, `go run ./tools/gostyle .`): cyclomatic complexity at most 15, a comment at the top of every file and on every function, none inside function bodies, lines of at most 120 characters.
 - **Tenancy is enforced below the app.** Postgres tables have row-level security (`scope_wall`, FORCE), bound per transaction with `set_config('argus.tenant'|'argus.namespace')`. The app's role is never a superuser and has no `BYPASSRLS`. On the local stack the migrate Job's `db-roles` step creates that role (`local.postgres.appUser`, `argus_app`) as the admin role. Every service and `migrate` itself then connect as it, and smoke check 8 (`argus-platform check`) fails if it bypasses RLS. OpenSearch documents carry `f_tenant`/`f_namespace`, are routed by tenant, and every query filters on both.
 - **No LISTEN/NOTIFY and no Postgres triggers**, ever (`tools/gostyle` refuses both).
@@ -14,7 +14,7 @@ How to change argus-platform without breaking it. [README.md](README.md) says wh
 - **Every managed service is Terraform** under `deploy/terraform`. Where a provider lacks a resource, a Terraform-driven API call, documented next to it.
 - **Every setting is documented** in [docs/configuration.md](docs/configuration.md) (`internal/app/config` tests).
 - **No secrets, account ids or personal e-mail addresses in the repository.** Inputs are rendered from the 1Password vault `argus` (`op inject`, `tools/tf.sh`). GitHub secrets hold only the copies CI needs.
-- **Production is applied and deployed only from GitHub Actions**, and only on a person's instruction.
+- **The cloud is changed only from GitHub Actions**, and only on a person's instruction. There is one deployed environment, `dev`.
 - **Diagrams are Go code** in `tools/diagrams`, drawn with argus-core's `tools/draw`. `make diagrams` redraws them, and CI fails when a picture is out of date, a text does not fit or a link is dead. Look at a new diagram before you commit it.
 - **Docs are short guides in plain words**, one per subject, in `docs/`. No em dashes and no semicolons in prose or comments (`make diagrams` checks). Long design notes go to `docs/archive/`.
 - Actions are pinned to commit SHAs (`tools/check-action-pins.sh`). The repository uses SHA-1 objects (recreated from the SHA-256 gstamatakis95/argus on 21 December 2026) so that Datadog Code Security can read it.

@@ -10,7 +10,7 @@ Everything Argus runs on is Terraform in this directory, one stack per provider,
 | [`bootstrap`](bootstrap/README.md) | `hashicorp/aws` 6.75.0 | state bucket, GitHub OIDC provider, roles `argus-plan`, `argus-deploy`, `argus-claude`, the permissions boundary, the Budget | the owner, once, from their machine |
 | [`aws`](aws/README.md) | `hashicorp/aws` 6.75.0 | VPC, RDS PostgreSQL 17, OpenSearch, the k3s node, snapshot bucket, empty Secrets Manager entries, CloudTrail, Access Analyzer | GitHub Actions, environment `dev` |
 | [`cloudflare`](cloudflare/README.md) | `cloudflare/cloudflare` 5.30.0, `hashicorp/random` 3.9.1, `hashicorp/aws` 6.75.0 | R2 buckets, Tunnel and Workers VPC service, Access, Turnstile, Logpush, AI Gateway | GitHub Actions, environment `dev` |
-| [`datadog`](datadog/README.md) | `DataDog/datadog` 4.34.0, `hashicorp/aws` 6.75.0 | AWS and Cloudflare integrations, monitors, SLO, dashboard, log pipeline, Synthetics | GitHub Actions, environment `dev` |
+| [`datadog`](datadog/README.md) | `DataDog/datadog` 4.34.0, `hashicorp/aws` 6.75.0 | AWS and Cloudflare integrations, seven dashboards, 43 monitors, five SLOs, log pipeline, a health check from outside | GitHub Actions, environment `dev` |
 
 Provider versions were checked against registry.terraform.io on 2026-12-21, each stack's `.terraform.lock.hcl` pins
 their hashes. Terraform itself is pinned to 1.17.3 (`tools/check-terraform.sh` and

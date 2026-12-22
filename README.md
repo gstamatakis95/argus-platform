@@ -38,6 +38,8 @@ go run ./cmd/argus-platform demo --gold ../argus-core/benchmarks/gold     # http
 | `edge` | The Cloudflare Worker ([guide](edge/README.md)) |
 | `deploy/local`, `deploy/charts` | The local cluster and the Helm chart |
 | `deploy/terraform` | Everything in the cloud ([guide](deploy/terraform/README.md)) |
+| `deploy/pages` | The page on GitHub Pages that forwards to the service ([guide](docs/hosting.md#the-github-pages-address)) |
+| `tests/telemetry`, `tests/ui` | Traffic for the dashboards, and browser tests of the access screens |
 
 ## Test it
 

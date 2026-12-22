@@ -18,7 +18,7 @@ func telemetry() *canvas {
 		c.Text(66, y+30, draw.Strong, t[0])
 		c.Text(230, y+30, draw.Body, t[1])
 	}
-	d := c.Box(640, 60, 290, 90, draw.Store, "Datadog", "three dashboards, monitors, one place to look")
+	d := c.Box(640, 60, 290, 90, draw.Store, "Datadog", "seven dashboards, alerts, one place to look")
 	c.Box(640, 210, 290, 90, draw.Plain, "Not in our own numbers",
 		"prompts, answers, questions, names or addresses")
 	c.Across("", pt{X: 550, Y: 105}, d.X)

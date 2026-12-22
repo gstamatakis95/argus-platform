@@ -13,7 +13,7 @@ Argus observability as code on the Datadog EU site (docs/observability.md), adap
 | SLOs | Five promises over 7 and 30 days (`slos.tf`): requests do not fail, requests are fast, Ask answers in time, access answers, search is up to date. Each has a burn rate alert |
 | Dashboards | Seven. `dashboards.tf` draws them, one `dashboard*.tf` file each says what is on them |
 | Log pipeline | "Argus app (JSON)": date, status, message, service, trace id remappers, `route` -> `http.route` |
-| Software Catalog | system `argus` and services `argus-edge`, `-api`, `-worker`, `-relay`, `-access` (v3 entities, lifecycle experimental, owner team `argus`, links to docs, monitors and the dashboard), organisation-wide, so only the state of `catalog_env` creates them (`manage_catalog`) |
+| Software Catalog | system `argus` and services `argus-edge`, `-api`, `-worker`, `-relay`, `-access` (v3 entities, lifecycle experimental, owner team `argus`, links to docs, monitors and dashboards), organisation-wide, so only the state of `catalog_env` creates them (`manage_catalog`) |
 | Synthetics | API test on `/health` every 5 minutes from two EU locations, only when `synthetics_health_url` is set |
 
 The tags of Argus's own metrics are a closed list (`internal/app/metrics`). The monitors filter them by `env`.
@@ -34,7 +34,7 @@ export TF_STATE_BUCKET=<bucket> TF_LOCK=false DD_API_KEY=<key> DD_APP_KEY=<read-
 tools/tf.sh datadog plan
 ```
 
-Apply after the aws stack: monitors and the dashboard name the RDS instance and OpenSearch domain `argus-<env>`
+Apply after the aws stack: the monitors and dashboards name the RDS instance and OpenSearch domain `argus-<env>`
 (override with `rds_identifier`, `opensearch_domain`).
 
 ## Not verified
