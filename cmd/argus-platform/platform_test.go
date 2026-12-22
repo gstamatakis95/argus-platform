@@ -233,6 +233,41 @@ func TestUploadReachesSearch(t *testing.T) {
 	}
 }
 
+// spaces reads the namespaces in an answer by name.
+func spaces(m map[string]any) map[string]map[string]any {
+	out := map[string]map[string]any{}
+	l, _ := m["namespaces"].([]any)
+	for _, v := range l {
+		n, _ := v.(map[string]any)
+		name, _ := n["name"].(string)
+		out[name] = n
+	}
+	return out
+}
+
+// TestCloneRunsOnTheQueue clones a workspace's namespace through the worker and checks who may ask for it.
+func TestCloneRunsOnTheQueue(t *testing.T) {
+	p := launch(t)
+	j := p.upload("plans.md", page, "text/markdown")
+	if code, got := p.as("ada", "POST", "/platform/uploads/"+j+"/complete", nil); code != http.StatusAccepted {
+		t.Fatalf("complete %d %v", code, got)
+	}
+	p.drain()
+	body := map[string]any{"targets": []map[string]string{{"name": "copy"}}}
+	if code, got := p.as("bob", "POST", "/ui/namespaces/clone", body); code != http.StatusForbidden {
+		t.Fatalf("bob may only read but cloned: %d %v", code, got)
+	}
+	code, got := p.as("ada", "POST", "/ui/namespaces/clone", body)
+	if code != http.StatusAccepted || spaces(got)["copy"]["state"] != "cloning" {
+		t.Fatalf("clone %d %v", code, got)
+	}
+	p.drain()
+	code, got = p.as("ada", "GET", "/ui/namespaces", nil)
+	if n := spaces(got)["copy"]; code != http.StatusOK || n["state"] != "ready" || n["cloned_from"] != "default" {
+		t.Fatalf("after the worker ran: %d %v", code, got)
+	}
+}
+
 // TestRefusedUploads checks everything an upload can get wrong.
 func TestRefusedUploads(t *testing.T) {
 	p := launch(t)
