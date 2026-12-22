@@ -115,9 +115,10 @@ func Load() (Config, error) {
 	return c, r.err
 }
 
-// Local tells whether this is a run on somebody's machine or in a test.
+// Local tells whether this is a run on somebody's machine or in a test. The deployed environment is called dev, so
+// dev is not local.
 func (c Config) Local() bool {
-	return slices.Contains([]string{"local", "dev", "test"}, c.Env)
+	return slices.Contains([]string{"local", "test"}, c.Env)
 }
 
 // CheckAuth refuses to serve without protection anywhere but in a local run.
@@ -126,7 +127,7 @@ func (c Config) CheckAuth() error {
 		return errors.New("ARGUS_REQUIRE_AUTH is on but neither ARGUS_ORIGIN_SHARED_SECRET nor ARGUS_API_TOKEN is set")
 	}
 	if !c.RequireAuth && !c.Local() {
-		return fmt.Errorf("auth may be off only when ARGUS_ENV is local, dev or test, not %q", c.Env)
+		return fmt.Errorf("auth may be off only when ARGUS_ENV is local or test, not %q", c.Env)
 	}
 	return nil
 }

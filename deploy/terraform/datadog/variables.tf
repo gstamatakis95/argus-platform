@@ -7,7 +7,7 @@ variable "datadog_site" {
 variable "env" {
   description = "Environment the monitors, SLOs and tests belong to (the env tag)."
   type        = string
-  default     = "prod"
+  default     = "dev"
 }
 
 variable "service_prefix" {

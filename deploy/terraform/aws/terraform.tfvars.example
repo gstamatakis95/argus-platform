@@ -1,6 +1,6 @@
 # Copy to terraform.tfvars (git-ignored). CI passes the same values as TF_VAR_* from repository variables.
 aws_region = "eu-central-1"
-env        = "prod"
+env        = "dev"
 
 # Claude through Bedrock: model or cross-region inference profile ids enabled in the Bedrock console of this account.
 # bedrock_model_ids = ["eu.anthropic.<model id from the Bedrock console>"]

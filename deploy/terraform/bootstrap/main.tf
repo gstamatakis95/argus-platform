@@ -2,7 +2,7 @@
 # docs/25 section 7 step 4). It creates what every other stack and every CI run needs before it can start:
 #
 #   state.tf     the Terraform state bucket (versioned, encrypted, public access blocked, TLS only, native lock files)
-#   github.tf    the GitHub OIDC provider and the roles argus-plan (read-only) and argus-deploy (environment prod)
+#   github.tf    the GitHub OIDC provider and the roles argus-plan (read-only) and argus-deploy (environment dev)
 #   claude.tf    the role argus-claude for the coding agent (no IAM user, no access keys)
 #   boundary.tf  the permissions boundary every role of every stack carries
 #   budget.tf    the monthly AWS Budget alert

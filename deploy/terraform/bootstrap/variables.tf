@@ -23,7 +23,7 @@ variable "github_repository" {
 variable "deploy_environment" {
   description = "GitHub environment the deploy role trusts (its subject is repo:<owner>/<repo>:environment:<this>)."
   type        = string
-  default     = "prod"
+  default     = "dev"
 }
 
 variable "state_bucket_name" {

@@ -12,7 +12,7 @@ variable "zone_id" {
 variable "env" {
   description = "Environment name: part of every resource name."
   type        = string
-  default     = "prod"
+  default     = "dev"
 
   validation {
     condition     = can(regex("^[a-z][a-z0-9]{1,11}$", var.env))

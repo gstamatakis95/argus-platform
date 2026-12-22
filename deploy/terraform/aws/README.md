@@ -45,7 +45,7 @@ apply, `terraform output access_env` gives the access service's settings (`ARGUS
 
 ## How to plan and apply
 
-Applies only from GitHub Actions in the environment `prod` (`.github/workflows/terraform.yml`, dispatch with
+Applies only from GitHub Actions in the environment `dev` (`.github/workflows/terraform.yml`, dispatch with
 `stack = aws`, `action = apply`). Plans anywhere with read credentials:
 
 ```sh

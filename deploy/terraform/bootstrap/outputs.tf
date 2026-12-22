@@ -16,7 +16,7 @@ output "plan_role_arn" {
 }
 
 output "deploy_role_arn" {
-  description = "Role for applies from environment prod (environment variable AWS_DEPLOY_ROLE_ARN)."
+  description = "Role for applies from environment dev (environment variable AWS_DEPLOY_ROLE_ARN)."
   value       = aws_iam_role.deploy.arn
 }
 

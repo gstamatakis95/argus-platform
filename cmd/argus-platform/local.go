@@ -39,7 +39,7 @@ func demo(ctx context.Context, cfg config.Config, args []string, out io.Writer) 
 		return err
 	}
 	if !cfg.Local() {
-		return fmt.Errorf("the demo runs only when ARGUS_ENV is local, dev or test, not %q", cfg.Env)
+		return fmt.Errorf("the demo runs only when ARGUS_ENV is local or test, not %q", cfg.Env)
 	}
 	cfg.RequireAuth = false
 	a, err := open(ctx, cfg)

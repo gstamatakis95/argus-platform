@@ -1,6 +1,6 @@
 # The AWS side of Argus (docs/24 sections 6.0, 6a option A and 6b): one VPC with the k3s node, RDS for PostgreSQL,
 # OpenSearch Service, the OpenSearch snapshot bucket, empty Secrets Manager entries, CloudTrail and IAM Access
-# Analyzer. Applied only from the GitHub environment `prod` (tools/tf.sh refuses elsewhere).
+# Analyzer. Applied only from the GitHub environment `dev` (tools/tf.sh refuses elsewhere).
 #
 #   network.tf     VPC, public subnets (the node; no NAT), private subnets (data), VPC endpoints, security groups
 #   database.tf    RDS for PostgreSQL 17 with the Datadog DBM parameter group

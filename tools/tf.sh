@@ -17,8 +17,8 @@
 #
 # Who may apply (docs/24 section 6b): `apply` (and `migrate`) run only
 #   * for the owner stacks org and bootstrap, which the owner applies from their own machine, or
-#   * in GitHub Actions in a job of the protected environment prod, which the workflow declares by setting
-#     ARGUS_DEPLOY_ENVIRONMENT=prod in the job that has `environment: prod`. This guard stops mistakes; the real
+#   * in GitHub Actions in a job of the protected environment dev, which the workflow declares by setting
+#     ARGUS_DEPLOY_ENVIRONMENT=dev in the job that has `environment: dev`. This guard stops mistakes; the real
 #     barrier is AWS: only that environment's OIDC token can assume argus-deploy, and only it holds the edit tokens.
 # Plans run anywhere with read credentials. TF_LOCK=false plans without taking the lock (read-only credentials).
 #
@@ -56,11 +56,11 @@ KEY="${STACK}.tfstate"
 
 # --- The apply guard --------------------------------------------------------------------------------------------------
 owner_stack() { [[ "${STACK}" == "org" || "${STACK}" == "bootstrap" ]]; }
-in_prod_job() { [[ "${GITHUB_ACTIONS:-}" == "true" && "${ARGUS_DEPLOY_ENVIRONMENT:-}" == "prod" ]]; }
+in_deploy_job() { [[ "${GITHUB_ACTIONS:-}" == "true" && "${ARGUS_DEPLOY_ENVIRONMENT:-}" == "dev" ]]; }
 case "${CMD}" in
   apply|migrate)
-    if ! owner_stack && ! in_prod_job; then
-      die "${CMD} on ${STACK} runs only in GitHub Actions, in the environment prod (.github/workflows/terraform.yml);" \
+    if ! owner_stack && ! in_deploy_job; then
+      die "${CMD} on ${STACK} runs only in GitHub Actions, in the environment dev (.github/workflows/terraform.yml);" \
         "from a machine only the owner stacks (org, bootstrap) are applied"
     fi ;;
 esac

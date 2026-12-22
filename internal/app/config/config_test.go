@@ -23,6 +23,8 @@ func TestAuthGuards(t *testing.T) {
 		{Config{Env: "local"}, true},
 		{Config{Env: "local", RequireAuth: true}, false},
 		{Config{Env: "prod"}, false},
+		{Config{Env: "dev", RequireAuth: true, EdgeSecret: "s"}, true},
+		{Config{Env: "dev"}, false},
 	} {
 		if err := c.cfg.CheckAuth(); (err == nil) != c.ok {
 			t.Errorf("%+v: %v", c.cfg, err)

@@ -25,7 +25,7 @@ ic: "IAM Identity Center\neu-central-1" {
 dev: "argus-dev" {
   oidc: "GitHub OIDC provider"
   plan: "argus-plan\nread-only"
-  deploy: "argus-deploy\nadmin inside boundary\nenvironment prod only"
+  deploy: "argus-deploy\nadmin inside boundary\nenvironment dev only"
   state: "Terraform state\nS3, versioned" {shape: cylinder}
   oidc -> plan
   oidc -> deploy

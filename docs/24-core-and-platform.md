@@ -237,7 +237,7 @@ George's rules (21 December 2026): all infrastructure as code, in this repositor
 | **AWS credentials** | No AWS access keys anywhere. GitHub Actions gets short-lived credentials through OIDC. The k3s node uses its instance role. |
 | **Cloudflare and Datadog credentials** | Neither supports GitHub OIDC for Terraform, so they are API tokens kept as GitHub **environment** secrets, never in the repository: a read-only Cloudflare token for plans, an edit token scoped to one zone and the needed account resources for applies, and Datadog API and app keys with a scoped role. They are rotated by a documented runbook. |
 | **Runtime secrets** | AWS side: Secrets Manager, read at start through the instance role. Cloudflare side: Worker secrets (or Secrets Store), set by CI from the environment. The pull consumer's Queues token lives in Secrets Manager. |
-| **Who can deploy** | The deploy role trusts only `repo:gstamatakis95/argus:environment:prod`, which needs George's approval. Pull requests, and above all those from forks, get only read-only plans, or nothing: GitHub gives fork PRs no OIDC token and no environment secrets. |
+| **Who can deploy** | The deploy role trusts only `repo:gstamatakis95/argus-platform:environment:dev`, which needs George's approval. Pull requests, and above all those from forks, get only read-only plans, or nothing: GitHub gives fork PRs no OIDC token and no environment secrets. |
 | **Claude's access** | A separate IAM role with a permission boundary, never root and never an admin user with keys; likewise a scoped Cloudflare token and Datadog role. Changes to the accounts still go through the apply job, so every change is a reviewed commit. |
 | **Nothing account-specific in the repo** | Account ids, zone, domain, region and budget come from variables. `*.tfvars` is git-ignored and `*.tfvars.example` is committed. Anyone who forks the repository can deploy into their own accounts. |
 | **Network** | RDS and OpenSearch sit in private subnets with no public endpoint; security groups allow only the k3s node. The node accepts no inbound traffic: users reach it through the Cloudflare Tunnel, administrators through SSM Session Manager. No NAT gateway: VPC endpoints for S3, Secrets Manager and SSM. The edge Worker signs requests to the origin, and the app rejects anything without a valid Access or service token. |
@@ -254,7 +254,7 @@ George has a Datadog account with every feature enabled and expects to use it he
 
 [![Diagram: 6c. Datadog](diagrams/24-core-and-platform/09-6c-datadog.svg)](diagrams/24-core-and-platform/09-6c-datadog.d2)
 
-The Software Catalog groups the four deployed components under the system `argus` (`catalog.tf` in the `datadog` stack, owned by the prod state only, since entities are organisation-wide). The old argus entities were archived and its system definition deleted on 21 December 2026, so the names are free.
+The Software Catalog groups the four deployed components under the system `argus` (`catalog.tf` in the `datadog` stack, owned by the state of `catalog_env` only, since entities are organisation-wide). The old argus entities were archived and its system definition deleted on 21 December 2026, so the names are free.
 
 [![Diagram: 6c. Software Catalog](diagrams/24-core-and-platform/09b-6c-software-catalog.svg)](diagrams/24-core-and-platform/09b-6c-software-catalog.d2)
 

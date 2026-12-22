@@ -7,9 +7,9 @@ Everything Argus runs on is Terraform in this directory, one stack per provider,
 | Stack | Providers | Creates | Applied by |
 | --- | --- | --- | --- |
 | [`bootstrap`](bootstrap/README.md) | `hashicorp/aws` 6.75.0 | state bucket, GitHub OIDC provider, roles `argus-plan`, `argus-deploy`, `argus-claude`, the permissions boundary, the Budget | the owner, once, from their machine |
-| [`aws`](aws/README.md) | `hashicorp/aws` 6.75.0 | VPC, RDS PostgreSQL 17, OpenSearch, the k3s node, snapshot bucket, empty Secrets Manager entries, CloudTrail, Access Analyzer | GitHub Actions, environment `prod` |
-| [`cloudflare`](cloudflare/README.md) | `cloudflare/cloudflare` 5.30.0, `hashicorp/random` 3.9.1, `hashicorp/aws` 6.75.0 | R2 buckets, Queue and pull consumer, Tunnel and Workers VPC service, Access, Turnstile, Logpush, AI Gateway | GitHub Actions, environment `prod` |
-| [`datadog`](datadog/README.md) | `DataDog/datadog` 4.34.0, `hashicorp/aws` 6.75.0 | AWS and Cloudflare integrations, monitors, SLO, dashboard, log pipeline, Synthetics | GitHub Actions, environment `prod` |
+| [`aws`](aws/README.md) | `hashicorp/aws` 6.75.0 | VPC, RDS PostgreSQL 17, OpenSearch, the k3s node, snapshot bucket, empty Secrets Manager entries, CloudTrail, Access Analyzer | GitHub Actions, environment `dev` |
+| [`cloudflare`](cloudflare/README.md) | `cloudflare/cloudflare` 5.30.0, `hashicorp/random` 3.9.1, `hashicorp/aws` 6.75.0 | R2 buckets, Queue and pull consumer, Tunnel and Workers VPC service, Access, Turnstile, Logpush, AI Gateway | GitHub Actions, environment `dev` |
+| [`datadog`](datadog/README.md) | `DataDog/datadog` 4.34.0, `hashicorp/aws` 6.75.0 | AWS and Cloudflare integrations, monitors, SLO, dashboard, log pipeline, Synthetics | GitHub Actions, environment `dev` |
 
 Provider versions were checked against registry.terraform.io on 2026-12-21; each stack's `.terraform.lock.hcl` pins
 their hashes. Terraform itself is pinned to 1.17.3 (`tools/check-terraform.sh` and
@@ -24,7 +24,7 @@ same CI job ([docs/24](../../docs/24-core-and-platform.md) section 6b).
 
 No AWS access key exists anywhere: Actions uses OIDC, the k3s node its instance role, the agent a role the owner
 lets it assume. Cloudflare and Datadog have no OIDC for Terraform, so their tokens are GitHub secrets: read-only ones
-at repository level for plans, edit ones only in the environment `prod`. Fork pull requests get neither an OIDC token
+at repository level for plans, edit ones only in the environment `dev`. Fork pull requests get neither an OIDC token
 nor secrets, and the plan jobs skip them.
 
 ## First-time setup
@@ -38,15 +38,15 @@ Owner steps are done once by hand; CI steps are the Terraform workflow (`.github
 | 3 | Owner | Datadog (EU): API key and app keys (one read-only for plans, one for applies) under the service account. |
 | 4 | Owner | `cp bootstrap/terraform.tfvars.example bootstrap/terraform.tfvars`, fill in, then with Identity Center admin credentials: `tools/tf.sh bootstrap plan` and `tools/tf.sh bootstrap apply`. |
 | 5 | Owner | Move the bootstrap state into the bucket: `cp bootstrap/backend.hcl.example bootstrap/backend.hcl`, fill in from `terraform output`, `tools/tf.sh bootstrap migrate`. |
-| 6 | Owner | GitHub: environment `prod` (required reviewer: the owner; deployment branches: `main`), its variable `AWS_DEPLOY_ROLE_ARN` and secrets `CLOUDFLARE_API_TOKEN`, `DD_API_KEY`, `DD_APP_KEY`, `CLOUDFLARE_DATADOG_TOKEN`; repository variables `AWS_REGION`, `AWS_PLAN_ROLE_ARN`, `TF_STATE_BUCKET`, `TF_STATE_REGION`, `CLOUDFLARE_ACCOUNT_ID`; repository secrets `CLOUDFLARE_READ_TOKEN`, `DD_API_KEY`, `DD_APP_KEY_READ`. Non-personal tfvars as variables `TFVARS_AWS`, `TFVARS_CLOUDFLARE`, `TFVARS_DATADOG`; personal ones (e-mail addresses) as secrets of the same names. Then `ARGUS_CLOUD_READY=true`. |
+| 6 | Owner | GitHub: environment `dev` (required reviewer: the owner; deployment branches: `main`), its variable `AWS_DEPLOY_ROLE_ARN` and secrets `CLOUDFLARE_API_TOKEN`, `DD_API_KEY`, `DD_APP_KEY`, `CLOUDFLARE_DATADOG_TOKEN`; repository variables `AWS_REGION`, `AWS_PLAN_ROLE_ARN`, `TF_STATE_BUCKET`, `TF_STATE_REGION`, `CLOUDFLARE_ACCOUNT_ID`; repository secrets `CLOUDFLARE_READ_TOKEN`, `DD_API_KEY`, `DD_APP_KEY_READ`. Non-personal tfvars as variables `TFVARS_AWS`, `TFVARS_CLOUDFLARE`, `TFVARS_DATADOG`; personal ones (e-mail addresses) as secrets of the same names. Then `ARGUS_CLOUD_READY=true`. |
 | 7 | CI | Run the workflow: `aws` apply. |
 | 8 | CI | `cloudflare` apply with `write_secrets_to_aws = true`: the tunnel token and the origin secret land in Secrets Manager. |
-| 9 | Owner | Put the remaining runtime secrets: `aws secretsmanager put-secret-value --secret-id argus/prod/<name> --secret-string file://<file>` for `cloudflare-queue-token`, `datadog-api-key`, `wikimedia-oauth-token`, `wikimedia-contact`. Values never go through a shell history or a file in the repository. |
+| 9 | Owner | Put the remaining runtime secrets: `aws secretsmanager put-secret-value --secret-id argus/dev/<name> --secret-string file://<file>` for `cloudflare-queue-token`, `datadog-api-key`, `wikimedia-oauth-token`, `wikimedia-contact`. Values never go through a shell history or a file in the repository. |
 | 10 | CI | `datadog` apply (needs the RDS and OpenSearch names of step 7 for its monitors). |
 | 11 | CI | `wrangler deploy` of the edge Worker with the outputs of step 8 (separate workflow, not in this directory). |
 
 After that, every change is a pull request (plans in CI), merged to `main`, then applied by dispatching the workflow
-with `apply`, which waits for the owner's approval of the `prod` environment.
+with `apply`, which waits for the owner's approval of the `dev` environment.
 
 ## Day to day
 
@@ -56,7 +56,7 @@ tools/tf.sh aws plan              # with read credentials and TF_STATE_BUCKET se
 tools/check-action-pins.sh        # every workflow action pinned to a commit SHA
 ```
 
-`tf.sh <stack> apply` refuses to run outside a GitHub Actions job of the environment `prod`, except for `bootstrap`.
+`tf.sh <stack> apply` refuses to run outside a GitHub Actions job of the environment `dev`, except for `bootstrap`.
 After every apply it writes a copy of the state to `history/<stack>.tfstate/<utc>-<commit>.tfstate` in the state
 bucket (also versioned). A plan that deletes or replaces anything stops the apply unless the dispatch sets
 `allow_destroy`.

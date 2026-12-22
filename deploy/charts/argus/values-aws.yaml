@@ -3,7 +3,7 @@
 # (postgresql://argus:...@<rds endpoint>:5432/argus?sslmode=require), ARGUS_SEARCH_URL
 # (opensearch+https://<domain endpoint>:443?aws=<region>) and ARGUS_ORIGIN_SHARED_SECRET.
 # Images come from a registry (ECR or GHCR), pinned by tag; set images.app.repository/tag at deploy time.
-env: prod
+env: dev
 local:
   enabled: false
 edge:

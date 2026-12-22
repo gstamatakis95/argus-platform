@@ -1,7 +1,7 @@
 // The stub issuer: a local stand-in for Cognito with Google, so the whole sign-in runs on a laptop. It speaks the
 // same authorization code flow with PKCE at the same paths (/oauth2/authorize, /oauth2/token, /logout) and signs ID
 // tokens with a key made at start. Its sign-in page asks for any address and treats it as verified: it must never
-// run anywhere real, so the service refuses it outside local, dev and test.
+// run anywhere real, so the service refuses it outside local and test.
 
 package identity
 

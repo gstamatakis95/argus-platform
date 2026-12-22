@@ -4,7 +4,7 @@
 # Local (kind):  helm upgrade --install argus . -f values-local.yaml   (what `make up` does)
 # AWS (k3s):     helm upgrade --install argus . -f values-aws.yaml     (local.enabled=false, edge.enabled=false)
 
-# ARGUS_ENV of every pod of the app image; also DD_ENV. Auth may be off only for local/dev/test (we keep it on everywhere).
+# ARGUS_ENV of every pod of the app image; also DD_ENV. Auth may be off only for local/test (we keep it on everywhere).
 env: local
 
 images:

@@ -35,7 +35,7 @@ buckets cost cents a month.
 | --- | --- | --- |
 | Owner | Identity Center user with a passkey as MFA (password manager) | `AdministratorAccess` / `ReadOnlyAccess` everywhere |
 | Coding agent | the owner approves a device-code sign-in (`aws sso login --use-device-code`) started in the agent's session, choosing `ArgusAgent` | read-only in member accounts, an hour at most |
-| GitHub Actions | OIDC, roles `argus-plan` / `argus-deploy` in argus-dev (bootstrap stack) | plan everywhere, apply only from environment `prod` |
+| GitHub Actions | OIDC, roles `argus-plan` / `argus-deploy` in argus-dev (bootstrap stack) | plan everywhere, apply only from environment `dev` |
 | Root | never, except account recovery; MFA, no access keys | |
 
 [![Diagram: who signs in how, and what each gets](../../../docs/diagrams/platform-terraform/03-aws-access.svg)](../../../docs/diagrams/platform-terraform/03-aws-access.d2)

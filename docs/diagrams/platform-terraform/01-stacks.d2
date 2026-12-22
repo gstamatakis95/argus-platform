@@ -9,8 +9,8 @@ github: GitHub (public repository) {
   pr: pull request
   dispatch: "workflow_dispatch\nstack + plan|apply"
   plan: "plan jobs\nread-only"
-  apply: "apply job\nenvironment prod\n(owner approves)"
-  envsecrets: "environment prod secrets\nCloudflare edit token,\nDatadog keys"
+  apply: "apply job\nenvironment dev\n(owner approves)"
+  envsecrets: "environment dev secrets\nCloudflare edit token,\nDatadog keys"
   reposecrets: "repository secrets\nCloudflare read token,\nDatadog read app key"
   pr -> plan
   dispatch -> plan
@@ -51,7 +51,7 @@ datadog: Datadog (EU) {
 owner.boot -> aws.oidc: creates
 owner.boot -> aws.state: creates
 github.plan -> aws.oidc: OIDC token
-github.apply -> aws.oidc: "OIDC token\n(environment:prod only)"
+github.apply -> aws.oidc: "OIDC token\n(environment:dev only)"
 github.apply -> cloudflare.stack_cf: API token
 github.apply -> datadog.stack_dd: API + app key
 cloudflare.stack_cf -> aws.stack_aws: "tunnel token,\norigin secret\n(Secrets Manager)"
