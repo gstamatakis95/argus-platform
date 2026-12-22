@@ -95,11 +95,15 @@ cmd_secrets() {
   value="$(cf_out origin_shared_secret)"
   put_secret origin-shared-secret "$value"
   put_secret datadog-api-key "${DD_API_KEY:?}"
-  # Made once, kept from then on. Nobody needs to know them. To change one, put a new value and deploy again.
-  for name in database-app-password database-datadog-password; do
+  # Made once, kept from then on. Nobody needs to know them. To change a password, put a new value and deploy again.
+  # secrets-key seals the keys of connections (Slack, web hooks): with another one they have to be typed in again.
+  for name in database-app-password database-datadog-password secrets-key; do
     value="$(current_secret "$name")"
     if [[ -n "$value" ]]; then log "$name: kept"; continue; fi
-    value="$(openssl rand -hex 24)"
+    case "$name" in
+      secrets-key) value="$(openssl rand -base64 32)" ;;
+      *) value="$(openssl rand -hex 24)" ;;
+    esac
     put_secret "$name" "$value"
   done
 }

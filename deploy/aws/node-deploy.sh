@@ -71,6 +71,7 @@ app_password="$(need database-app-password)"
 datadog_password="$(need database-datadog-password)"
 origin_secret="$(need origin-shared-secret)"
 datadog_key="$(need datadog-api-key)"
+secrets_key="$(need secrets-key)"
 # RDS makes and rotates this one. It is used by the step that sets up the database roles, and by nothing else.
 admin_password="$(secret "$RDS_MASTER_SECRET" | python3 -c 'import json, sys; print(json.load(sys.stdin)["password"])')"
 
@@ -78,6 +79,7 @@ apply_secret argus-secrets <<SECRET
 ARGUS_DATABASE_URL=postgresql://argus_app:$app_password@$RDS_HOST:$RDS_PORT/$RDS_DATABASE?sslmode=require
 ARGUS_SEARCH_URL=opensearch+https://$OPENSEARCH_HOST:443?aws=$REGION
 ARGUS_ORIGIN_SHARED_SECRET=$origin_secret
+ARGUS_SECRETS_KEY=$secrets_key
 SECRET
 settings_changed=$changed
 # Apart, so that a new admin password (RDS changes it every week) does not restart the services.

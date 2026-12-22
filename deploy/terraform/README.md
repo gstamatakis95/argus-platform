@@ -41,20 +41,11 @@ Owner steps are done once by hand. CI steps are the Terraform workflow (`.github
 | 5 | Owner | Move the bootstrap state into the bucket: `cp bootstrap/backend.hcl.example bootstrap/backend.hcl`, fill in from `terraform output`, `tools/tf.sh bootstrap migrate`. |
 | 6 | Owner | GitHub: environment `dev` (required reviewer: the owner, deployment branches: `main`), its variable `AWS_DEPLOY_ROLE_ARN` and secrets `CLOUDFLARE_API_TOKEN`, `DD_API_KEY`, `DD_APP_KEY`, `CLOUDFLARE_DATADOG_TOKEN`, repository variables `AWS_REGION`, `AWS_PLAN_ROLE_ARN`, `TF_STATE_BUCKET`, `TF_STATE_REGION`, `CLOUDFLARE_ACCOUNT_ID`, repository secrets `CLOUDFLARE_READ_TOKEN`, `DD_API_KEY`, `DD_APP_KEY_READ`. Non-personal tfvars as variables `TFVARS_AWS`, `TFVARS_CLOUDFLARE`, `TFVARS_DATADOG`, personal ones (e-mail addresses) as secrets of the same names. Store `AWS_PLAN_ROLE_ARN`, `AWS_DEPLOY_ROLE_ARN`, `TF_STATE_BUCKET` and `CLOUDFLARE_ACCOUNT_ID` as secrets of the same names too: they hold account ids, a workflow log shows variables in the clear and hides secrets, and the workflows prefer the secret. Then `ARGUS_CLOUD_READY=true`. |
 | 7 | CI | Run the workflow: `aws` apply. |
-<<<<<<< HEAD
-| 8 | CI | `cloudflare` apply with `write_secrets_to_aws = true`: the tunnel token and the origin secret land in Secrets Manager. |
-| 9 | Owner | Put the remaining runtime secrets: `aws secretsmanager put-secret-value --secret-id argus/dev/<name> --secret-string file://<file>` for `datadog-api-key`, `wikimedia-oauth-token`, `wikimedia-contact`, `secrets-key` (`openssl rand -base64 32`, it seals the keys of connections and cannot be made again, so keep the copy in 1Password). Values never go through a shell history or a file in the repository. |
-| 10 | CI | `datadog` apply (needs the RDS and OpenSearch names of step 7 for its monitors). |
-| 11 | CI | `wrangler deploy` of the edge Worker with the outputs of step 8 (separate workflow, not in this directory). |
-| 12 | Owner | GitHub: Settings, Pages, Source "GitHub Actions". Can be done any time before step 13. |
-| 13 | CI | Run the workflow `pages` with the address of step 11. The deploy workflow should call it as its last job. |
-=======
 | 8 | CI | `cloudflare` apply. It looks up the node of step 7. |
 | 9 | CI | `datadog` apply (needs the RDS and OpenSearch names of step 7 for its monitors). |
 | 10 | Owner | GitHub: Settings, Pages, Source "GitHub Actions". Can be done any time before step 11. |
 | 11 | CI | Run the workflow `deploy`. It fills the secrets the service needs, installs it, publishes the edge and points GitHub Pages at it. |
 | 12 | Owner | Only for the live Wikipedia stream: `aws secretsmanager put-secret-value --secret-id argus/dev/<name> --secret-string file://<file>` for `wikimedia-oauth-token` and `wikimedia-contact`. Values never go through a shell history or a file in the repository. |
->>>>>>> origin/main
 
 After that, every change is a pull request (plans in CI), merged to `main`, then applied by dispatching the workflow
 with `apply`, which waits for the owner's approval of the `dev` environment.
