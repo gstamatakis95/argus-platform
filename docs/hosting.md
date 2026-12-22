@@ -23,7 +23,7 @@ Our machine is not reachable from outside, so the workflow hands it the install 
 ![Who gets in, and how often that is checked](diagrams/front-door.svg)
 
 - Members of our Cloudflare account sign in with that account. Other people can be invited with `access_emails`, and get a one-time code by mail.
-- A machine sends the service token that Terraform makes. It may read. To write it also needs the edge's API token.
+- A machine sends the service token that Terraform makes. It may read. To write facts it also needs the edge's API token, and the access screens want their own sign-in.
 - A person who is signed in may also change things, but only from our own pages, so another website cannot do it for them.
 - Without the login set up, the edge refuses everything. It never falls back to open.
 
@@ -70,6 +70,6 @@ The management account runs nothing, so a mistake in the running system cannot r
 | Cloudflare | $6 |
 | **Total** | **about $175** |
 
-These are list prices from 22 December 2026, before tax, without the models and Datadog. The AWS part is about $170, so the budget alert is set at $200 and first warns at 80% of it.
+These are list prices from 22 December 2026, before tax, without the models and Datadog. The AWS part is about $170, so the budget alert is meant to be $200 and first warns at 80% of it. It stays at $150 until the owner applies `bootstrap` again.
 
 About $65 of this can be saved. `opensearch_instance_type = "t3.small.search"` has half the memory and costs half. `enable_interface_endpoints = false` drops the private links, and our machine then reaches the same services over its own connection.

@@ -71,6 +71,13 @@ function routeKind(request: Request, path: string): string {
 	return isReadMethod(request.method) ? "proxy" : "write";
 }
 
+/** A file of the workbench UI, or null when there is none at this path and the request belongs to the origin. */
+async function staticPage(request: Request, env: Env): Promise<Response | null> {
+	if (!env.ASSETS || !isReadMethod(request.method)) return null;
+	const response = await env.ASSETS.fetch(request);
+	return response.status === 404 ? null : response;
+}
+
 export async function handle(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
 	const started = Date.now();
 	const url = new URL(request.url);
@@ -89,6 +96,9 @@ export async function handle(request: Request, env: Env, ctx: ExecutionContext):
 			await requireLogin(request, env);
 			response = await internal(request, env, path);
 		} else {
+			const caller = await requireLogin(request, env);
+			const page = isAccessPath(path) ? null : await staticPage(request, env);
+			if (page !== null) return page;
 			try {
 				await enforceRateLimit(env, clientIp(request), log);
 			} catch (error) {
@@ -96,7 +106,6 @@ export async function handle(request: Request, env: Env, ctx: ExecutionContext):
 				if (sent !== null) ctx.waitUntil(sent);
 				throw error;
 			}
-			const caller = await requireLogin(request, env);
 			const pc = { requestId, trace, log, waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p) };
 			if (isAccessPath(path)) {
 				route = "access";

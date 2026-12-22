@@ -26,11 +26,12 @@
 	"workers_dev": false,
 	"preview_urls": false,
 
-	// The workbench UI (copied into ./public by scripts/sync-assets.mjs, git-ignored). Files that exist are served
-	// by the assets layer without running the Worker; every other path runs the Worker (not_found_handling "none").
+	// The workbench UI (copied into ./public by scripts/sync-assets.mjs, git-ignored). The Worker
+	// runs first for every path, so the login (src/login.ts) covers the pages too, and then asks ASSETS for the file.
 	"assets": {
 		"directory": "./public",
 		"binding": "ASSETS",
+		"run_worker_first": true,
 		"not_found_handling": "none",
 		"html_handling": "auto-trailing-slash"
 	},

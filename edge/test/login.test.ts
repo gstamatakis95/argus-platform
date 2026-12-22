@@ -85,6 +85,28 @@ describe("login", () => {
 		expect((await call("/healthz")).status).toBe(200);
 	});
 
+	it("covers the pages of the workbench too", async () => {
+		const ASSETS = {
+			fetch: async (r: Request) => new Response("page", { status: new URL(r.url).pathname === "/" ? 200 : 404 }),
+		} as unknown as Fetcher;
+		const headers = { [LOGIN_HEADER]: await token() };
+		expect(await call("/", {}, { ASSETS })).toEqual({ status: 401, reached: 0 });
+		expect(await call("/", { headers }, { ASSETS })).toEqual({ status: 200, reached: 0 });
+		expect(await call("/ui/entities", { headers }, { ASSETS })).toEqual({ status: 200, reached: 1 });
+	});
+
+	it("refuses a machine's write while EDGE_API_TOKEN is empty", async () => {
+		const headers = { [LOGIN_HEADER]: await token({ email: undefined }) };
+		const init = { method: "POST", body: "{}", headers };
+		expect(await call("/ingest", init, { EDGE_API_TOKEN: "" })).toEqual({ status: 503, reached: 0 });
+	});
+
+	it("refuses a token whose parts are not objects", async () => {
+		for (const bad of ["bnVsbA.bnVsbA.AA", "e30.e30.e30", "x.y.z", "a.b"]) {
+			expect(await call("/health", { headers: { [LOGIN_HEADER]: bad } })).toEqual({ status: 401, reached: 0 });
+		}
+	});
+
 	it("is closed while it is not configured, whatever the caller sends", async () => {
 		const headers = { [LOGIN_HEADER]: await token(), authorization: "Bearer api" };
 		for (const missing of [{ ACCESS_AUD: "" }, { ACCESS_TEAM_DOMAIN: "" }]) {

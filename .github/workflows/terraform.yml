@@ -16,6 +16,9 @@
 # Environment dev: variable AWS_DEPLOY_ROLE_ARN; secrets CLOUDFLARE_API_TOKEN (edit), DD_API_KEY, DD_APP_KEY,
 #   CLOUDFLARE_DATADOG_TOKEN, and optionally TFVARS_<STACK>.
 #
+# The variables that hold an account id (TF_STATE_BUCKET, CLOUDFLARE_ACCOUNT_ID and the two role ARNs) are read from a
+# secret of the same name when there is one: a log shows variables in the clear and hides secrets.
+#
 # Every action is pinned to a full commit SHA (tools/check-action-pins.sh).
 name: terraform
 
@@ -103,7 +106,7 @@ jobs:
         stack: [aws, cloudflare, datadog]
     env:
       STACK: ${{ matrix.stack }}
-      TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+      TF_STATE_BUCKET: ${{ secrets.TF_STATE_BUCKET || vars.TF_STATE_BUCKET }}
       TF_STATE_REGION: ${{ vars.TF_STATE_REGION }}
       TF_LOCK: "false"
     steps:
@@ -118,7 +121,7 @@ jobs:
       - name: AWS credentials (OIDC, read-only role)
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
-          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          role-to-assume: ${{ secrets.AWS_PLAN_ROLE_ARN || vars.AWS_PLAN_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
           role-session-name: argus-plan-${{ github.run_id }}
       - name: Write tfvars
@@ -132,7 +135,7 @@ jobs:
       - name: terraform plan
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_READ_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
           DD_API_KEY: ${{ secrets.DD_API_KEY }}
           DD_APP_KEY: ${{ secrets.DD_APP_KEY_READ }}
         run: |
@@ -150,7 +153,7 @@ jobs:
       id-token: write
     env:
       STACK: ${{ inputs.stack }}
-      TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+      TF_STATE_BUCKET: ${{ secrets.TF_STATE_BUCKET || vars.TF_STATE_BUCKET }}
       TF_STATE_REGION: ${{ vars.TF_STATE_REGION }}
       TF_LOCK: "false"
     steps:
@@ -165,7 +168,7 @@ jobs:
       - name: AWS credentials (OIDC, read-only role)
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
-          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          role-to-assume: ${{ secrets.AWS_PLAN_ROLE_ARN || vars.AWS_PLAN_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
           role-session-name: argus-plan-${{ github.run_id }}
       - name: Write tfvars
@@ -179,7 +182,7 @@ jobs:
       - name: terraform plan
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_READ_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
           DD_API_KEY: ${{ secrets.DD_API_KEY }}
           DD_APP_KEY: ${{ secrets.DD_APP_KEY_READ }}
         run: |
@@ -199,7 +202,7 @@ jobs:
       id-token: write
     env:
       STACK: ${{ inputs.stack }}
-      TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+      TF_STATE_BUCKET: ${{ secrets.TF_STATE_BUCKET || vars.TF_STATE_BUCKET }}
       TF_STATE_REGION: ${{ vars.TF_STATE_REGION }}
       # tools/tf.sh refuses apply outside a job that declares this (with `environment: dev` above).
       ARGUS_DEPLOY_ENVIRONMENT: dev
@@ -216,7 +219,7 @@ jobs:
       - name: AWS credentials (OIDC, deploy role of environment dev)
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
-          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN || vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
           role-session-name: argus-deploy-${{ github.run_id }}
       - name: Write tfvars
@@ -230,7 +233,7 @@ jobs:
       - name: terraform plan, destroy guard, apply, state history copy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_DATADOG_TOKEN: ${{ secrets.CLOUDFLARE_DATADOG_TOKEN }}
           DD_API_KEY: ${{ secrets.DD_API_KEY }}
           DD_APP_KEY: ${{ secrets.DD_APP_KEY }}

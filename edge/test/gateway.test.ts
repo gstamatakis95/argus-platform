@@ -62,14 +62,6 @@ describe("auth", () => {
 		expect(origin.seen.map((r) => new URL(r.url).pathname)).toEqual(["/ingest", "/ui/entities"]);
 	});
 
-	it("fails closed outside env local when EDGE_API_TOKEN is unset", async () => {
-		const res = await call(new Request("https://edge.test/ingest", { method: "POST", body: "{}" }), {
-			EDGE_ENV: "dev",
-			ORIGIN: fakeOrigin().fetcher,
-		});
-		expect(res.status).toBe(503);
-	});
-
 	it("guards /internal/* with the shared secret when it is set", async () => {
 		const o = { ORIGIN_SHARED_SECRET: "edge-secret", EDGE_API_TOKEN: "api" };
 		const url = "https://edge.test/internal/tap/status";

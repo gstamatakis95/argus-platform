@@ -86,8 +86,8 @@ function decodeJson<T>(part: string): T {
 async function verified(token: string, team: string, aud: string, now: number): Promise<Claims | null> {
 	const [head, body, signature, ...rest] = token.split(".");
 	if (!head || !body || !signature || rest.length > 0) return null;
-	let header: { alg?: unknown; kid?: unknown };
-	let claims: Claims;
+	let header: { alg?: unknown; kid?: unknown } | null;
+	let claims: Claims | null;
 	let bytes: Uint8Array;
 	try {
 		header = decodeJson(head);
@@ -96,7 +96,7 @@ async function verified(token: string, team: string, aud: string, now: number): 
 	} catch {
 		return null;
 	}
-	if (header.alg !== "RS256" || typeof header.kid !== "string") return null;
+	if (!header || !claims || header.alg !== "RS256" || typeof header.kid !== "string") return null;
 	const key = await signingKey(team, header.kid, now);
 	if (!key) return null;
 	const signed = new TextEncoder().encode(`${head}.${body}`);

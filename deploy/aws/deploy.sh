@@ -9,7 +9,7 @@
 #   deploy/aws/deploy.sh verify    a stranger is refused, a machine with a token gets an answer from the services
 #
 # Runs only in the GitHub environment dev, after a person approved the run. The log is public: values are written to
-# files only this user can read, and account ids are masked.
+# files only this user can read, and account ids are masked (the workflow takes them from GitHub secrets).
 #
 # Environment: AWS credentials (OIDC), TF_STATE_BUCKET, TF_STATE_REGION, DD_API_KEY, CLOUDFLARE_API_TOKEN,
 # CLOUDFLARE_ACCOUNT_ID, GITHUB_SHA. ARGUS_DEPLOY_ENVIRONMENT=dev is set by the workflow's job.
@@ -50,6 +50,7 @@ cmd_outputs() {
     value="$(cf_out "$key")"
     printf '::add-mask::%s\n' "$value"
   done
+  command -v go >/dev/null || die "Go is needed later, to copy the workbench pages into the edge"
   value="$(cf_out gateway_host)"
   [[ -z "${GITHUB_OUTPUT:-}" ]] || printf 'url=https://%s\n' "$value" >> "$GITHUB_OUTPUT"
   log "both stacks are applied"
@@ -170,13 +171,13 @@ invocation() {
 }
 
 cmd_node() {
-  local id command_id status i
+  local id command_id status i deadline
   id="$(aws_out node_instance_id)"
   node_script > "$OUT/node.sh"
   # Systems Manager runs its commands with sh, so the script travels packed and is started with bash. It stays on the
   # node (it holds no secret), which helps when a deploy has to be looked into.
   jq -n --arg s "$(gzip -9c "$OUT/node.sh" | base64 -w0)" '{
-    commands: ["set -eu", "umask 077", "echo \($s) | base64 -d | gunzip > /root/argus-deploy.sh", "bash /root/argus-deploy.sh"], executionTimeout: ["3000"] }' > "$OUT/params.json"
+    commands: ["set -eu", "umask 077", "echo \($s) | base64 -d | gunzip > /root/argus-deploy.sh", "bash /root/argus-deploy.sh"], executionTimeout: ["1800"] }' > "$OUT/params.json"
 
   log "waiting for the node to answer"
   for i in $(seq 60); do
@@ -189,10 +190,13 @@ cmd_node() {
   command_id="$(aws ssm send-command --instance-ids "$id" --document-name AWS-RunShellScript --comment "argus $TAG" \
     --timeout-seconds 600 --parameters "file://$OUT/params.json" --query Command.CommandId --output text)"
   log "installing on the node"
+  # A read can fail for a moment (the command is not listed at once). One that keeps failing ends at the deadline.
   status=Pending
+  deadline=$((SECONDS + 2100))
   while [[ "$status" == Pending || "$status" == InProgress || "$status" == Delayed ]]; do
+    ((SECONDS < deadline)) || die "no result from the node after 35 minutes: look at the command $command_id in Systems Manager"
     sleep 10
-    status="$(invocation "$command_id" "$id" Status 2>/dev/null || echo Pending)"
+    status="$(invocation "$command_id" "$id" Status 2>"$OUT/ssm.err" || echo Pending)"
   done
   invocation "$command_id" "$id" StandardOutputContent
   if [[ "$status" != "Success" ]]; then
