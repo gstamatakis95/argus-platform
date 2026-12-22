@@ -8,7 +8,7 @@ There is one environment, `dev`.
 
 ![The Terraform stacks, in the order they are applied](diagrams/stacks.svg)
 
-`org` and `bootstrap` are applied. The other three have been checked offline only. The [step by step list](../deploy/terraform/README.md) says what to do once by hand.
+`org`, `bootstrap` and `datadog` are applied. The other two have been checked offline only. The [step by step list](../deploy/terraform/README.md) says what to do once by hand.
 
 ## Who can change what
 

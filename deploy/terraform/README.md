@@ -36,7 +36,7 @@ Owner steps are done once by hand. CI steps are the Terraform workflow (`.github
 | --- | --- | --- |
 | 1 | Owner | AWS Organizations and IAM Identity Center, then a member account for Argus ([org](org/README.md)). Bedrock model access for the Claude models in the region. |
 | 2 | Owner | Cloudflare: Workers Paid plan, R2 on, Zero Trust team name and identity provider, the workers.dev subdomain. API tokens: read (plans), edit (applies, Workers, R2, Access, Tunnel, Turnstile, AI Gateway, Logs, Workers VPC), and read-only analytics for the Datadog integration. |
-| 3 | Owner | Datadog (EU): API key and app keys (one read-only for plans, one for applies) under the service account. |
+| 3 | Owner | Datadog (EU): API key and app keys (one read-only for plans, one for applies). The one for applies needs write scopes for dashboards, monitors, SLOs, the software catalog, AWS configuration, integrations, log pipelines, metric tags and RUM apps. |
 | 4 | Owner | `cp bootstrap/terraform.tfvars.example bootstrap/terraform.tfvars`, fill in, then with Identity Center admin credentials: `tools/tf.sh bootstrap plan` and `tools/tf.sh bootstrap apply`. |
 | 5 | Owner | Move the bootstrap state into the bucket: `cp bootstrap/backend.hcl.example bootstrap/backend.hcl`, fill in from `terraform output`, `tools/tf.sh bootstrap migrate`. |
 | 6 | Owner | GitHub: environment `dev` (required reviewer: the owner, deployment branches: `main`), its variable `AWS_DEPLOY_ROLE_ARN` and secrets `CLOUDFLARE_API_TOKEN`, `DD_API_KEY`, `DD_APP_KEY`, `CLOUDFLARE_DATADOG_TOKEN`, repository variables `AWS_REGION`, `AWS_PLAN_ROLE_ARN`, `TF_STATE_BUCKET`, `TF_STATE_REGION`, `CLOUDFLARE_ACCOUNT_ID`, repository secrets `CLOUDFLARE_READ_TOKEN`, `DD_API_KEY`, `DD_APP_KEY_READ`. Non-personal tfvars as variables `TFVARS_AWS`, `TFVARS_CLOUDFLARE`, `TFVARS_DATADOG`, personal ones (e-mail addresses) as secrets of the same names. Then `ARGUS_CLOUD_READY=true`. |
@@ -74,5 +74,5 @@ encrypted state bucket, and runtime secrets are set in Secrets Manager outside T
 
 ## Not verified
 
-`org` and `bootstrap` are applied. `aws`, `cloudflare` and `datadog` have never been planned or applied against a real account: `terraform init -backend=false`, `validate`, `fmt` and `tflint` (with the AWS ruleset 0.50.0) pass. Things that only an apply can prove are listed in each
+`org`, `bootstrap` and `datadog` are applied. `aws` and `cloudflare` have never been planned or applied against a real account: `terraform init -backend=false`, `validate`, `fmt` and `tflint` (with the AWS ruleset 0.50.0) pass. Things that only an apply can prove are listed in each
 stack's README.
