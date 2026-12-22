@@ -77,6 +77,13 @@ func (people) Check(_ context.Context, r *connect.Request[accessv1.CheckRequest]
 	return connect.NewResponse(&accessv1.CheckResponse{Allowed: ok}), nil
 }
 
+// WhoAmI names everybody by their token.
+func (people) WhoAmI(_ context.Context, r *connect.Request[accessv1.WhoAmIRequest]) (
+	*connect.Response[accessv1.WhoAmIResponse], error) {
+	who, _ := strings.CutPrefix(r.Header().Get("Authorization"), "Bearer ")
+	return connect.NewResponse(&accessv1.WhoAmIResponse{Name: who + "@example.com"}), nil
+}
+
 // platform is the platform running in the test.
 type platform struct {
 	t      *testing.T
@@ -86,8 +93,8 @@ type platform struct {
 	bucket *objects.Memory
 }
 
-// launch migrates and starts everything but the loops.
-func launch(t *testing.T) *platform {
+// launch migrates and starts everything but the loops. Settings of its own are given in pairs.
+func launch(t *testing.T, own ...string) *platform {
 	t.Helper()
 	mux := http.NewServeMux()
 	mux.Handle(accessv1connect.NewAccessServiceHandler(people{}))
@@ -98,6 +105,9 @@ func launch(t *testing.T) *platform {
 		"ARGUS_ACCESS_URL": access.URL, "ARGUS_SEARCH_URL": ""}
 	if os.Getenv("ARGUS_TEST_OS_URL") != "" {
 		set["ARGUS_SEARCH_URL"] = os.Getenv("ARGUS_TEST_OS_URL") + "?prefix=argus-" + strings.ToLower(rand.Text()[:8])
+	}
+	for i := 0; i < len(own); i += 2 {
+		set[own[i]] = own[i+1]
 	}
 	for k, v := range set {
 		t.Setenv(k, v)

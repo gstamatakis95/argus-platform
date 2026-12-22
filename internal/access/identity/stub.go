@@ -24,14 +24,15 @@ import (
 	"github.com/go-jose/go-jose/v4/jwt"
 )
 
-// Stub is the local issuer.
+// Stub is the local issuer. With Unverified its tokens say that nobody checked the address, for tests.
 type Stub struct {
-	Issuer    string
-	Redirects []string
-	key       *rsa.PrivateKey
-	signer    jose.Signer
-	mu        sync.Mutex
-	codes     map[string]pending
+	Issuer     string
+	Redirects  []string
+	Unverified bool
+	key        *rsa.PrivateKey
+	signer     jose.Signer
+	mu         sync.Mutex
+	codes      map[string]pending
 }
 
 // pending is an authorization code waiting to be exchanged.
@@ -187,7 +188,7 @@ func (s *Stub) Sign(email, name, clientID string, ttl time.Duration) (string, er
 	now := time.Now()
 	c := map[string]any{
 		"iss": s.Issuer, "sub": "stub-" + hex.EncodeToString(sum[:8]), "aud": clientID, "token_use": "id",
-		"email": email, "email_verified": true, "name": name, "iat": now.Unix(), "exp": now.Add(ttl).Unix(),
+		"email": email, "email_verified": !s.Unverified, "name": name, "iat": now.Unix(), "exp": now.Add(ttl).Unix(),
 		"identities": []map[string]string{{"providerName": "Google"}},
 	}
 	return jwt.Signed(s.signer).Claims(c).Serialize()

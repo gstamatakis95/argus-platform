@@ -160,6 +160,20 @@ func (s *Service) Me(ctx context.Context, req *connect.Request[accessv1.MeReques
 	return connect.NewResponse(out), s.internal(err)
 }
 
+// WhoAmI is the name of the signed-in person: their address, which no two people of a workspace share and which only
+// the issuer can change. An address the issuer has not verified could be anybody's, so it names nobody.
+func (s *Service) WhoAmI(ctx context.Context, req *connect.Request[accessv1.WhoAmIRequest]) (
+	*connect.Response[accessv1.WhoAmIResponse], error) {
+	c, err := s.authenticate(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	if !c.EmailVerified || c.Email == "" {
+		return nil, denied("your address is not verified")
+	}
+	return connect.NewResponse(&accessv1.WhoAmIResponse{Name: c.Email}), nil
+}
+
 // workspaceOut converts a workspace with the caller's workspace-level actions.
 func (s *Service) workspaceOut(ctx context.Context, tx store.Tx, c caller, w store.Workspace) (
 	*accessv1.Workspace, error) {

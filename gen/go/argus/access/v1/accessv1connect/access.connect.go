@@ -40,6 +40,8 @@ const (
 const (
 	// AccessServiceMeProcedure is the fully-qualified name of the AccessService's Me RPC.
 	AccessServiceMeProcedure = "/argus.access.v1.AccessService/Me"
+	// AccessServiceWhoAmIProcedure is the fully-qualified name of the AccessService's WhoAmI RPC.
+	AccessServiceWhoAmIProcedure = "/argus.access.v1.AccessService/WhoAmI"
 	// AccessServiceCreateWorkspaceProcedure is the fully-qualified name of the AccessService's
 	// CreateWorkspace RPC.
 	AccessServiceCreateWorkspaceProcedure = "/argus.access.v1.AccessService/CreateWorkspace"
@@ -123,6 +125,8 @@ const (
 type AccessServiceClient interface {
 	// Me is the signed-in person, their workspaces and how many invites wait for them.
 	Me(context.Context, *connect.Request[v1.MeRequest]) (*connect.Response[v1.MeResponse], error)
+	// WhoAmI is the name everything the signed-in person does is recorded under. The app asks with the person's token.
+	WhoAmI(context.Context, *connect.Request[v1.WhoAmIRequest]) (*connect.Response[v1.WhoAmIResponse], error)
 	// CreateWorkspace makes a workspace with the caller as its owner and a "default" namespace.
 	CreateWorkspace(context.Context, *connect.Request[v1.CreateWorkspaceRequest]) (*connect.Response[v1.Workspace], error)
 	// RenameWorkspace changes a workspace's display name.
@@ -197,6 +201,12 @@ func NewAccessServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			httpClient,
 			baseURL+AccessServiceMeProcedure,
 			connect.WithSchema(accessServiceMethods.ByName("Me")),
+			connect.WithClientOptions(opts...),
+		),
+		whoAmI: connect.NewClient[v1.WhoAmIRequest, v1.WhoAmIResponse](
+			httpClient,
+			baseURL+AccessServiceWhoAmIProcedure,
+			connect.WithSchema(accessServiceMethods.ByName("WhoAmI")),
 			connect.WithClientOptions(opts...),
 		),
 		createWorkspace: connect.NewClient[v1.CreateWorkspaceRequest, v1.Workspace](
@@ -373,6 +383,7 @@ func NewAccessServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 // accessServiceClient implements AccessServiceClient.
 type accessServiceClient struct {
 	me              *connect.Client[v1.MeRequest, v1.MeResponse]
+	whoAmI          *connect.Client[v1.WhoAmIRequest, v1.WhoAmIResponse]
 	createWorkspace *connect.Client[v1.CreateWorkspaceRequest, v1.Workspace]
 	renameWorkspace *connect.Client[v1.RenameWorkspaceRequest, v1.Workspace]
 	listMembers     *connect.Client[v1.ListMembersRequest, v1.ListMembersResponse]
@@ -406,6 +417,11 @@ type accessServiceClient struct {
 // Me calls argus.access.v1.AccessService.Me.
 func (c *accessServiceClient) Me(ctx context.Context, req *connect.Request[v1.MeRequest]) (*connect.Response[v1.MeResponse], error) {
 	return c.me.CallUnary(ctx, req)
+}
+
+// WhoAmI calls argus.access.v1.AccessService.WhoAmI.
+func (c *accessServiceClient) WhoAmI(ctx context.Context, req *connect.Request[v1.WhoAmIRequest]) (*connect.Response[v1.WhoAmIResponse], error) {
+	return c.whoAmI.CallUnary(ctx, req)
 }
 
 // CreateWorkspace calls argus.access.v1.AccessService.CreateWorkspace.
@@ -552,6 +568,8 @@ func (c *accessServiceClient) Check(ctx context.Context, req *connect.Request[v1
 type AccessServiceHandler interface {
 	// Me is the signed-in person, their workspaces and how many invites wait for them.
 	Me(context.Context, *connect.Request[v1.MeRequest]) (*connect.Response[v1.MeResponse], error)
+	// WhoAmI is the name everything the signed-in person does is recorded under. The app asks with the person's token.
+	WhoAmI(context.Context, *connect.Request[v1.WhoAmIRequest]) (*connect.Response[v1.WhoAmIResponse], error)
 	// CreateWorkspace makes a workspace with the caller as its owner and a "default" namespace.
 	CreateWorkspace(context.Context, *connect.Request[v1.CreateWorkspaceRequest]) (*connect.Response[v1.Workspace], error)
 	// RenameWorkspace changes a workspace's display name.
@@ -622,6 +640,12 @@ func NewAccessServiceHandler(svc AccessServiceHandler, opts ...connect.HandlerOp
 		AccessServiceMeProcedure,
 		svc.Me,
 		connect.WithSchema(accessServiceMethods.ByName("Me")),
+		connect.WithHandlerOptions(opts...),
+	)
+	accessServiceWhoAmIHandler := connect.NewUnaryHandler(
+		AccessServiceWhoAmIProcedure,
+		svc.WhoAmI,
+		connect.WithSchema(accessServiceMethods.ByName("WhoAmI")),
 		connect.WithHandlerOptions(opts...),
 	)
 	accessServiceCreateWorkspaceHandler := connect.NewUnaryHandler(
@@ -796,6 +820,8 @@ func NewAccessServiceHandler(svc AccessServiceHandler, opts ...connect.HandlerOp
 		switch r.URL.Path {
 		case AccessServiceMeProcedure:
 			accessServiceMeHandler.ServeHTTP(w, r)
+		case AccessServiceWhoAmIProcedure:
+			accessServiceWhoAmIHandler.ServeHTTP(w, r)
 		case AccessServiceCreateWorkspaceProcedure:
 			accessServiceCreateWorkspaceHandler.ServeHTTP(w, r)
 		case AccessServiceRenameWorkspaceProcedure:
@@ -863,6 +889,10 @@ type UnimplementedAccessServiceHandler struct{}
 
 func (UnimplementedAccessServiceHandler) Me(context.Context, *connect.Request[v1.MeRequest]) (*connect.Response[v1.MeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("argus.access.v1.AccessService.Me is not implemented"))
+}
+
+func (UnimplementedAccessServiceHandler) WhoAmI(context.Context, *connect.Request[v1.WhoAmIRequest]) (*connect.Response[v1.WhoAmIResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("argus.access.v1.AccessService.WhoAmI is not implemented"))
 }
 
 func (UnimplementedAccessServiceHandler) CreateWorkspace(context.Context, *connect.Request[v1.CreateWorkspaceRequest]) (*connect.Response[v1.Workspace], error) {

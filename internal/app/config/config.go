@@ -25,6 +25,7 @@ type Config struct {
 	EdgeSecret    string
 	APIToken      string
 	RequireAuth   bool
+	RequireSignIn bool
 	AccessURL     string
 	AccessCache   time.Duration
 	DefaultTenant string
@@ -95,7 +96,7 @@ func Load() (Config, error) {
 		DatabaseURL: r.core("DATABASE_URL"), SearchURL: r.core("SEARCH_URL"),
 		LogLevel: r.text("ARGUS_LOG_LEVEL", "INFO"), Telemetry: r.text("ARGUS_TELEMETRY", "datadog"),
 		EdgeSecret: r.text("ARGUS_ORIGIN_SHARED_SECRET", ""), APIToken: r.text("ARGUS_API_TOKEN", ""),
-		RequireAuth: r.flag("ARGUS_REQUIRE_AUTH", true),
+		RequireAuth: r.flag("ARGUS_REQUIRE_AUTH", true), RequireSignIn: r.flag("ARGUS_REQUIRE_SIGN_IN", false),
 		AccessURL:   strings.TrimRight(r.text("ARGUS_ACCESS_URL", ""), "/"),
 		AccessCache: r.seconds("ARGUS_ACCESS_CACHE_S", 5), DefaultTenant: r.text("ARGUS_DEFAULT_TENANT", "default"),
 		RelayInterval: r.seconds("ARGUS_RELAY_INTERVAL_S", 1),
@@ -131,6 +132,9 @@ func (c Config) CheckAuth() error {
 	}
 	if !c.RequireAuth && !c.Local() {
 		return fmt.Errorf("auth may be off only when ARGUS_ENV is local or test, not %q", c.Env)
+	}
+	if c.RequireSignIn && c.AccessURL == "" {
+		return errors.New("ARGUS_REQUIRE_SIGN_IN is on but ARGUS_ACCESS_URL does not name who signs people in")
 	}
 	return nil
 }

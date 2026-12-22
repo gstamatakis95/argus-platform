@@ -1,4 +1,4 @@
-// The diagrams about people: invites, and what a role lets someone do.
+// The diagrams about people: invites, what a role lets someone do, and whose name a request carries.
 package main
 
 import "github.com/gstamatakis95/argus-core/tools/draw"
@@ -52,5 +52,34 @@ func permissions() *canvas {
 		}
 	}
 	c.Text(30, 296, draw.Small, "Each role can do all that the one before it can:")
+	return c
+}
+
+// whoAsks shows what a request proves, the name it gets for that and the alerts it reaches.
+func whoAsks() *canvas {
+	c := draw.New(960, 440, "What a request proves, and whose alerts it reaches")
+	c.Text(30, 34, draw.Heading, "It carries")
+	c.Text(360, 34, draw.Heading, "So it is made for")
+	c.Text(690, 34, draw.Heading, "Alerts it reaches")
+	for i, r := range []struct {
+		proof, detail, who, name, reach, how string
+		tone                                 draw.Tone
+	}{
+		{"A person's token", "from their sign-in", "That person", "their verified address", "Their own",
+			"any other name is replaced", draw.People},
+		{"An API token", "of the app or of the edge", "A machine", "it says whom it acts for", "Those of whom it names",
+			"as a script needs", draw.Agent},
+		{"Neither, by default", "a browser through the edge", "Like a machine", "it says whom it acts for",
+			"Those of whom it names", "open until people sign in", draw.Quiet},
+		{"Neither, sign-in required", "a browser through the edge", "A visitor", "without a name", "Nobody's",
+			"the answer is 403", draw.Quiet},
+	} {
+		y := 54 + float64(i)*92
+		a := c.Box(30, y, 240, 74, r.tone, r.proof, r.detail)
+		b := c.Box(360, y, 240, 74, r.tone, r.who, r.name)
+		d := c.Box(690, y, 240, 74, draw.Store, r.reach, r.how)
+		c.Across("", a.Right(0), b.X)
+		c.Across("", b.Right(0), d.X)
+	}
 	return c
 }

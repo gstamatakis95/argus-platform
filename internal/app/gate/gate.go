@@ -6,6 +6,11 @@
 // few seconds. The tenant a request names (x-argus-tenant) counts only when that question was asked, since whoever
 // calls the edge can write the header. Everybody else works in the default tenant.
 //
+// The access service also says who the person is. That name, and never one the request brings, is the Subject core
+// sees and the x-argus-actor header of the request, so a person reaches their own alerts only. A machine says whom it
+// acts for, and so does whoever comes through the edge with neither a person's token nor an API token. With
+// ARGUS_REQUIRE_SIGN_IN they are a visitor without a name instead.
+//
 // REST and MCP requests are judged by method and path, RPCs by core's own action names, both in the scope the request
 // will really work in.
 package gate
@@ -18,8 +23,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -41,19 +46,22 @@ const (
 	PersonHeader    = "X-Argus-User-Token"
 	TenantHeader    = "X-Argus-Tenant"
 	NamespaceHeader = "X-Argus-Namespace"
-	rpcTenant       = "Argus-Tenant"
-	rpcPrefix       = "/argus."
+	ActorHeader     = "X-Argus-Actor"
+	// EdgeCallerHeader is EdgeMachine when the edge checked its own API token on the request.
+	EdgeCallerHeader = "X-Argus-Edge-Caller"
+	EdgeMachine      = "machine"
+	rpcTenant        = "Argus-Tenant"
+	rpcPrefix        = "/argus."
 )
 
 // ErrUnavailable is returned when the access service does not answer.
 var ErrUnavailable = errors.New("access service unavailable")
 
-// keepAnswers is how many answers are kept before they are all forgotten.
-const keepAnswers = 10000
-
-// Checker asks whether the person a token stands for may act in a scope.
+// Checker asks the access service about the person a token stands for: whether they may act in a scope, and who they
+// are.
 type Checker interface {
 	Check(ctx context.Context, token string, s scope.Scope, action string) (bool, error)
+	Name(ctx context.Context, token string) (string, error)
 }
 
 // Denied is a refusal, with the action that is missing.
@@ -72,20 +80,16 @@ func (d *Denied) Error() string {
 type Gate struct {
 	cfg   config.Config
 	check Checker
-	mu    sync.Mutex
-	known map[[32]byte]answer
+	known cache[bool]
+	names cache[string]
 }
 
-// answer is a decision kept for a while.
-type answer struct {
-	ok    bool
-	until time.Time
-}
-
-// caller is who makes a request, as far as the gate could verify it.
+// caller is who makes a request, as far as the gate could verify it. The name is that of the person of the token.
 type caller struct {
 	edge    bool
+	visitor bool
 	token   string
+	name    string
 	tenant  string
 	expired *atomic.Bool
 }
@@ -114,7 +118,7 @@ type callerKey struct{}
 
 // New makes the gate of a process. Without an access service nobody's person is known.
 func New(cfg config.Config) *Gate {
-	g := &Gate{cfg: cfg, known: map[[32]byte]answer{}}
+	g := &Gate{cfg: cfg}
 	if cfg.AccessURL != "" {
 		g.check = remote{accessv1connect.NewAccessServiceClient(&http.Client{Timeout: 5 * time.Second}, cfg.AccessURL)}
 	}
@@ -148,19 +152,60 @@ func (g *Gate) Wrap(next http.Handler) http.Handler {
 		defer c.count()
 		r = r.WithContext(context.WithValue(r.Context(), callerKey{}, c))
 		r.Header.Set(rpcTenant, c.tenant)
-		if c.token != "" && !strings.HasPrefix(r.URL.Path, rpcPrefix) {
-			s, err := g.Scope(r)
-			if err != nil {
-				Answer(w, http.StatusBadRequest, map[string]string{"detail": err.Error()})
-				return
-			}
-			if err := g.admit(r, s); err != nil {
-				RefuseError(w, err)
+		if c.token != "" {
+			if r = g.person(w, r, c); r == nil {
 				return
 			}
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// person admits a request made for a person and puts their name on it, whatever name it came with. It writes the
+// refusal and returns nil when the request may not go on. What an RPC may do is asked by Check.
+func (g *Gate) person(w http.ResponseWriter, r *http.Request, c caller) *http.Request {
+	call := strings.HasPrefix(r.URL.Path, rpcPrefix)
+	if !call {
+		s, err := g.Scope(r)
+		if err != nil {
+			Answer(w, http.StatusBadRequest, map[string]string{"detail": err.Error()})
+			return nil
+		}
+		if err := g.admit(r, s); err != nil {
+			RefuseError(w, err)
+			return nil
+		}
+	}
+	name, err := g.nameOf(r.Context(), c)
+	switch {
+	case err == nil:
+		c.name = name
+		r.Header.Set(ActorHeader, url.PathEscape(name))
+		return r.WithContext(context.WithValue(r.Context(), callerKey{}, c))
+	case call:
+		refuseCall(w, r, err)
+	default:
+		RefuseError(w, err)
+	}
+	return nil
+}
+
+// nameOf is the name of the person of a caller's token. A person nobody can name is refused.
+func (g *Gate) nameOf(ctx context.Context, c caller) (string, error) {
+	key := sha256.Sum256([]byte(c.token))
+	if name, ok := g.names.get(key); ok {
+		return name, nil
+	}
+	name, err := g.check.Name(ctx, c.token)
+	if err == nil && strings.TrimSpace(name) == "" {
+		err = &Denied{Reason: "your account has no name here"}
+	}
+	if err != nil {
+		c.refused(err)
+		return "", err
+	}
+	g.names.put(key, name, g.cfg.AccessCache)
+	return name, nil
 }
 
 // admit asks whether the person a request is made for may make it. The agent tools open to whoever may edit, and to
@@ -184,13 +229,16 @@ func (g *Gate) admit(r *http.Request, s scope.Scope) error {
 func (g *Gate) identify(r *http.Request) (caller, bool) {
 	c := caller{edge: same(r.Header.Get(EdgeHeader), g.cfg.EdgeSecret), tenant: g.cfg.DefaultTenant}
 	bearer, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if g.cfg.RequireAuth && !c.edge && !same(bearer, g.cfg.APIToken) {
+	machine := same(bearer, g.cfg.APIToken)
+	if g.cfg.RequireAuth && !c.edge && !machine {
 		return c, false
 	}
 	if g.check != nil {
 		c.token = r.Header.Get(PersonHeader)
 	}
 	if c.token == "" {
+		c.visitor = g.cfg.RequireSignIn && g.check != nil && c.edge && !machine &&
+			r.Header.Get(EdgeCallerHeader) != EdgeMachine
 		telemetry.Count("argus.auth.requests", 1, map[string]string{"method": "machine", "outcome": "ok"})
 		return c, true
 	}
@@ -229,37 +277,33 @@ func (g *Gate) Allow(ctx context.Context, s scope.Scope, action string) error {
 		return nil
 	}
 	key := sha256.Sum256([]byte(c.token + "|" + s.Key() + "|" + action))
-	g.mu.Lock()
-	a, hit := g.known[key]
-	g.mu.Unlock()
-	if !hit || time.Now().After(a.until) {
-		ok, err := g.check.Check(ctx, c.token, s, action)
-		if err != nil {
+	allowed, hit := g.known.get(key)
+	if !hit {
+		var err error
+		if allowed, err = g.check.Check(ctx, c.token, s, action); err != nil {
 			c.refused(err)
 			return err
 		}
-		a = answer{ok: ok, until: time.Now().Add(g.cfg.AccessCache)}
-		g.mu.Lock()
-		if len(g.known) >= keepAnswers {
-			clear(g.known)
-		}
-		g.known[key] = a
-		g.mu.Unlock()
+		g.known.put(key, allowed, g.cfg.AccessCache)
 	}
-	if !a.ok {
+	if !allowed {
 		return &Denied{Reason: fmt.Sprintf("you need %s on %s", action, s.Key()), Action: action}
 	}
 	return nil
 }
 
-// Authenticate names the caller of an RPC and binds it to the tenant the gate verified.
+// Authenticate names the caller to core and binds it to the tenant the gate verified. A visitor is no service, which
+// could name whom it acts for, and has no name, so core gives them nobody's alerts.
 func (g *Gate) Authenticate(ctx context.Context, _ http.Header) (access.Principal, error) {
 	c, ok := ctx.Value(callerKey{}).(caller)
 	if !ok {
 		return access.Principal{Subject: "platform", Kind: "service", Tenant: g.cfg.DefaultTenant}, nil
 	}
 	if c.token != "" {
-		return access.Principal{Subject: "person", Kind: "user", Tenant: c.tenant}, nil
+		return access.Principal{Subject: c.name, Kind: "user", Tenant: c.tenant}, nil
+	}
+	if c.visitor {
+		return access.Principal{Kind: "visitor", Tenant: c.tenant}, nil
 	}
 	return access.Principal{Subject: "machine", Kind: "service", Tenant: c.tenant}, nil
 }
@@ -297,6 +341,33 @@ func (a remote) Check(ctx context.Context, token string, s scope.Scope, action s
 		return false, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
 	return res.Msg.GetAllowed(), nil
+}
+
+// Name asks who the person of a token is. The service names nobody whose address is not verified.
+func (a remote) Name(ctx context.Context, token string) (string, error) {
+	req := connect.NewRequest(&accessv1.WhoAmIRequest{})
+	req.Header().Set("Authorization", "Bearer "+token)
+	res, err := a.c.WhoAmI(ctx, req)
+	switch connect.CodeOf(err) {
+	case connect.CodeUnauthenticated:
+		return "", &Denied{Reason: "sign in again", Expired: true}
+	case connect.CodePermissionDenied:
+		return "", &Denied{Reason: "your address is not verified"}
+	}
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", ErrUnavailable, err)
+	}
+	return res.Msg.GetName(), nil
+}
+
+// refuseCall answers an RPC with what nameOf returned, in the caller's protocol.
+func refuseCall(w http.ResponseWriter, r *http.Request, err error) {
+	code, says := connect.CodeUnavailable, ErrUnavailable
+	var no *Denied
+	if errors.As(err, &no) {
+		code, says = connect.CodePermissionDenied, no
+	}
+	_ = connect.NewErrorWriter().Write(w, r, connect.NewError(code, says))
 }
 
 // RefuseError answers with what Allow returned.

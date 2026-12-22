@@ -1,3 +1,4 @@
+import { bearerToken, safeEqual } from "../auth.ts";
 import { type Env, intVar } from "../env.ts";
 import { EdgeError } from "../errors.ts";
 import { errorFields, type Logger } from "../log.ts";
@@ -7,6 +8,8 @@ import { IMMUTABLE_CACHE_CONTROL, isCacheableResponse, pastReadCacheKey, sha256H
 /** Hop-by-hop headers (RFC 9110 section 7.6.1) never forwarded. */
 const HOP_BY_HOP = ["connection", "keep-alive", "proxy-connection", "transfer-encoding", "te", "trailer", "upgrade"];
 export const EDGE_AUTH_HEADER = "x-argus-edge-auth";
+/** Tells the app that the caller is a machine: `machine` when the request carries EDGE_API_TOKEN, else absent. */
+export const EDGE_CALLER_HEADER = "x-argus-edge-caller";
 
 export interface ProxyContext {
 	requestId: string;
@@ -30,6 +33,7 @@ export function originHeaders(request: Request, env: Env, pc: Pick<ProxyContext,
 	const headers = new Headers(request.headers);
 	for (const h of HOP_BY_HOP) headers.delete(h);
 	headers.delete(EDGE_AUTH_HEADER);
+	headers.delete(EDGE_CALLER_HEADER);
 	headers.delete("host");
 	if (env.ORIGIN_SHARED_SECRET) headers.set(EDGE_AUTH_HEADER, env.ORIGIN_SHARED_SECRET);
 	headers.set("x-request-id", pc.requestId);
@@ -58,9 +62,14 @@ export async function sendTo(
 ): Promise<Response> {
 	const target = originTarget(new URL(request.url), baseUrl);
 	const hasBody = request.method !== "GET" && request.method !== "HEAD";
+	const headers = originHeaders(request, env, pc);
+	const token = bearerToken(request);
+	if (token !== null && env.EDGE_API_TOKEN && (await safeEqual(token, env.EDGE_API_TOKEN))) {
+		headers.set(EDGE_CALLER_HEADER, "machine");
+	}
 	const init: RequestInit = {
 		method: request.method,
-		headers: originHeaders(request, env, pc),
+		headers,
 		redirect: "manual",
 		...(hasBody ? { body: request.body } : {}),
 	};
