@@ -1,5 +1,5 @@
 // Command argus-access is the access service: in-platform workspaces, members, teams, roles, grants, invites and the
-// audit log, with Cedar decisions (docs/29). Subcommands: serve (the default), migrate, schema (print the Cedar
+// audit log, with Cedar decisions (docs/access.md). Subcommands: serve (the default), migrate, schema (print the Cedar
 // schema Terraform gives Verified Permissions).
 package main
 

@@ -1,7 +1,7 @@
 // Package gate decides which requests reach core, and as whom.
 //
 // A request needs the edge Worker's shared secret or the API token (health checks need neither). A request made for a
-// signed-in person also carries the person's token (x-argus-user-token): the access service (argus-access, docs/29) is
+// signed-in person also carries the person's token (x-argus-user-token): the access service (docs/access.md) is
 // asked, with that token, whether the person may do this in that workspace and namespace, and answers are kept for a
 // few seconds. The tenant a request names (x-argus-tenant) counts only when that question was asked, since whoever
 // calls the edge can write the header; everybody else works in the default tenant.

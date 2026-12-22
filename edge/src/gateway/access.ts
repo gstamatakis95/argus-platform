@@ -3,7 +3,7 @@ import { EdgeError } from "../errors.ts";
 import { type ProxyContext, sendTo, withEdgeHeaders } from "./proxy.ts";
 
 /**
- * The access service (argus-access, docs/29): its screens under /access/, its Connect/gRPC API under
+ * The access service (argus-access, docs/access.md): its screens under /access/, its Connect/gRPC API under
  * /argus.access.v1.AccessService/, and locally the stub sign-in issuer under /stub-idp/. Passed through unchanged
  * (method, body, query, Authorization) to ACCESS_URL, or the ACCESS binding when bound. No EDGE_API_TOKEN: the
  * access service authenticates people itself from their sign-in token. The stub issuer is reachable only in env local.

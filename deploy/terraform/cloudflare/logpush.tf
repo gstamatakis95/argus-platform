@@ -1,4 +1,4 @@
-# Logpush to Datadog's log intake (docs/25 "Datadog integrations carried over from argus"). One account-level job ships
+# Logpush to Datadog's log intake (docs/observability.md). One account-level job ships
 # the edge Worker's trace events (timings, outcome and its own console lines). Fields are selected: `Event` (the URL
 # and headers) and `Exceptions` are not, so no IP address or auth header leaves Cloudflare this way. A zone adds the
 # HTTP request and firewall event datasets (without ClientIP).

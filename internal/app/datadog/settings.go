@@ -1,4 +1,4 @@
-// Package datadog is the Datadog sink of core's telemetry port, on by default (ARGUS_TELEMETRY=datadog, docs/27).
+// Package datadog is the Datadog sink of core's telemetry port, on by default (docs/observability.md).
 //
 // It sends traces (requests, SQL, runs, searches, answers) with runtime metrics and the profiler, LLM Observability
 // (runs and answers are workflows, searches are retrievals, model calls sit under them), the argus.* metrics and JSON

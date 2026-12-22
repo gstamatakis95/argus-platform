@@ -1,4 +1,4 @@
-{{- /* argus-access (Go): workspaces, teams, roles, invites, audit and the access screens (docs/29). It migrates its own
+{{- /* argus-access (Go): workspaces, teams, roles, invites, audit and the access screens (docs/access.md). It migrates its own
 schema (argus_access) at start, in the same Postgres as the app, and the app's AccessGate asks it about people. */}}
 {{- if .Values.access.enabled }}
 {{- $name := printf "%s-access" .Release.Name }}

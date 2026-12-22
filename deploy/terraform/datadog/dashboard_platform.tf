@@ -2,7 +2,7 @@
 # request travels: edge protection, sign-in, the MCP gateway, the Fargate services, uploads, jobs, models (Bedrock, the
 # Datadog AI Gateway, per-tenant spend), feature flags, then Postgres and OpenSearch. Same widget shape as dashboard.tf.
 #
-# Where each number comes from (docs/27-observability.md, "What tracks each platform component"):
+# Where each number comes from (docs/observability.md):
 #   argus.*                 the app (the catalogue of core's ports/telemetry) and the edge Worker (argus.edge.*)
 #   aws.cognito.*, aws.bedrock_agentcore.*, aws.rds.*, aws.s3.*
 #                           CloudWatch polling, the four namespaces of var.aws_metric_namespaces (George 2026-12-21)
@@ -73,7 +73,7 @@ locals {
       ]]
     },
     {
-      title = "Jobs (the Postgres jobs table is the queue: docs/28)"
+      title = "Jobs (the Postgres jobs table is the queue: docs/jobs.md)"
       rows = [
         [
           { title = "Jobs by state", q = "max:argus.jobs.depth{${local.p}} by {state}", w = 4 },

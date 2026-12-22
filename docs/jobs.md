@@ -1,0 +1,46 @@
+# Uploads and jobs
+
+Work that takes time, such as reading a file, is a **job**: one row in a Postgres table. There is no separate queue to run or pay for.
+
+## From a file to facts
+
+![An upload goes straight to S3, and a job in Postgres does the rest](diagrams/upload.svg)
+
+1. The browser asks to send a file. The API checks its type and size, writes a job that is `waiting`, and returns an address that accepts this one file for 15 minutes.
+2. The browser sends the file to S3.
+3. The browser says it is done. The API checks that the file is there and is the one that was announced. The job becomes `ready`.
+4. A worker takes the job, reads the file and extracts the facts.
+
+The workbench does not use this path yet. It still sends files through the API, which stores them in the same place and writes the same kind of job.
+
+## Whose turn it is
+
+![Each workspace gets its turn](diagrams/fair-queue.svg)
+
+A worker takes at most one job from each workspace at a time, so a thousand files from one team never hold up a single file from another. At most 2 jobs of a workspace run at once (`ARGUS_JOBS_TENANT_CAP`).
+
+## When something goes wrong
+
+| What happens | What Argus does |
+| --- | --- |
+| The job fails | Tries again after 15 seconds, then 30, then 60, and so on up to an hour |
+| It fails 5 times, or the file cannot be read at all | Parks it as `dead`, for a person to look at |
+| The worker crashes | Gives the job to another worker within about 6 minutes |
+| The file never arrives | Parks the job about an hour after the address stops working |
+| A job runs twice | Nothing is doubled, because writes are keyed by document and version |
+
+```sh
+argus-platform jobs stats                  # how many, in which state
+argus-platform jobs requeue --kind upload  # give the parked ones another try
+```
+
+## Where it is
+
+| Where | What |
+| --- | --- |
+| [core's `internal/kit/jobs`](https://github.com/gstamatakis95/argus-core/tree/main/internal/kit/jobs) | The table `argus_ops.jobs` and the rules for taking a job, in SQL |
+| `internal/app/work` | What the worker does for each kind of job |
+| `internal/app/uploads` | The upload API |
+| `edge/src/jobs.ts` | How the live Wikipedia tap adds a job |
+
+The limits are listed in [configuration.md](configuration.md).

@@ -1,5 +1,5 @@
-# The org stack: applied by the owner, from a machine, in the MANAGEMENT account of the AWS Organization (docs/25
-# section 7 step 3). Nothing of Argus runs in that account; it holds only what this stack makes:
+# The org stack: applied by the owner, from a machine, in the MANAGEMENT account of the AWS Organization
+# (docs/hosting.md). Nothing of Argus runs in that account. It holds only what this stack makes:
 #
 #   organization.tf     the Organization (all features), trusted services, centralised root access for members
 #   accounts.tf         the OUs and the member account argus-dev (argus-prod later, by one map entry)
@@ -10,7 +10,7 @@
 #   budget.tf           one Budget for the whole organisation
 #   state.tf            this stack's own state bucket (separate from argus-dev's, so CI roles never see it)
 #
-# Two steps cannot be done by Terraform and are done once in the console with the root user (docs/25 section 7):
+# Two steps cannot be done by Terraform and are done once in the console with the root user (docs/hosting.md):
 # creating the Organization (then imported here) and enabling IAM Identity Center. Requiring MFA for Identity Center
 # sign-ins is a console setting too. Account ids, e-mail addresses and names come from terraform.tfvars
 # (git-ignored); terraform.tfvars.example shows the shape.

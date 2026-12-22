@@ -1,4 +1,4 @@
-# The AWS side of Argus (docs/24 sections 6.0, 6a option A and 6b): one VPC with the k3s node, RDS for PostgreSQL,
+# The AWS side of Argus (docs/hosting.md): one VPC with the k3s node, RDS for PostgreSQL,
 # OpenSearch Service, the OpenSearch snapshot bucket, empty Secrets Manager entries, CloudTrail and IAM Access
 # Analyzer. Applied only from the GitHub environment `dev` (tools/tf.sh refuses elsewhere).
 #
@@ -6,8 +6,8 @@
 #   database.tf    RDS for PostgreSQL 17 with the Datadog DBM parameter group
 #   search.tf      OpenSearch Service domain, its snapshot bucket and snapshot role
 #   node.tf        the k3s node (EC2 t4g.medium), its instance role and user data
-#   cognito.tf     the sign-in user pool, Google only (docs/29)
-#   verified_permissions.tf  the access policy store and its Cedar schema (docs/29)
+#   cognito.tf     the sign-in user pool, Google only (docs/access.md)
+#   verified_permissions.tf  the access policy store and its Cedar schema (docs/access.md)
 #   secrets.tf     Secrets Manager entries, created empty: values are set outside Terraform
 #   audit.tf       CloudTrail, IAM Access Analyzer, default EBS encryption
 

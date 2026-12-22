@@ -1,4 +1,4 @@
-# OpenSearch Service (docs/24 section 6.1 "OpenSearch rather than Elasticsearch"; section 6a option A): one
+# OpenSearch Service (docs/hosting.md): one
 # t3.medium.search data node with 20 GB gp3, in a private subnet, encrypted at rest, node-to-node TLS, HTTPS only, and
 # fine-grained access control whose master user is the node's IAM role, so the app is the only writer.
 #

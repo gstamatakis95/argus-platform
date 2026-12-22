@@ -1,4 +1,4 @@
-# R2 buckets (docs/24 section 6.0): the raw event archive the tap writes, and the public exports and dataset
+# R2 buckets (docs/hosting.md): the raw event archive the tap writes, and the public exports and dataset
 # downloads (no egress fees). R2 encrypts every object at rest. Neither bucket is destroyed by Terraform.
 
 resource "cloudflare_r2_bucket" "raw" {

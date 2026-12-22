@@ -1,5 +1,5 @@
 variable "datadog_site" {
-  description = "Datadog site (docs/25: the argus organisation is on the EU site)."
+  description = "Datadog site (docs/observability.md: the argus organisation is on the EU site)."
   type        = string
   default     = "datadoghq.eu"
 }
@@ -182,7 +182,7 @@ variable "jobs_dead_critical" {
 }
 
 variable "relay_lag_critical_s" {
-  description = "Relay lag alert threshold, in seconds (doc 23 gate W9)."
+  description = "Relay lag alert threshold, in seconds."
   type        = number
   default     = 300
 }
@@ -194,7 +194,7 @@ variable "relay_lag_warning_s" {
 }
 
 variable "tap_age_critical_s" {
-  description = "Age of the last Wikipedia event that alerts, in seconds (doc 23 gates W5, W6)."
+  description = "Age of the last Wikipedia event that alerts, in seconds."
   type        = number
   default     = 300
 }
@@ -206,7 +206,7 @@ variable "tap_age_warning_s" {
 }
 
 variable "llm_daily_budget_usd" {
-  description = "LLM spend over 24 hours that alerts, in USD (doc 23 gate W7; the S&P slice is about $0.03 a day)."
+  description = "LLM spend over 24 hours that alerts, in USD."
   type        = number
   default     = 5
 }

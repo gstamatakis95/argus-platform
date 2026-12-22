@@ -1,4 +1,4 @@
-# The dashboard "Argus · Overview" (docs/24 section 6c): one page over both clouds, in the order a request travels:
+# The dashboard "Argus · Overview" (docs/observability.md): one page over both clouds, in the order a request travels:
 # the edge, the API, the relay and the tap, LLM spend, then RDS and OpenSearch. An `env` template variable picks the
 # environment. datadog_dashboard_json, as in argus: the HCL below is the source and jsonencode() hands Datadog the
 # JSON the UI exports, without the native resource's perpetual diffs.

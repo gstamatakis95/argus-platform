@@ -1,4 +1,4 @@
-# The k3s node (docs/24 section 6a option A): one EC2 t4g.medium (Graviton, arm64) running k3s and cloudflared. No SSH
+# The k3s node (docs/hosting.md): one EC2 t4g.medium (Graviton, arm64) running k3s and cloudflared. No SSH
 # key and no inbound rule: administrators use SSM Session Manager. IMDSv2 only, with a hop limit of 2 so pods can
 # reach the instance role through the node. The root volume is encrypted.
 #

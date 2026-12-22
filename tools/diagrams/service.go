@@ -1,0 +1,170 @@
+// The diagrams about how the service runs: what is where, and what happens to a request, a write and an upload.
+package main
+
+import "github.com/gstamatakis95/argus-core/tools/draw"
+
+// overview is the whole service on one page.
+func overview() *canvas {
+	c := draw.New(960, 640, "The whole service: Cloudflare in front, one Go program, and data in AWS")
+	c.Box(30, 30, 435, 60, draw.People, "People", "in the browser")
+	c.Box(495, 30, 435, 60, draw.Plain, "Programs and agents", "REST, gRPC and MCP")
+	c.Area(30, 124, 900, 104, "Cloudflare")
+	c.Box(50, 156, 860, 60, draw.Plain, "Edge Worker",
+		"serves the web UI, checks the token, limits the rate, passes the rest on")
+	c.Down("", pt{X: 247, Y: 90}, 124)
+	c.Down("", pt{X: 712, Y: 90}, 124)
+	c.Area(30, 268, 900, 150, "One Go program, argus-platform, and the access service next to it")
+	for i, t := range [][2]string{
+		{"serve", "answers every request"},
+		{"worker", "reads files, runs the agents"},
+		{"relay", "keeps search up to date"},
+		{"argus-access", "who may do what"},
+	} {
+		tone := draw.Agent
+		if i == 3 {
+			tone = draw.People
+		}
+		c.Box(50+float64(i)*218, 312, 206, 84, tone, t[0], t[1])
+	}
+	c.Down("through a private tunnel", pt{X: 153, Y: 228}, 268)
+	c.Area(30, 458, 900, 112, "Data in AWS")
+	for i, t := range [][2]string{
+		{"Postgres", "the truth, and the job queue"},
+		{"S3", "uploaded files"},
+		{"OpenSearch", "finds words and meanings"},
+	} {
+		c.Box(50+float64(i)*291, 496, 278, 60, draw.Store, t[0], t[1])
+	}
+	c.Down("", pt{X: 189, Y: 418}, 458)
+	c.Down("", pt{X: 480, Y: 418}, 458)
+	c.Down("", pt{X: 771, Y: 418}, 458)
+	c.Text(30, 604, draw.Body, "Datadog sees all of it: traces, metrics, logs, model calls and browser sessions.")
+	return c
+}
+
+// twoRepos shows what belongs to core and what belongs here.
+func twoRepos() *canvas {
+	c := draw.New(960, 330, "What is in argus-core and what is in argus-platform")
+	c.Area(30, 30, 400, 270, "argus-core, the product")
+	for i, t := range []string{"Algorithms and reasoning", "The workbench", "The API and the agent tools",
+		"Interfaces, each with a simple default"} {
+		c.Box(50, 72+float64(i)*54, 360, 44, draw.Agent, t)
+	}
+	c.Area(530, 30, 400, 270, "argus-platform, the service")
+	for i, t := range []string{"Sign-in, workspaces, teams and roles", "OpenSearch, S3 and Datadog adapters",
+		"Edge Worker and local stack", "Terraform for everything in the cloud"} {
+		c.Box(550, 72+float64(i)*54, 360, 44, draw.Plain, t)
+	}
+	c.Across("builds on", pt{X: 530, Y: 165}, 430)
+	return c
+}
+
+// oneRequest shows the four checks between a caller and the data.
+func oneRequest() *canvas {
+	c := draw.New(960, 320, "The checks a request passes before it reaches any data")
+	steps := []struct {
+		name, text, no string
+	}{
+		{"Edge", "Is the token there? Is this caller too fast?", "401 or 429"},
+		{"Who is it?", "The workspace comes from the token, not from the request.", "401"},
+		{"May they?", "The access service checks this action here.", "403"},
+		{"The wall", "Postgres shows only rows of this workspace.", "no rows"},
+	}
+	for i, s := range steps {
+		x := 30 + float64(i)*232
+		tone := draw.Plain
+		if i == 3 {
+			tone = draw.Store
+		}
+		c.Box(x, 40, 204, 116, tone, s.name, s.text)
+		c.Box(x, 220, 204, 40, draw.Quiet, s.no)
+		c.Dashed("no", pt{X: x + 102, Y: 156}, pt{X: x + 102, Y: 220})
+		if i > 0 {
+			c.Across("", pt{X: x - 28, Y: 98}, x)
+		}
+	}
+	c.Text(30, 294, draw.Small, "The last check works even if the code above it has a mistake.")
+	return c
+}
+
+// writeToSearch shows how a write reaches the search index.
+func writeToSearch() *canvas {
+	c := draw.New(960, 250, "A write goes to Postgres, and the relay brings it to OpenSearch")
+	a := c.Box(30, 40, 200, 84, draw.Agent, "A write", "from an agent or a person")
+	p := c.Box(320, 40, 240, 84, draw.Store, "Postgres", "the row and its version, in one transaction")
+	o := c.Box(700, 40, 230, 84, draw.Store, "OpenSearch", "a copy, made for searching")
+	c.Across("", a.Right(0), p.X)
+	c.Across("the relay", p.Right(0), o.X)
+	c.Box(320, 170, 240, 50, draw.Plain, "Exact: read it here")
+	c.Box(700, 170, 230, 50, draw.Plain, "A second behind")
+	c.Down("", p.Bottom(0), 170)
+	c.Down("", o.Bottom(0), 170)
+	c.Note(30, 186, 240, draw.Small, "If the index is lost, the relay builds it again from Postgres.")
+	return c
+}
+
+// localAndCloud puts the laptop next to the cloud, part by part.
+func localAndCloud() *canvas {
+	c := draw.New(960, 490, "The same code on a laptop and in the cloud")
+	c.Text(230, 52, draw.Heading, "On your laptop")
+	c.Text(600, 52, draw.Heading, "In the cloud")
+	for i, r := range [][3]string{
+		{"Edge", "the same Worker, in workerd", "Cloudflare Workers"},
+		{"Program", "kind, a small Kubernetes", "k3s on one EC2 machine"},
+		{"Database", "Postgres in a container", "RDS for PostgreSQL"},
+		{"Search", "OpenSearch in a container", "OpenSearch Service"},
+		{"Files", "SeaweedFS, which speaks S3", "S3"},
+		{"Sign-in", "a stand-in, any address works", "Cognito with Google"},
+		{"Permissions", "cedar-go", "Verified Permissions"},
+	} {
+		y := 72 + float64(i)*55
+		c.Text(30, y+29, draw.Strong, r[0])
+		c.Box(216, y, 340, 46, draw.Agent, r[1])
+		c.Box(586, y, 344, 46, draw.Plain, r[2])
+	}
+	c.Text(30, 474, draw.Small, "make up starts the left side. It needs Docker and no cloud account.")
+	return c
+}
+
+// upload follows a file from the browser to its facts.
+func upload() *canvas {
+	c := draw.New(960, 400, "An upload goes straight to S3, and a job in Postgres does the rest")
+	b := c.Box(30, 130, 180, 110, draw.People, "The browser", "asks, sends, says it is done")
+	api := c.Box(360, 30, 240, 84, draw.Plain, "The API", "checks type and size, signs a one-time address")
+	s3 := c.Box(360, 256, 240, 84, draw.Store, "S3", "refuses any other file")
+	jobs := c.Box(710, 30, 220, 84, draw.Store, "Jobs table", "waiting, then ready")
+	w := c.Box(710, 256, 220, 84, draw.Agent, "A worker", "reads the file and extracts the facts")
+	c.Arrow("1. May I send this?", pt{X: 100, Y: 130}, pt{X: 100, Y: 56}, pt{X: 360, Y: 56})
+	c.Arrow("3. Done", pt{X: 170, Y: 130}, pt{X: 170, Y: 92}, pt{X: 360, Y: 92})
+	c.Arrow("2. The file itself", b.Bottom(0), pt{X: 120, Y: 298}, s3.Left(0))
+	c.Across("", api.Right(0), jobs.X)
+	c.Down("4. next job", jobs.Bottom(0), w.Y)
+	c.Across("", s3.Right(0), w.X)
+	c.Text(30, 378, draw.Small, "The file never passes through our program, so a big one slows nobody down.")
+	return c
+}
+
+// fairQueue shows that one busy workspace cannot hold up the others.
+func fairQueue() *canvas {
+	c := draw.New(960, 340, "Each workspace gets its turn")
+	c.Area(30, 30, 560, 226, "Files waiting, by workspace")
+	for i, r := range []struct {
+		name string
+		jobs int
+	}{{"Acme, 1,000 files", 5}, {"Globex, 1 file", 1}, {"Initech, 2 files", 2}} {
+		y := 66 + float64(i)*62
+		c.Text(50, y+31, draw.Strong, r.name)
+		for j := range r.jobs {
+			tone := draw.Quiet
+			if j == 0 {
+				tone = draw.Agent
+			}
+			c.Shape(250+float64(j)*62, y, 52, 50, tone, "job")
+		}
+	}
+	w := c.Box(690, 101, 240, 84, draw.Agent, "A worker's next batch", "one job from each workspace")
+	c.Across("", pt{X: 590, Y: 143}, w.X)
+	c.Note(30, 292, 880, draw.Body, "A workspace also has a cap on how many of its jobs run at once. "+
+		"If a worker dies, its job goes back in the queue when its time runs out.")
+	return c
+}

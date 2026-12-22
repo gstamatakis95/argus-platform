@@ -1,4 +1,4 @@
-# Uploads go straight from the browser to S3 (docs/28-jobs-queue.md). The API signs a presigned POST that pins the
+# Uploads go straight from the browser to S3 (docs/jobs.md). The API signs a presigned POST that pins the
 # key (tenants/<tenant>/<namespace>/uploads/<job id>/<file>), the content type and the size range; the app's role
 # needs Put/Get/Delete under tenants/ only. No versioning and no replication: George chose no backups for now. The
 # Postgres jobs table is the queue, so there are no event notifications on this bucket.

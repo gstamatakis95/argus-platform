@@ -1,5 +1,5 @@
-# Cloudflare Access in front of the admin and reviewer routes of the edge Worker's hostname (docs/24 section 6.0). The
-# hostname is the free <worker>.<subdomain>.workers.dev (docs/25: no domain for now). Access protects workers.dev
+# Cloudflare Access in front of the admin and reviewer routes of the edge Worker's hostname (docs/hosting.md). The
+# hostname is the free <worker>.<subdomain>.workers.dev (docs/hosting.md: no domain for now). Access protects workers.dev
 # hostnames with a self-hosted application on that hostname (argus ran this setup on its staging and production
 # Workers in 2026); it protects the URL before the first deploy, as it is hostname based.
 #

@@ -1,4 +1,4 @@
-# One Synthetics API test on the API's /health (docs/24 section 6c "Synthetics"), every 5 minutes from EU managed
+# One Synthetics API test on the API's /health (docs/observability.md), every 5 minutes from EU managed
 # locations. Off unless synthetics_health_url is set (the public URL of the edge Worker, which forwards /health to the
 # origin). /health is not behind Access, so the test sends no service token.
 

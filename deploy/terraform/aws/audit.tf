@@ -1,4 +1,4 @@
-# Guard rails (docs/24 section 6b "Guard rails"): CloudTrail for every region's management events, IAM Access Analyzer
+# Guard rails (docs/hosting.md): CloudTrail for every region's management events, IAM Access Analyzer
 # for resources shared outside the account, and EBS encryption by default for every new volume of the region.
 
 resource "aws_ebs_encryption_by_default" "on" {

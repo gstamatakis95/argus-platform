@@ -1,4 +1,4 @@
--- Access: people, workspaces, teams, roles, grants, invites and the audit log (docs/29). Every table that belongs to
+-- Access: people, workspaces, teams, roles, grants, invites and the audit log (docs/access.md). Every table that belongs to
 -- a workspace carries its tenant and has the row-level security policy argus_scope, forced, so the app's role sees
 -- only the tenant bound with set_config('argus.tenant'). A person also sees their own memberships and the invites
 -- addressed to their verified address ('argus.user', 'argus.email'), which is how the Invites tab works before
