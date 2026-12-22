@@ -19,18 +19,13 @@ output "vpc_service_id" {
 }
 
 output "access_team_domain" {
-  description = "Access team domain (issuer of Cf-Access-Jwt-Assertion)."
+  description = "Access team domain, the issuer of the login tokens (the Worker's ACCESS_TEAM_DOMAIN)."
   value       = try(data.cloudflare_zero_trust_organization.team[0].auth_domain, null)
 }
 
-output "access_admin_aud" {
-  description = "Audience tag of the admin Access application."
-  value       = try(cloudflare_zero_trust_access_application.admin[0].aud, null)
-}
-
-output "access_reviewer_aud" {
-  description = "Audience tag of the reviewer Access application."
-  value       = try(cloudflare_zero_trust_access_application.reviewer[0].aud, null)
+output "access_aud" {
+  description = "Audience tag of the Access application in front of the edge (the Worker's ACCESS_AUD)."
+  value       = try(cloudflare_zero_trust_access_application.edge[0].aud, null)
 }
 
 output "turnstile_site_key" {
@@ -46,7 +41,7 @@ output "ai_gateway_id" {
 # --- Sensitive: never print these in a workflow log (`terraform output -raw <name>` into a pipe only) ----------------
 
 output "tunnel_token" {
-  description = "Token cloudflared runs with (also written to Secrets Manager with write_secrets_to_aws)."
+  description = "Token cloudflared runs with (the deploy workflow puts it into Secrets Manager)."
   value       = data.cloudflare_zero_trust_tunnel_cloudflared_token.origin.token
   sensitive   = true
 }
@@ -72,5 +67,11 @@ output "access_client_id" {
 output "access_client_secret" {
   description = "Client secret of the Access service token for machines."
   value       = try(cloudflare_zero_trust_access_service_token.clients[0].client_secret, null)
+  sensitive   = true
+}
+
+output "edge_api_token" {
+  description = "Bearer token for machines that write through the edge (Worker secret EDGE_API_TOKEN)."
+  value       = random_password.edge_api_token.result
   sensitive   = true
 }

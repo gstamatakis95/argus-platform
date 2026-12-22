@@ -17,7 +17,7 @@ terraform {
       version = "3.9.1"
     }
     aws = {
-      # Only to write the tunnel token and the origin secret into Secrets Manager (secrets.tf, write_secrets_to_aws).
+      # Only to look up the k3s node's private address (tunnel.tf).
       source  = "hashicorp/aws"
       version = "6.75.0"
     }

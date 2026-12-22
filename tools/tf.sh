@@ -128,6 +128,15 @@ provider_env() {
       [[ -n "${CLOUDFLARE_API_TOKEN:-}" || "${CMD}" == "output" ]] || die "CLOUDFLARE_API_TOKEN is not set"
       [[ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]] || export TF_VAR_account_id="${CLOUDFLARE_ACCOUNT_ID}"
       [[ -z "${DD_API_KEY:-}" ]] || export TF_VAR_datadog_api_key="${DD_API_KEY}"
+      # The account's workers.dev name is part of the edge's address. Nobody has to copy it: Cloudflare is asked.
+      if [[ "${CMD}" == "plan" && -z "${TF_VAR_workers_subdomain:-}" && -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]]; then
+        TF_VAR_workers_subdomain="$(printf 'header = "Authorization: Bearer %s"\n' "${CLOUDFLARE_API_TOKEN}" |
+          curl -sSf --max-time 20 --config - \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" |
+          jq -er '.result.subdomain')" ||
+          die "cannot read the account's workers.dev subdomain (token without Workers read access, or none registered)"
+        export TF_VAR_workers_subdomain
+      fi
       unset DD_APP_KEY ;;
     datadog)
       if [[ "${CMD}" != "output" ]]; then

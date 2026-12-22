@@ -1,11 +1,12 @@
 import { requireApiToken, requireInternal } from "./auth.ts";
-import { type Env, isLocal } from "./env.ts";
+import { boolVar, type Env, isLocal } from "./env.ts";
 import { EdgeError, toEdgeError } from "./errors.ts";
 import { isAccessPath, proxyAccess } from "./gateway/access.ts";
 import { passThrough, proxyRead } from "./gateway/proxy.ts";
 import { clientIp, isReadMethod, jsonResponse, readJsonBody } from "./http.ts";
 import { enforceRateLimit } from "./limits.ts";
 import { createLogger, errorFields } from "./log.ts";
+import { personMayWrite, requireLogin } from "./login.ts";
 import { countRateLimited, gaugeTapAge } from "./metrics.ts";
 import { requestIdOf, startOrContinueTrace } from "./trace.ts";
 
@@ -24,7 +25,9 @@ export { WikiTap } from "./tap/tap.ts";
  *   *    /access/*, /argus.access.v1.AccessService/*   pass-through to ACCESS_URL  the person's sign-in token
  *   *    /stub-idp/*                      pass-through to ACCESS_URL (env local only, the stub sign-in issuer)
  *   GET  everything else                  proxied; immutable past reads cached
- *   *    everything else (writes)         proxied                           API token
+ *   *    everything else (writes)         proxied                           API token, or a person from the app's pages
+ *
+ * Outside env local everything but /healthz also needs a valid Cloudflare Access login (login.ts).
  */
 
 const TAP_NAME = "tap";
@@ -83,6 +86,7 @@ export async function handle(request: Request, env: Env, ctx: ExecutionContext):
 			response = jsonResponse({ status: "ok", service: "argus-edge", env: env.EDGE_ENV ?? "local" });
 		} else if (path.startsWith("/internal/")) {
 			route = "internal";
+			await requireLogin(request, env);
 			response = await internal(request, env, path);
 		} else {
 			try {
@@ -92,6 +96,7 @@ export async function handle(request: Request, env: Env, ctx: ExecutionContext):
 				if (sent !== null) ctx.waitUntil(sent);
 				throw error;
 			}
+			const caller = await requireLogin(request, env);
 			const pc = { requestId, trace, log, waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p) };
 			if (isAccessPath(path)) {
 				route = "access";
@@ -104,7 +109,7 @@ export async function handle(request: Request, env: Env, ctx: ExecutionContext):
 				response = await proxyRead(request, env, pc, typeof caches === "undefined" ? null : caches.default);
 			} else {
 				route = "write";
-				await requireApiToken(request, env);
+				if (!personMayWrite(caller, request)) await requireApiToken(request, env);
 				response = await passThrough(request, env, pc);
 			}
 		}
@@ -135,7 +140,7 @@ export default {
 			const log = createLogger({ component: "metrics" });
 			ctx.waitUntil(tap.status().then((s) => gaugeTapAge(env, s.running ? s.seconds_since_last_event : null, log)));
 		}
-		if (!isLocal(env) && !env.WIKI_CONTACT) {
+		if (!isLocal(env) && boolVar(env.TAP_AUTOSTART, true) && !env.WIKI_CONTACT) {
 			createLogger({ component: "tap" }).error("tap.misconfigured", { missing: "WIKI_CONTACT" });
 		}
 	},

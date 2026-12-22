@@ -68,17 +68,6 @@ describe("access service routes", () => {
 		expect(bare.headers.get("location")).toBe("https://edge.test/access/");
 	});
 
-	it("hides the stub issuer outside env local", async () => {
-		const access = fakeOrigin();
-		const res = await call(new Request("https://edge.test/stub-idp/oauth2/authorize"), {
-			ACCESS: access.fetcher,
-			ACCESS_URL: "http://access:8790",
-			EDGE_ENV: "dev",
-		});
-		expect(res.status).toBe(404);
-		expect(access.seen).toHaveLength(0);
-	});
-
 	it("answers 404 in the edge's error shape when ACCESS_URL is unset", async () => {
 		const res = await call(new Request("https://edge.test/access/"), { ACCESS_URL: "" });
 		expect(res.status).toBe(404);

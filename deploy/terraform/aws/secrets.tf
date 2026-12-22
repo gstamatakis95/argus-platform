@@ -1,8 +1,9 @@
-# Secrets Manager entries the node reads at start (docs/hosting.md). Terraform creates each entry EMPTY: no
-# aws_secretsmanager_secret_version here, so no value is in this repository, a tfvars file or this stack's state.
-# Values are put by the owner (`aws secretsmanager put-secret-value`), or, for the tunnel token and the edge-to-origin
-# secret, by the cloudflare stack's apply (its variable write_secrets_to_aws). The RDS master password is the
-# RDS-managed secret (database.tf), not one of these.
+# Secrets Manager entries the node reads (docs/hosting.md). Terraform creates each entry EMPTY: no
+# aws_secretsmanager_secret_version here, so no value is in this repository, a tfvars file or this stack's state, and
+# a plan never has to read one. The deploy workflow fills them (deploy/aws/deploy.sh secrets): it copies the tunnel
+# token and the edge-to-origin secret from the cloudflare stack's outputs and the Datadog key from GitHub, and makes
+# the two database passwords itself. The owner puts the rest. The RDS master password is the RDS-managed secret
+# (database.tf), not one of these.
 
 locals {
   secret_names = { for s in var.secret_names : s => "argus/${var.env}/${s}" }
