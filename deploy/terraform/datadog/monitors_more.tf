@@ -1,0 +1,410 @@
+# More monitors, in the shape monitors.tf describes: access, the edge, agents' tools, jobs, the data stores, the
+# processes, and the tests on main. The last map holds one "went silent" monitor per service, off until var.live.
+
+locals {
+  runtime_filter = "env:${var.env},service:${var.service_prefix}-*"
+
+  # The gRPC codes that mean we failed. The others (not found, permission denied) are good answers to a bad question.
+  our_fault = "code IN (internal,unknown,unavailable,deadline_exceeded,data_loss)"
+
+  monitor_definitions_more = merge({
+    "access-errors" = {
+      name            = "Access service failing"
+      type            = "query alert"
+      query           = "sum(last_10m):sum:argus.access.requests{env:${var.env} AND ${local.our_fault}}.as_count() > 0"
+      service         = local.services.access
+      priority        = 1
+      critical        = 0
+      message         = <<-EOT
+        {{#is_alert}}The access service failed {{value}} calls in 10 minutes. People may be locked out.{{/is_alert}}
+        {{#is_recovery}}The access service answers again.{{/is_recovery}}
+        "Argus · Access" shows the calls, and the logs of ${local.services.access} the error.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "access-drift" = {
+      name            = "The two permission engines disagree"
+      type            = "query alert"
+      query           = "sum(last_1h):sum:argus.access.decisions{env:${var.env},engine:drift}.as_count() > 0"
+      service         = local.services.access
+      priority        = 2
+      critical        = 0
+      message         = <<-EOT
+        {{#is_alert}}Cedar and Verified Permissions gave {{value}} different answers in the last hour.{{/is_alert}}
+        {{#is_recovery}}Both engines agree again.{{/is_recovery}}
+        Look for policy changes that were not copied, then compare the two policy sets.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "access-engine-errors" = {
+      name            = "Verified Permissions does not answer"
+      type            = "query alert"
+      query           = "sum(last_15m):sum:argus.access.engine_errors{env:${var.env}}.as_count() > 0"
+      service         = local.services.access
+      priority        = 2
+      critical        = 0
+      message         = <<-EOT
+        {{#is_alert}}{{value}} questions to Verified Permissions failed in 15 minutes.{{/is_alert}}
+        {{#is_recovery}}Verified Permissions answers again.{{/is_recovery}}
+        Check the role of the access service and the AWS status page.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "access-outbox-age" = {
+      name = "Policy changes not copied"
+      type = "query alert"
+      query = join("", [
+        "min(last_10m):max:argus.access.outbox.oldest_age_seconds{env:${var.env}}",
+        " > ${var.access_outbox_age_critical_s}",
+      ])
+      service         = local.services.access
+      priority        = 2
+      critical        = var.access_outbox_age_critical_s
+      message         = <<-EOT
+        {{#is_alert}}A policy change has waited {{value}} s to reach Verified Permissions.{{/is_alert}}
+        {{#is_recovery}}Policy changes are being copied again.{{/is_recovery}}
+        Until it arrives, a right that was taken away may still work. Check the logs of ${local.services.access}.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "refused-sign-ins" = {
+      name = "Many refused sign-ins"
+      type = "query alert"
+      query = join("", [
+        "sum(last_15m):sum:argus.auth.requests{env:${var.env},outcome:refused}.as_count()",
+        " > ${var.refused_sign_ins_critical}",
+      ])
+      service         = local.services.api
+      priority        = 3
+      critical        = var.refused_sign_ins_critical
+      message         = <<-EOT
+        {{#is_alert}}The API refused {{value}} tokens in 15 minutes.{{/is_alert}}
+        {{#is_recovery}}Refused tokens are back to normal.{{/is_recovery}}
+        Either somebody is guessing, or a client kept an expired token.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "rate-limited" = {
+      name = "Many requests refused at the edge"
+      type = "query alert"
+      query = join("", [
+        "sum(last_15m):sum:argus.edge.rate_limited{env:${var.env}} by {route}.as_count()",
+        " > ${var.rate_limited_critical}",
+      ])
+      service         = local.services.edge
+      priority        = 3
+      critical        = var.rate_limited_critical
+      message         = <<-EOT
+        {{#is_alert}}The rate limit refused {{value}} requests to {{route.name}} in 15 minutes.{{/is_alert}}
+        {{#is_recovery}}The rate limit is quiet again.{{/is_recovery}}
+        Abuse, or a limit that is too low for real use.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "edge-errors" = {
+      name            = "Edge Worker failing"
+      type            = "query alert"
+      query           = "sum(last_15m):sum:cloudflare.workers.requests.errors{*}.as_count() > ${var.edge_errors_critical}"
+      service         = local.services.edge
+      priority        = 2
+      critical        = var.edge_errors_critical
+      message         = <<-EOT
+        {{#is_alert}}The Cloudflare Worker failed {{value}} requests in 15 minutes.{{/is_alert}}
+        {{#is_recovery}}The Worker is fine again.{{/is_recovery}}
+        The Worker's logs hold the exception. A recent deploy is the usual cause.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "mcp-errors" = {
+      name            = "Tool calls of agents failing"
+      type            = "query alert"
+      query           = "sum(last_15m):sum:argus.mcp.calls{env:${var.env},outcome:error}.as_count() > 10"
+      service         = local.services.api
+      priority        = 3
+      critical        = 10
+      message         = <<-EOT
+        {{#is_alert}}{{value}} MCP tool calls failed in 15 minutes.{{/is_alert}}
+        {{#is_recovery}}Tool calls succeed again.{{/is_recovery}}
+        "Argus · Platform" shows which tool.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "rpc-errors" = {
+      name            = "Calls between our programs failing"
+      type            = "query alert"
+      query           = "sum(last_10m):sum:argus.rpc.requests{env:${var.env} AND ${local.our_fault}} by {service}.as_count() > 5"
+      service         = local.services.api
+      priority        = 2
+      critical        = 5
+      message         = <<-EOT
+        {{#is_alert}}{{service.name}} failed {{value}} gRPC calls in 10 minutes.{{/is_alert}}
+        {{#is_recovery}}The calls succeed again.{{/is_recovery}}
+        The traces in APM hold the error.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "job-failures" = {
+      name = "Jobs failing"
+      type = "query alert"
+      query = join("", [
+        "sum(last_1h):sum:argus.jobs.finished{env:${var.env} AND outcome IN (retry,dead)} by {kind}.as_count()",
+        " > ${var.job_failure_critical}",
+      ])
+      service         = local.services.worker
+      priority        = 3
+      critical        = var.job_failure_critical
+      message         = <<-EOT
+        {{#is_alert}}{{value}} jobs of kind {{kind.name}} failed in the last hour.{{/is_alert}}
+        {{#is_recovery}}Jobs of this kind succeed again.{{/is_recovery}}
+        They are retried first. `argus-platform jobs stats` shows what is left.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "search-p95-latency" = {
+      name            = "Search is slow"
+      type            = "query alert"
+      query           = "percentile(last_15m):p95:argus.search.latency{env:${var.env}} > ${var.search_p95_critical_s}"
+      service         = local.services.api
+      priority        = 3
+      critical        = var.search_p95_critical_s
+      warning         = var.search_p95_critical_s / 2
+      message         = <<-EOT
+        {{#is_alert}}The slowest 5% of searches take {{value}} s.{{/is_alert}}
+        {{#is_recovery}}Search is fast again.{{/is_recovery}}
+        Check OpenSearch's memory and shards on "Argus · Platform".
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "llm-p95-latency" = {
+      name            = "Models are slow"
+      type            = "query alert"
+      query           = "percentile(last_30m):p95:argus.llm.latency{env:${var.env}} by {model} > ${var.llm_p95_critical_s}"
+      service         = local.services.worker
+      priority        = 4
+      critical        = var.llm_p95_critical_s
+      message         = <<-EOT
+        {{#is_alert}}The slowest 5% of calls to {{model.name}} take {{value}} s.{{/is_alert}}
+        {{#is_recovery}}{{model.name}} is fast again.{{/is_recovery}}
+        Usually the provider. Runs take longer but do not fail.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "tenant-spend-daily" = {
+      name = "One tenant spends a lot"
+      type = "query alert"
+      query = join("", [
+        "sum(last_1d):sum:argus.tenant.llm_cost_usd{env:${var.env},payer:platform} by {tenant}.as_count()",
+        " > ${var.tenant_daily_budget_usd}",
+      ])
+      service         = local.services.worker
+      priority        = 3
+      critical        = var.tenant_daily_budget_usd
+      message         = <<-EOT
+        {{#is_alert}}Tenant {{tenant.name}} spent {{value}} USD of our money on models in 24 hours.{{/is_alert}}
+        {{#is_recovery}}Tenant {{tenant.name}} is back under the limit.{{/is_recovery}}
+        Spend on a tenant's own key is not counted here.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "rds-cpu" = {
+      name            = "Postgres CPU high"
+      type            = "query alert"
+      query           = "avg(last_30m):avg:aws.rds.cpuutilization{${local.dash_rds}} > ${var.rds_cpu_critical}"
+      service         = local.services.api
+      priority        = 3
+      critical        = var.rds_cpu_critical
+      message         = <<-EOT
+        {{#is_alert}}Postgres has used {{value}}% CPU for 30 minutes.{{/is_alert}}
+        {{#is_recovery}}Postgres CPU is back to normal.{{/is_recovery}}
+        Database Monitoring lists the costliest queries.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "rds-connections" = {
+      name = "Postgres running out of connections"
+      type = "query alert"
+      query = join("", [
+        "max(last_10m):max:postgresql.percent_usage_connections{${local.dash_rds}}",
+        " > ${var.rds_connections_critical}",
+      ])
+      service         = local.services.api
+      priority        = 2
+      critical        = var.rds_connections_critical
+      message         = <<-EOT
+        {{#is_alert}}{{value}} of the Postgres connections are in use (1 is all of them).{{/is_alert}}
+        {{#is_recovery}}There are enough free connections again.{{/is_recovery}}
+        Look for a service with too many pods or a transaction left open.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "rds-deadlocks" = {
+      name            = "Postgres deadlocks"
+      type            = "query alert"
+      query           = "sum(last_1h):sum:postgresql.deadlocks{${local.dash_rds}}.as_count() > 0"
+      service         = local.services.api
+      priority        = 4
+      critical        = 0
+      message         = <<-EOT
+        {{#is_alert}}Postgres broke {{value}} deadlocks in the last hour.{{/is_alert}}
+        {{#is_recovery}}No deadlocks in the last hour.{{/is_recovery}}
+        Two writers take the same rows in a different order. The Postgres log names both.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "opensearch-disk" = {
+      name = "OpenSearch disk nearly full"
+      type = "query alert"
+      query = join("", [
+        "min(last_15m):min:elasticsearch.fs.total.available_in_bytes{${local.dash_os}}",
+        " < ${var.opensearch_free_disk_critical_bytes}",
+      ])
+      service         = local.services.relay
+      priority        = 2
+      critical        = var.opensearch_free_disk_critical_bytes
+      message         = <<-EOT
+        {{#is_alert}}OpenSearch has {{value}} bytes free. It stops taking writes when full.{{/is_alert}}
+        {{#is_recovery}}OpenSearch has room again.{{/is_recovery}}
+        Raise the volume size in the aws stack.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "opensearch-heap" = {
+      name            = "OpenSearch short of memory"
+      type            = "query alert"
+      query           = "min(last_30m):max:jvm.mem.heap_in_use{${local.dash_os}} > ${var.opensearch_heap_critical}"
+      service         = local.services.relay
+      priority        = 3
+      critical        = var.opensearch_heap_critical
+      message         = <<-EOT
+        {{#is_alert}}OpenSearch has kept {{value}}% of its Java memory in use for 30 minutes.{{/is_alert}}
+        {{#is_recovery}}OpenSearch has memory to spare again.{{/is_recovery}}
+        Fewer shards or a larger instance.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "container-restarts" = {
+      name = "A program keeps restarting"
+      type = "query alert"
+      query = join("", [
+        "change(max(last_30m),last_30m):max:kubernetes.containers.restarts{${local.runtime_filter}} by {service}",
+        " > ${var.container_restarts_critical}",
+      ])
+      service         = local.services.api
+      priority        = 2
+      critical        = var.container_restarts_critical
+      message         = <<-EOT
+        {{#is_alert}}{{service.name}} restarted {{value}} times in 30 minutes.{{/is_alert}}
+        {{#is_recovery}}{{service.name}} is stable again.{{/is_recovery}}
+        Its last log lines before the restart say why. No error there usually means it ran out of memory.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "goroutines" = {
+      name            = "Goroutines pile up"
+      type            = "query alert"
+      query           = "min(last_30m):max:runtime.go.num_goroutine{${local.runtime_filter}} by {service} > ${var.goroutines_critical}"
+      service         = local.services.api
+      priority        = 3
+      critical        = var.goroutines_critical
+      message         = <<-EOT
+        {{#is_alert}}{{service.name}} has held {{value}} goroutines for 30 minutes. That is a leak.{{/is_alert}}
+        {{#is_recovery}}{{service.name}} is back to normal.{{/is_recovery}}
+        The goroutine profile in the profiler shows where they wait.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "error-logs" = {
+      name = "Many error logs"
+      type = "log alert"
+      query = join("", [
+        "logs(\"service:${var.service_prefix}-* status:error env:${var.env}\").index(\"*\").rollup(\"count\")",
+        ".by(\"service\").last(\"15m\") > ${var.error_logs_critical}",
+      ])
+      service         = local.services.api
+      priority        = 3
+      critical        = var.error_logs_critical
+      message         = <<-EOT
+        {{#is_alert}}{{service.name}} logged {{value}} errors in 15 minutes.{{/is_alert}}
+        {{#is_recovery}}{{service.name}} is quiet again.{{/is_recovery}}
+        "Argus · Runtime" lists the latest ones.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "new-error" = {
+      name = "A new kind of error"
+      type = "error-tracking alert"
+      query = join("", [
+        "error-tracking(\"service:${var.service_prefix}-* env:${var.env}\").source(\"all\").new()",
+        ".rollup(\"count\").by(\"@issue.id\").last(\"1d\") > 0",
+      ])
+      service         = local.services.api
+      priority        = 4
+      critical        = 0
+      message         = <<-EOT
+        {{#is_alert}}An error that was never seen before: {{issue.attributes.error.type}}
+        {{issue.attributes.error.message}}{{/is_alert}}
+        Error Tracking shows the first trace that had it.
+      EOT
+      on_missing_data = "resolve"
+    }
+    },
+    # The tests on main have no environment, so one state watches them.
+    { for slug, m in {
+      "tests-on-main" = {
+        name = "Tests failing on main"
+        type = "ci-tests alert"
+        query = join("", [
+          "ci-tests(\"test_level:test @test.status:fail @git.branch:main\").rollup(\"count\")",
+          ".by(\"@test.service\").last(\"1h\") > 0",
+        ])
+        service         = local.services.api
+        priority        = 3
+        critical        = 0
+        message         = <<-EOT
+          {{#is_alert}}{{value}} tests failed on main in the last hour.{{/is_alert}}
+          {{#is_recovery}}The tests on main pass again.{{/is_recovery}}
+          "Argus · Delivery" names them.
+        EOT
+        on_missing_data = "resolve"
+      }
+  } : slug => m if local.manage_catalog })
+
+  # Every Go process reports its goroutines through the Agent every ten seconds. The edge is covered by tap-freshness.
+  monitor_definitions_silent = {
+    for k in ["api", "worker", "relay", "access"] : "silent-${k}" => {
+      name              = "${local.services[k]} went silent"
+      type              = "query alert"
+      query             = "min(last_15m):max:runtime.go.num_goroutine{env:${var.env},service:${local.services[k]}} < 1"
+      service           = local.services[k]
+      priority          = 1
+      critical          = 1
+      notify_no_data    = true
+      no_data_timeframe = 30
+      message           = <<-EOT
+        {{#is_no_data}}Nothing has arrived from ${local.services[k]} for 30 minutes. It is down, or its Agent is.{{/is_no_data}}
+        {{#is_recovery}}${local.services[k]} is back.{{/is_recovery}}
+      EOT
+    } if var.live
+  }
+}

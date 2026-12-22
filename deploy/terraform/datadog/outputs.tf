@@ -8,9 +8,9 @@ output "monitor_ids" {
   value       = { for k, m in datadog_monitor.argus : k => m.id }
 }
 
-output "slo_id" {
-  description = "Id of the API availability SLO."
-  value       = try(datadog_service_level_objective.api_availability[0].id, null)
+output "slo_ids" {
+  description = "SLO ids by slug."
+  value       = { for k, s in datadog_service_level_objective.argus : k => s.id }
 }
 
 output "dashboard_url" {
@@ -29,16 +29,11 @@ output "rum_application_id" {
 }
 
 output "rum_client_token" {
-  description = "RUM client token of the workbench (ARGUS_RUM_CLIENT_TOKEN; public by design, shipped to browsers)."
+  description = "RUM client token of the workbench (ARGUS_RUM_CLIENT_TOKEN). Public by design, shipped to browsers."
   value       = try(datadog_rum_application.workbench[0].client_token, null)
 }
 
-output "app_dashboard_url" {
-  description = "Path of the dashboard Argus · App on the Datadog site."
-  value       = try(datadog_dashboard_json.app[0].url, null)
-}
-
-output "platform_dashboard_url" {
-  description = "Path of the dashboard Argus · Platform on the Datadog site."
-  value       = try(datadog_dashboard_json.platform[0].url, null)
+output "dashboard_urls" {
+  description = "Paths of the other dashboards on the Datadog site, by key (dashboards.tf)."
+  value       = { for k, d in datadog_dashboard_json.argus : k => d.url }
 }

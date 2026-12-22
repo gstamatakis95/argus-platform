@@ -1,175 +1,183 @@
-# The dashboard "Argus · Platform": every managed component the platform runs on, one group each, in the order a
-# request travels: edge protection, sign-in, the MCP gateway, the Fargate services, uploads, jobs, models (Bedrock, the
-# Datadog AI Gateway, per-tenant spend), feature flags, then Postgres and OpenSearch. Same widget shape as dashboard.tf.
+# "Argus · Platform": every managed component, in the order a request travels. Where each number comes from:
 #
-# Where each number comes from (docs/observability.md):
-#   argus.*                 the app (the catalogue of core's ports/telemetry) and the edge Worker (argus.edge.*)
+#   argus.*                        the app, and the edge Worker for argus.edge.* and argus.tap.*
 #   aws.cognito.*, aws.bedrock_agentcore.*, aws.rds.*, aws.s3.*
-#                           CloudWatch polling, the four namespaces of var.aws_metric_namespaces (George 2026-12-21)
-#   ecs.fargate.*           the Datadog Agent sidecar in each Fargate task
-#   ml_obs.*                LLM Observability (the app on BYOK and Bedrock calls; the AI Gateway's own spans)
-#   postgresql.*, elasticsearch.*
-#                           the cluster-checks Agent service (RDS Database Monitoring, the elastic check on OpenSearch)
-#   cloudflare.*            the Cloudflare integration
+#                                  CloudWatch, the four namespaces of var.aws_metric_namespaces
+#   postgresql.*, elasticsearch.*  the cluster-checks Agent (Database Monitoring, the elastic check on OpenSearch)
+#   cloudflare.*                   the Cloudflare integration
+#
+# Sign-in and permissions are on "Argus · Access", containers on "Argus · Runtime", models on "Argus · LLM Gateway".
 
 locals {
-  p          = "env:$env.value"
-  ai_gateway = "ml_app:datadog-ai-gateway"
-
   platform_dashboard_groups = [
     {
-      title = "Edge protection (Cloudflare Worker: rate limiting, Turnstile)"
-      rows = [[
-        { title = "Requests at the edge", q = "sum:cloudflare.workers.requests.all{*}.as_count()", w = 4 },
-        { title = "Rate limited by route", q = "sum:argus.edge.rate_limited{${local.p}} by {route}.as_count()", w = 4 },
-        { title = "Turnstile checks by outcome", q = "sum:argus.edge.turnstile{${local.p}} by {outcome}.as_count()", w = 4 },
-      ]]
+      title = "The edge (Cloudflare Worker)", color = "outside"
+      rows = [
+        [
+          { title = "Requests", q = "sum:cloudflare.workers.requests.all{*}.as_count()", w = 4, display = "bars" },
+          {
+            title = "Failed requests", w = 4, display = "bars"
+            q     = "sum:cloudflare.workers.requests.errors{*}.as_count()"
+          },
+          { title = "Refused for too many requests", w = 4, display = "bars"
+            q     = "sum:argus.edge.rate_limited{${local.e}} by {route}.as_count()"
+          },
+        ],
+        [
+          {
+            title = "Turnstile checks by result", w = 6, display = "bars"
+            q     = "sum:argus.edge.turnstile{${local.e}} by {outcome}.as_count()"
+          },
+          { title = "Age of the last Wikipedia event (s)", w = 6
+            q     = "max:argus.tap.last_event_age_seconds{${local.e}}"
+            warn  = var.tap_age_warning_s, crit = var.tap_age_critical_s
+          },
+        ],
+      ]
     },
     {
-      title = "Sign-in (Cognito, Google only)"
+      title = "Tools for agents (MCP, Bedrock AgentCore Gateway)", color = "outside"
+      rows = [
+        [
+          {
+            title = "Tool calls by tool", w = 4, display = "bars"
+            q     = "sum:argus.mcp.calls{${local.e}} by {tool}.as_count()"
+          },
+          {
+            title = "Tool calls by result", w = 4, display = "bars"
+            q     = "sum:argus.mcp.calls{${local.e}} by {outcome}.as_count()"
+          },
+          { title = "Gateway time (ms)", q = "avg:aws.bedrock_agentcore.latency{*}", w = 4 },
+        ],
+        [
+          {
+            title = "Gateway calls", w = 3, display = "bars"
+            q     = "sum:aws.bedrock_agentcore.invocations{*}.as_count()"
+          },
+          {
+            title = "Gateway failures (5xx)", w = 3, display = "bars"
+            q     = "sum:aws.bedrock_agentcore.system_errors{*}.as_count()"
+          },
+          {
+            title = "Wrong requests (4xx)", w = 3, display = "bars"
+            q     = "sum:aws.bedrock_agentcore.user_errors{*}.as_count()"
+          },
+          {
+            title = "Slowed down by AWS (429)", w = 3, display = "bars"
+            q     = "sum:aws.bedrock_agentcore.throttles{*}.as_count()"
+          },
+        ],
+      ]
+    },
+    {
+      title = "Uploads (S3)", color = "kept"
       rows = [[
-        { title = "Google sign-ins (federation)", q = "sum:aws.cognito.federation_successes{*}.as_count()", w = 3 },
-        { title = "Token refreshes", q = "sum:aws.cognito.token_refresh_successes{*}.as_count()", w = 3 },
         {
-          title = "Throttled sign-ins", q = "sum:aws.cognito.federation_throttles{*}.as_count()", w = 3
+          title = "Files dropped by result", w = 3, display = "bars"
+          q     = "sum:argus.uploads.files{${local.e}} by {outcome}.as_count()"
         },
-        { title = "Token checks by outcome", q = "sum:argus.auth.requests{${local.p}} by {outcome}.as_count()", w = 3 },
+        { title = "Direct uploads finished", w = 3, display = "bars"
+          q     = "sum:argus.uploads.completions{${local.e}} by {outcome}.as_count()"
+        },
+        { title = "Bucket size (bytes, once a day)", q = "max:aws.s3.bucket_size_bytes{*} by {bucketname}", w = 3 },
+        { title = "Objects (once a day)", q = "max:aws.s3.number_of_objects{*} by {bucketname}", w = 3 },
       ]]
     },
     {
-      title = "MCP (Bedrock AgentCore Gateway)"
+      title = "Jobs (a Postgres table is the queue)", color = "ours"
       rows = [
         [
-          { title = "Gateway invocations", q = "sum:aws.bedrock_agentcore.invocations{*}.as_count()", w = 3 },
-          { title = "Gateway system errors (5xx)", q = "sum:aws.bedrock_agentcore.system_errors{*}.as_count()", w = 3 },
-          { title = "Gateway user errors (4xx)", q = "sum:aws.bedrock_agentcore.user_errors{*}.as_count()", w = 3 },
-          { title = "Gateway throttles (429)", q = "sum:aws.bedrock_agentcore.throttles{*}.as_count()", w = 3 },
+          { title = "Jobs by state", q = "max:argus.jobs.depth{${local.e}} by {state}", w = 4, display = "area" },
+          { title = "Oldest job waiting (s)", w = 4
+            q     = "max:argus.jobs.oldest_age_seconds{${local.e},state:ready}"
+            warn  = var.jobs_ready_age_critical_s / 3, crit = var.jobs_ready_age_critical_s
+          },
+          { title = "Jobs taken at once", q = "max:argus.worker.batch_size{${local.e}}", w = 4 },
         ],
         [
-          { title = "Gateway latency (ms)", q = "avg:aws.bedrock_agentcore.latency{*}", w = 4 },
-          { title = "Tool calls by tool", q = "sum:argus.mcp.calls{${local.p}} by {tool}.as_count()", w = 4 },
-          { title = "Tool calls by outcome", q = "sum:argus.mcp.calls{${local.p}} by {outcome}.as_count()", w = 4 },
+          {
+            title = "Finished by result", w = 4, display = "bars"
+            q     = "sum:argus.jobs.finished{${local.e}} by {outcome}.as_count()"
+          },
+          {
+            title = "Finished by kind", w = 4, display = "bars"
+            q     = "sum:argus.jobs.finished{${local.e}} by {kind}.as_count()"
+          },
+          {
+            title = "Time per job by kind, slowest 5% (s)", w = 4
+            q     = "p95:argus.jobs.duration{${local.e}} by {kind}"
+          },
         ],
       ]
     },
     {
-      title = "Services (ECS Fargate, Agent sidecar)"
-      rows = [[
-        { title = "CPU (%) by container", q = "avg:ecs.fargate.cpu.percent{${local.p}} by {ecs_container_name}", w = 4 },
-        { title = "Memory used by container", q = "max:ecs.fargate.mem.usage{${local.p}} by {ecs_container_name}", w = 4 },
-        { title = "Memory limit by container", q = "max:ecs.fargate.mem.limit{${local.p}} by {ecs_container_name}", w = 4 },
-      ]]
+      title = "Postgres (RDS)", color = "kept"
+      rows = [
+        [
+          {
+            title = "CPU (%)", w = 3, crit = var.rds_cpu_critical
+            q     = "avg:aws.rds.cpuutilization{${local.dash_rds}}"
+          },
+          { title = "Connections used (share)", w = 3
+            q     = "max:postgresql.percent_usage_connections{${local.dash_rds}}"
+            crit  = var.rds_connections_critical
+          },
+          { title = "Free disk (bytes)", w = 3
+            q     = "min:aws.rds.free_storage_space{${local.dash_rds}}"
+            crit  = var.rds_free_storage_critical_bytes
+          },
+          {
+            title = "Deadlocks", w = 3, display = "bars"
+            q     = "sum:postgresql.deadlocks{${local.dash_rds}}.as_count()"
+          },
+        ],
+        [
+          {
+            title = "Time spent on queries (ns)", w = 6, display = "bars"
+            q     = "sum:postgresql.queries.time{${local.dash_rds}}.as_count()"
+          },
+          { title = "Costliest queries (ns)", kind = "toplist", w = 6
+            q     = "sum:postgresql.queries.time{${local.dash_rds}} by {query}.as_count()"
+          },
+        ],
+      ]
     },
     {
-      title = "Uploads (S3)"
+      title = "OpenSearch", color = "kept"
+      rows = [
+        [
+          {
+            title = "Health (0 red, 1 yellow, 2 green)", w = 3
+            q     = "min:elasticsearch.cluster_status{${local.dash_os}}"
+          },
+          { title = "Nodes", q = "max:elasticsearch.number_of_nodes{${local.dash_os}}", w = 3 },
+          { title = "Shards in use", q = "max:elasticsearch.active_shards{${local.dash_os}}", w = 3 },
+          {
+            title = "Searches", w = 3, display = "bars"
+            q     = "sum:elasticsearch.search.query.total{${local.dash_os}}.as_count()"
+          },
+        ],
+        [
+          { title = "Memory used by Java (%)", w = 6
+            q     = "max:jvm.mem.heap_in_use{${local.dash_os}}"
+            crit  = var.opensearch_heap_critical
+          },
+          { title = "Free disk (bytes)", q = "min:elasticsearch.fs.total.available_in_bytes{${local.dash_os}}", w = 6 },
+        ],
+      ]
+    },
+    {
+      title = "Feature flags"
       rows = [[
-        { title = "Files dropped by outcome", q = "sum:argus.uploads.files{${local.p}} by {outcome}.as_count()", w = 3 },
         {
-          title = "Presigned uploads completed by outcome", w = 3
-          q     = "sum:argus.uploads.completions{${local.p}} by {outcome}.as_count()"
+          title = "Checks by flag", w = 6, display = "bars"
+          q     = "sum:argus.flags.evaluations{${local.e}} by {flag}.as_count()"
         },
-        { title = "Bucket size (bytes, daily)", q = "max:aws.s3.bucket_size_bytes{*} by {bucketname}", w = 3 },
-        { title = "Objects (daily)", q = "max:aws.s3.number_of_objects{*} by {bucketname}", w = 3 },
-      ]]
-    },
-    {
-      title = "Jobs (the Postgres jobs table is the queue: docs/jobs.md)"
-      rows = [
-        [
-          { title = "Jobs by state", q = "max:argus.jobs.depth{${local.p}} by {state}", w = 4 },
-          {
-            title = "Oldest ready job (s)", w = 4
-            q     = "max:argus.jobs.oldest_age_seconds{${local.p},state:ready}"
-          },
-          { title = "Claimed per batch", q = "max:argus.worker.batch_size{${local.p}}", w = 4 },
-        ],
-        [
-          { title = "Runs by outcome", q = "sum:argus.jobs.finished{${local.p}} by {outcome}.as_count()", w = 4 },
-          { title = "Runs by kind", q = "sum:argus.jobs.finished{${local.p}} by {kind}.as_count()", w = 4 },
-          { title = "Handler time p95 (s) by kind", q = "p95:argus.jobs.duration{${local.p}} by {kind}", w = 4 },
-        ],
-      ]
-    },
-    {
-      title = "Models (Bedrock, Datadog AI Gateway, BYOK; prompts and traces in LLM Observability)"
-      rows = [
-        [
-          {
-            title = "Spend by tenant in the time frame (USD)", q = "sum:argus.tenant.llm_cost_usd{${local.p}}.as_count()",
-            w     = 3, kind = "query_value", unit = "USD"
-          },
-          { title = "Spend by tenant (USD)", q = "sum:argus.tenant.llm_cost_usd{${local.p}} by {tenant}.as_count()", w = 5 },
-          { title = "Spend by payer (USD)", q = "sum:argus.tenant.llm_cost_usd{${local.p}} by {payer}.as_count()", w = 4 },
-        ],
-        [
-          {
-            title = "AI Gateway cost (nanodollars)", q = "sum:ml_obs.span.llm.cost{${local.ai_gateway}}.as_count()",
-            w     = 3, kind = "query_value"
-          },
-          {
-            title = "AI Gateway tokens in by model", w = 3,
-            q     = "sum:ml_obs.span.llm.input.tokens{${local.ai_gateway}} by {model_name}.as_count()"
-          },
-          {
-            title = "AI Gateway tokens out by model", w = 3,
-            q     = "sum:ml_obs.span.llm.output.tokens{${local.ai_gateway}} by {model_name}.as_count()"
-          },
-          { title = "AI Gateway errors", q = "sum:ml_obs.span{${local.ai_gateway},error:1}.as_count()", w = 3 },
-        ],
-        [
-          { title = "AI Gateway p95 latency (s)", q = "p95:ml_obs.span.duration{${local.ai_gateway}}", w = 4 },
-          {
-            title = "All model calls p95 latency by provider (s)", w = 4,
-            q     = "p95:ml_obs.span.duration{${local.p},span_kind:llm} by {model_provider}"
-          },
-          {
-            title = "Embedding tokens by model (Bedrock)", w = 4,
-            q     = "sum:ml_obs.span.embedding.input.tokens{${local.p}} by {model_name}.as_count()"
-          },
-        ],
-      ]
-    },
-    {
-      title = "Feature flags (OpenFeature, Datadog provider)"
-      rows = [[
-        { title = "Evaluations by flag", q = "sum:argus.flags.evaluations{${local.p}} by {flag}.as_count()", w = 6 },
-        { title = "Evaluations by variant", q = "sum:argus.flags.evaluations{${local.p}} by {flag,variant}.as_count()", w = 6 },
-      ]]
-    },
-    {
-      title = "PostgreSQL (RDS host from CloudWatch, internals from Database Monitoring)"
-      rows = [[
-        { title = "Host CPU (%)", q = "avg:aws.rds.cpuutilization{${local.dash_rds}}", w = 3 },
-        { title = "Connections used (%)", q = "max:postgresql.percent_usage_connections{${local.dash_rds}}", w = 3 },
-        { title = "Query time (ns)", q = "sum:postgresql.queries.time{${local.dash_rds}}.as_count()", w = 3 },
-        { title = "Deadlocks", q = "sum:postgresql.deadlocks{${local.dash_rds}}.as_count()", w = 3 },
-      ]]
-    },
-    {
-      title = "OpenSearch (elastic check on the cluster-checks Agent)"
-      rows = [[
-        { title = "Health (0 red, 1 yellow, 2 green)", q = "min:elasticsearch.cluster_status{${local.dash_os}}", w = 3 },
-        { title = "Nodes", q = "max:elasticsearch.number_of_nodes{${local.dash_os}}", w = 3 },
-        { title = "Queries", q = "sum:elasticsearch.search.query.total{${local.dash_os}}.as_count()", w = 3 },
-        { title = "Active shards", q = "max:elasticsearch.active_shards{${local.dash_os}}", w = 3 },
+        {
+          title = "Checks by answer", w = 6, display = "bars"
+          q     = "sum:argus.flags.evaluations{${local.e}} by {flag,variant}.as_count()"
+        },
       ]]
     },
   ]
-}
-
-resource "datadog_dashboard_json" "platform" {
-  count = var.manage_dashboard ? 1 : 0
-
-  dashboard = jsonencode({
-    title       = "Argus · Platform"
-    description = "Every managed component: edge rate limiting and Turnstile, Cognito sign-in, the AgentCore MCP gateway, Fargate services, S3 uploads, Bedrock and the Datadog AI Gateway with per-tenant spend, feature flags, RDS and OpenSearch."
-    layout_type = "ordered"
-    reflow_type = "fixed"
-    notify_list = []
-    tags        = ["team:argus"]
-    template_variables = [
-      { name = "env", prefix = "env", available_values = [], defaults = [var.env] },
-    ]
-    widgets = local.dashboard_widgets_by.platform
-  })
 }

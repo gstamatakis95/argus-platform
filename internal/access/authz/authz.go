@@ -8,6 +8,8 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/gstamatakis95/argus-core/ports/telemetry"
+
 	"github.com/gstamatakis95/argus-platform/internal/access/policy"
 )
 
@@ -72,6 +74,7 @@ func (h Hybrid) Decide(ctx context.Context, r Request) (policy.Decision, error) 
 	}
 	remote, err := h.Remote.Decide(ctx, r)
 	if err != nil {
+		telemetry.Count("argus.access.engine_errors", 1, nil)
 		h.logger().Warn("verified permissions unavailable, answered with cedar-go", "err", err, "tenant", r.Tenant)
 		return local, nil
 	}

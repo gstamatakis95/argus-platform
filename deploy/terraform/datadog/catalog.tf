@@ -1,18 +1,18 @@
-# Datadog Software Catalog: the system `argus` and one entity per deployed component (api, worker, relay, edge), in the
+# Datadog Software Catalog: the system `argus` and one entity per deployed component (api, worker, relay, edge, access), in the
 # catalog's v3 schema (github.com/DataDog/schema, service-catalog/v3), with resource datadog_software_catalog
 # (attribute `entity`, a YAML or JSON document).
 # Adapted from the old argus repository's infra/datadog/terraform/catalog.tf.
 #
 # Entities are organisation-wide (an entity has no env), so exactly one state may own them: the state of
-# `catalog_env` (default dev, the only environment so far; set it to prod once prod exists). Every other environment
+# `catalog_env` (default dev, the only environment so far. Set it to prod once prod exists). Every other environment
 # leaves it alone, so no two states create the same entity. The distribution percentiles (integrations.tf) follow it. The old argus entities (argus-engine, -ingester, -lake, -backfill, -gateway, -web) were archived on
-# 2026-12-21 and the old system definition deleted; the system name `argus` is reused here.
+# 2026-12-21 and the old system definition deleted. The system name `argus` is reused here.
 #
 # Links point at the repository's docs and at Datadog searches by `service:` tag. Owner is a team handle, never a
 # person's e-mail, because the repository will be open-sourced.
 
 variable "manage_catalog" {
-  description = "Create the organisation-wide objects (Software Catalog, percentiles; null: when env is catalog_env)."
+  description = "Create the organisation-wide objects (Software Catalog, percentiles). Null: when env is catalog_env."
   type        = bool
   default     = null
 }
@@ -47,7 +47,7 @@ locals {
   catalog_services = {
     (local.services.edge) = {
       display     = "Argus edge"
-      description = "Cloudflare Worker: UI assets, auth, rate limits, change tap (files jobs on the API); proxies to the API."
+      description = "Cloudflare Worker: UI assets, auth, rate limits, change tap (files jobs on the API). Proxies to the API."
       tier        = "1"
       type        = "web"
       languages   = ["js"]
@@ -88,6 +88,16 @@ locals {
       depends_on  = []
       paths       = concat(["internal/app/opensearch/**"], local.catalog_app_shared)
       docs        = "docs/hosting.md"
+    }
+    (local.services.access) = {
+      display     = "Argus access"
+      description = "Teams, groups, invites and permissions: decides who may do what, and copies the policies to Verified Permissions."
+      tier        = "1"
+      type        = "grpc"
+      languages   = ["go"]
+      depends_on  = []
+      paths       = ["cmd/argus-access/**", "internal/access/**", "go.mod", "go.sum"]
+      docs        = "docs/access.md"
     }
   }
 }

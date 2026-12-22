@@ -16,8 +16,11 @@ import (
 	"syscall"
 	"time"
 
+	"connectrpc.com/connect"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	vp "github.com/aws/aws-sdk-go-v2/service/verifiedpermissions"
+
+	"github.com/gstamatakis95/argus-core/ports/telemetry"
 
 	"github.com/gstamatakis95/argus-platform/gen/go/argus/access/v1/accessv1connect"
 	"github.com/gstamatakis95/argus-platform/internal/access/authz"
@@ -27,12 +30,16 @@ import (
 	"github.com/gstamatakis95/argus-platform/internal/access/service"
 	"github.com/gstamatakis95/argus-platform/internal/access/store"
 	"github.com/gstamatakis95/argus-platform/internal/access/web"
+	"github.com/gstamatakis95/argus-platform/internal/app/datadog"
 )
+
+// version is set when the image is built.
+var version = "dev"
 
 // settings are the service's environment variables (docs/configuration.md).
 type settings struct {
 	env, addr, dbURL, schema, publicURL, issuer, clientID, authorizeURL, tokenURL, logoutURL string
-	engine, storeID, serviceToken                                                            string
+	engine, storeID, serviceToken, telemetry                                                 string
 	stub                                                                                     bool
 	owners, creators                                                                         []string
 }
@@ -68,7 +75,7 @@ func load() (settings, error) {
 		storeID: env("ARGUS_ACCESS_POLICY_STORE_ID", ""), serviceToken: os.Getenv("ARGUS_ACCESS_SERVICE_TOKEN"),
 		stub:     env("ARGUS_ACCESS_STUB_ISSUER", "") == "1",
 		owners:   list("ARGUS_ACCESS_BOOTSTRAP_OWNERS", ""),
-		creators: list("ARGUS_ACCESS_WORKSPACE_CREATORS", "*"),
+		creators: list("ARGUS_ACCESS_WORKSPACE_CREATORS", "*"), telemetry: env("ARGUS_TELEMETRY", "datadog"),
 	}
 	if s.publicURL == "" {
 		s.publicURL = "http://localhost" + s.addr
@@ -138,7 +145,10 @@ func run(cmd string, log *slog.Logger) error {
 	if cmd != "serve" {
 		return fmt.Errorf("unknown command %q (serve, migrate, schema)", cmd)
 	}
-	return serve(ctx, s, db, log)
+	datadog.Register("argus-access", version, slog.LevelInfo)
+	telemetry.Configure(s.telemetry)
+	defer func() { telemetry.Current().Close() }()
+	return serve(ctx, s, db, slog.Default())
 }
 
 // serve wires the service and serves until ctx ends.
@@ -163,9 +173,10 @@ func serve(ctx context.Context, s settings, db *store.DB, log *slog.Logger) erro
 	if err != nil {
 		return err
 	}
-	svc := &service.Service{DB: db, Verifier: ver, Engine: authz.Including{Engine: engine}, Log: log,
-		Cfg: service.Config{BootstrapOwners: s.owners, Creators: s.creators, ServiceToken: s.serviceToken}}
-	path, h := accessv1connect.NewAccessServiceHandler(svc)
+	svc := &service.Service{DB: db, Verifier: ver, Engine: authz.Observed{Next: authz.Including{Engine: engine}},
+		Log: log, Cfg: service.Config{
+			BootstrapOwners: s.owners, Creators: s.creators, ServiceToken: s.serviceToken}}
+	path, h := accessv1connect.NewAccessServiceHandler(svc, connect.WithInterceptors(service.Observe()))
 	mux.Handle(path, h)
 	mux.Handle("/", web.Handler(cfg))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })
@@ -198,6 +209,11 @@ func engineFor(ctx context.Context, s settings, db *store.DB, log *slog.Logger) 
 	avp := authz.AVP{Client: vp.NewFromConfig(awsCfg), StoreID: s.storeID}
 	r := &relay.Relay{DB: db, Target: avp, Interval: time.Second, Log: log}
 	go r.Run(ctx)
+	telemetry.AddGaugeSource(func() {
+		if err := r.Gauges(ctx); err != nil && ctx.Err() == nil {
+			log.Error("could not count the waiting policy changes", "err", err)
+		}
+	})
 	return authz.Hybrid{Remote: avp, Log: log}, nil
 }
 

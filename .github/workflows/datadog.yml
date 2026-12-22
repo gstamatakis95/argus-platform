@@ -6,6 +6,8 @@
 #   tests          the Go tests that need no service (ci.yml runs the others on Postgres, OpenSearch and S3): their
 #                  JUnit report goes to Test Optimization and their coverage to Code Coverage. Datadog posts one summary
 #                  comment per PR: tests, failures, coverage.
+#   telemetry      runs the API on sample data, a worker and the access service next to a Datadog Agent for a minute, so
+#                  the dashboards have real data under env:ci and a renamed metric shows up as an empty widget.
 #
 # Results go to the EU site (datadoghq.eu). Every action is pinned to a commit SHA.
 name: datadog
@@ -75,3 +77,50 @@ jobs:
         run: npx --yes @datadog/datadog-ci@6.0.0 coverage upload --format go-coverprofile --upload-git-diff cover.out
       - if: env.DD_API_KEY == ''
         run: echo "No DD_API_KEY secret; Datadog Test Optimization and Code Coverage skipped."
+
+  telemetry:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: mirror.gcr.io/library/postgres:17.12
+        env: {POSTGRES_USER: argus, POSTGRES_PASSWORD: argus, POSTGRES_DB: argus}
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U argus" --health-interval 5s --health-retries 20
+    env:
+      GOTOOLCHAIN: auto
+      DD_API_KEY: ${{ secrets.DD_API_KEY }}
+      DD_ENV: ci
+      DD_AGENT_HOST: localhost
+      ARGUS_DATABASE_URL: postgres://argus_app:argus_app@localhost:5432/argus?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        if: env.DD_API_KEY != ''
+      - name: Datadog Agent
+        if: env.DD_API_KEY != ''
+        run: |
+          docker run -d --name agent --network host -e DD_API_KEY -e DD_ENV -e DD_SITE -e DD_HOSTNAME=argus-ci \
+            -e DD_APM_ENABLED=true -e DD_DOGSTATSD_METRICS_STATS_ENABLE=true "$AGENT_IMAGE"
+          for _ in $(seq 60); do curl -fs -o /dev/null http://localhost:8126/info && exit 0; sleep 1; done
+          docker logs agent | tail -n 30
+          exit 1
+        env: {AGENT_IMAGE: "public.ecr.aws/datadog/agent:7.86.3"}
+      - name: A plain Postgres role (superusers skip row-level security)
+        if: env.DD_API_KEY != ''
+        run: |
+          psql postgresql://argus:argus@localhost:5432/argus -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE argus_app LOGIN PASSWORD 'argus_app' NOSUPERUSER NOBYPASSRLS" \
+            -c "GRANT CREATE, CONNECT ON DATABASE argus TO argus_app"
+      - name: Use the programs for a minute
+        if: env.DD_API_KEY != ''
+        run: tests/telemetry/traffic.sh
+      - name: Our metrics reached the Agent
+        if: env.DD_API_KEY != ''
+        run: |
+          docker exec agent agent dogstatsd-stats > /tmp/received.txt
+          docker stop -t 20 agent
+          grep -oE "argus\.[a-z_.]+" /tmp/received.txt | sort | uniq -c | tee /tmp/ours.txt
+          test -s /tmp/ours.txt
+      - if: env.DD_API_KEY == ''
+        run: echo "No DD_API_KEY secret; nothing to send telemetry to."

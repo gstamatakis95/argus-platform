@@ -1,152 +1,154 @@
-# The dashboard "Argus · Overview" (docs/observability.md): one page over both clouds, in the order a request travels:
-# the edge, the API, the relay and the tap, LLM spend, then RDS and OpenSearch. An `env` template variable picks the
-# environment. datadog_dashboard_json, as in argus: the HCL below is the source and jsonencode() hands Datadog the
-# JSON the UI exports, without the native resource's perpetual diffs.
-#
-# A widget spec is { title, q (one metric query), w (columns of 12) } and optionally kind = "query_value" and unit.
-# Rows are laid out left to right; x and y are computed.
+# "Argus · Overview", the start page: what is wrong now, eight numbers that say how it goes, then each part in the order
+# a request travels. The colours of the numbers are the monitors' thresholds.
 
 locals {
-  dash_api = "env:$env.value,service:${local.services.api}"
   dash_rds = "dbinstanceidentifier:${local.rds_identifier}"
   # The cluster-checks Agent's elastic check tags OpenSearch with opensearch_domain (AWS/ES is not polled).
   dash_os = "opensearch_domain:${local.opensearch_domain}"
 
+  # What to open next.
+  dashboard_questions = {
+    app      = "How well does each step work?"
+    llm      = "What do the models cost, and do they answer?"
+    access   = "Who gets in, and who is refused?"
+    platform = "How is each cloud service doing?"
+    runtime  = "Is a process slow, leaking or restarting?"
+    delivery = "Are changes getting to main?"
+  }
+
   dashboard_groups = [
     {
-      title = "Edge (Cloudflare)"
-      rows = [[
-        { title = "Worker requests", q = "sum:cloudflare.workers.requests.all{*}.as_count()", w = 4 },
-        { title = "Worker errors", q = "sum:cloudflare.workers.requests.errors{*}.as_count()", w = 4 },
-        { title = "Worker CPU time p99 (us)", q = "max:cloudflare.workers.cpu_time.p99{*}", w = 4 },
-      ]]
-    },
-    {
-      title = "API"
-      rows = [[
-        { title = "Requests", q = "sum:${local.api_trace}.hits{${local.dash_api}}.as_count()", w = 3 },
-        { title = "5xx", q = "sum:${local.api_trace}.errors{${local.dash_api}}.as_count()", w = 3 },
-        { title = "p95 latency (s)", q = "p95:${local.api_trace}{${local.dash_api}}", w = 3 },
-        { title = "p95 by route (s)", q = "p95:${local.api_trace}{${local.dash_api}} by {resource_name}", w = 3 },
-      ]]
-    },
-    {
-      title = "Ingestion"
-      rows = [[
-        { title = "Relay lag (s)", q = "max:argus.relay.lag_seconds{env:$env.value}", w = 6 },
-        { title = "Last Wikipedia event age (s)", q = "max:argus.tap.last_event_age_seconds{env:$env.value}", w = 6 },
-      ]]
-    },
-    {
-      title = "LLM"
+      title = "Is anything wrong now?"
       rows = [[
         {
-          title = "LLM spend in the time frame (USD)", q = "sum:argus.llm.cost_usd{env:$env.value}.as_count()", w = 4,
-          kind  = "query_value", unit = "USD"
+          title  = "Monitors that need a look", kind = "monitors", w = 5, h = 5
+          search = "tag:\"team:argus\" tag:\"env:${var.env}\""
         },
-        { title = "LLM spend (USD)", q = "sum:argus.llm.cost_usd{env:$env.value} by {service}.as_count()", w = 8 },
+        { title = "Promises kept (SLOs)", kind = "slos", w = 4, h = 5, search = "team:argus env:${var.env}" },
+        { kind = "note", w = 3, h = 5, text = "DASHBOARD_LINKS" },
       ]]
     },
     {
-      title = "RDS PostgreSQL"
+      title = "At a glance"
+      rows = [
+        [
+          { title = "Requests", kind = "query_value", w = 3, q = "sum:argus.http.requests{${local.e}}.as_count()" },
+          {
+            title = "Failed requests (%)", kind = "query_value", w = 3, unit = "%"
+            qs = {
+              bad = "sum:argus.http.requests{${local.e},status_class:5xx}.as_count()"
+              all = "sum:argus.http.requests{${local.e}}.as_count()"
+            }
+            f    = "100 * default_zero(bad) / all"
+            warn = 100 * var.api_error_rate_warning, crit = 100 * var.api_error_rate_critical
+          },
+          {
+            title = "Slowest 5% of requests take over (s)", kind = "query_value", w = 3, unit = "s"
+            q     = "p95:argus.http.latency{${local.e}}"
+            warn  = var.api_p95_warning_s, crit = var.api_p95_critical_s
+          },
+          {
+            title = "Search is behind by (s)", kind = "query_value", w = 3, unit = "s"
+            q     = "max:argus.relay.lag_seconds{${local.e}}"
+            warn  = var.relay_lag_warning_s, crit = var.relay_lag_critical_s
+          },
+        ],
+        [
+          {
+            title = "Oldest job waiting (s)", kind = "query_value", w = 3, unit = "s"
+            q     = "max:argus.jobs.oldest_age_seconds{${local.e},state:ready}"
+            warn  = var.jobs_ready_age_critical_s / 3, crit = var.jobs_ready_age_critical_s
+          },
+          {
+            title = "Jobs given up on", kind = "query_value", w = 3
+            q     = "max:argus.jobs.depth{${local.e},state:dead}"
+            warn  = 0, crit = var.jobs_dead_critical
+          },
+          {
+            title = "Review items open", kind = "query_value", w = 3, agg = "last"
+            q     = "max:argus.kb.review_open{${local.e}}"
+            warn  = var.review_backlog_critical * 0.4, crit = var.review_backlog_critical
+          },
+          {
+            title = "Model spend (USD)", kind = "query_value", w = 3, unit = "$"
+            q     = "sum:argus.llm.cost_usd{${local.e}}.as_count()"
+          },
+        ],
+      ]
+    },
+    {
+      title = "Coming in: the edge", color = "outside"
       rows = [[
-        { title = "CPU (%)", q = "avg:aws.rds.cpuutilization{${local.dash_rds}}", w = 4 },
         {
-          title = "Free storage (bytes)", q = "min:aws.rds.free_storage_space{${local.dash_rds}}",
-          w     = 4
+          title = "Requests at the edge", w = 4, display = "bars"
+          q     = "sum:cloudflare.workers.requests.all{*}.as_count()"
         },
         {
-          title = "Connections", q = "max:aws.rds.database_connections{${local.dash_rds}}",
-          w     = 4
+          title = "Failed at the edge", w = 4, display = "bars"
+          q     = "sum:cloudflare.workers.requests.errors{*}.as_count()"
+        },
+        { title = "Age of the last Wikipedia event (s)", w = 4
+          q     = "max:argus.tap.last_event_age_seconds{${local.e}}"
+          warn  = var.tap_age_warning_s, crit = var.tap_age_critical_s
         },
       ]]
     },
     {
-      title = "OpenSearch"
+      title = "Our programs", color = "ours"
+      rows = [
+        [
+          {
+            title = "Requests by result", w = 4, display = "bars"
+            q     = "sum:argus.http.requests{${local.e}} by {status_class}.as_count()"
+          },
+          { title = "Request time, slowest 5% (s)", w = 4
+            q     = "p95:argus.http.latency{${local.e}}"
+            warn  = var.api_p95_warning_s, crit = var.api_p95_critical_s
+          },
+          {
+            title = "Agent runs by result", w = 4, display = "bars"
+            q     = "sum:argus.runs{${local.e}} by {outcome}.as_count()"
+          },
+        ],
+        [
+          { title = "Jobs by state", q = "max:argus.jobs.depth{${local.e}} by {state}", w = 4, display = "area" },
+          { title = "Search is behind by (s)", w = 4
+            q     = "max:argus.relay.lag_seconds{${local.e}}"
+            warn  = var.relay_lag_warning_s, crit = var.relay_lag_critical_s
+          },
+          {
+            title = "Model spend by step (USD)", w = 4, display = "bars"
+            q     = "sum:argus.llm.cost_usd{${local.e}} by {step}.as_count()"
+          },
+        ],
+      ]
+    },
+    {
+      title = "What is kept: Postgres and OpenSearch", color = "kept"
       rows = [[
-        { title = "Health (0 red, 1 yellow, 2 green)", q = "min:elasticsearch.cluster_status{${local.dash_os}}", w = 3 },
-        { title = "Unassigned shards", q = "max:elasticsearch.unassigned_shards{${local.dash_os}}", w = 3 },
-        { title = "CPU (%)", q = "avg:elasticsearch.process.cpu.percent{${local.dash_os}}", w = 3 },
         {
-          title = "Free disk (bytes)", q = "min:elasticsearch.fs.total.available_in_bytes{${local.dash_os}}", w = 3
+          title = "Postgres CPU (%)", w = 3, crit = var.rds_cpu_critical
+          q     = "avg:aws.rds.cpuutilization{${local.dash_rds}}"
+        },
+        { title = "Postgres free disk (bytes)", q = "min:aws.rds.free_storage_space{${local.dash_rds}}", w = 3 },
+        {
+          title = "OpenSearch health (0 red, 1 yellow, 2 green)", w = 3
+          q     = "min:elasticsearch.cluster_status{${local.dash_os}}"
+        },
+        {
+          title = "OpenSearch free disk (bytes)", w = 3
+          q     = "min:elasticsearch.fs.total.available_in_bytes{${local.dash_os}}"
+        },
+      ]]
+    },
+    {
+      title = "The latest errors"
+      rows = [[
+        {
+          title  = "Error logs of our services", kind = "stream", w = 12, h = 4
+          search = "service:argus-* status:error ${local.e}"
         },
       ]]
     },
   ]
-
-  # Every widget is 3 grid rows tall (the group layout below assumes it).
-  widget_height = 3
-
-  # One widget list per dashboard: overview (this file), app (dashboard_app.tf), platform (dashboard_platform.tf).
-  dashboard_sets = { overview = local.dashboard_groups, app = local.app_dashboard_groups, platform = local.platform_dashboard_groups }
-
-  dashboard_widgets_by = { for dk, groups in local.dashboard_sets : dk => [
-    for gi, g in groups : {
-      definition = {
-        type        = "group"
-        title       = g.title
-        layout_type = "ordered"
-        show_title  = true
-        widgets = flatten([
-          for ri, row in g.rows : [
-            for wi, w in row : {
-              # Each branch is encoded on its own: the two widget shapes differ, and a conditional needs one type.
-              definition = jsondecode(try(w.kind, "timeseries") == "query_value" ? jsonencode({
-                type        = "query_value"
-                title       = w.title
-                precision   = 2
-                autoscale   = true
-                custom_unit = try(w.unit, null)
-                requests = [{
-                  response_format = "scalar"
-                  queries         = [{ name = "q", data_source = "metrics", query = w.q, aggregator = "sum" }]
-                  formulas        = [{ formula = "q" }]
-                }]
-                }) : jsonencode({
-                type        = "timeseries"
-                title       = w.title
-                show_legend = false
-                requests = [{
-                  response_format = "timeseries"
-                  queries         = [{ name = "q", data_source = "metrics", query = w.q }]
-                  formulas        = [{ formula = "q" }]
-                  display_type    = "line"
-                }]
-              }))
-              layout = {
-                x      = sum(concat([0], [for prev in slice(row, 0, wi) : prev.w]))
-                y      = ri * local.widget_height
-                width  = w.w
-                height = local.widget_height
-              }
-            }
-          ]
-        ])
-      }
-      # A group is as tall as its title bar plus its rows, stacked full width.
-      layout = {
-        x      = 0
-        y      = sum(concat([0], [for above in slice(groups, 0, gi) : 1 + length(above.rows) * 3]))
-        width  = 12
-        height = 1 + length(g.rows) * local.widget_height
-      }
-    }
-  ] }
-}
-
-resource "datadog_dashboard_json" "overview" {
-  count = var.manage_dashboard ? 1 : 0
-
-  dashboard = jsonencode({
-    title       = "Argus · Overview"
-    description = "Edge requests, API latency and errors, relay lag, tap freshness, LLM spend, RDS and OpenSearch."
-    layout_type = "ordered"
-    reflow_type = "fixed"
-    notify_list = []
-    tags        = ["team:argus"]
-    template_variables = [
-      { name = "env", prefix = "env", available_values = [], defaults = [var.env] },
-    ]
-    widgets = local.dashboard_widgets_by.overview
-  })
 }

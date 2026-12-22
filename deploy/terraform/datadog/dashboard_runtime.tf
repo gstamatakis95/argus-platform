@@ -1,0 +1,97 @@
+# "Argus · Runtime": the processes themselves. trace.* comes from the spans of internal/app/datadog, runtime.go.* from
+# dd-trace-go every ten seconds, container.* and kubernetes.* from the Agent on the node. All need an Agent: a process
+# that sends straight to Datadog has none of them.
+
+locals {
+  runtime_scope = "${local.e},service:argus-*"
+
+  runtime_dashboard_groups = [
+    {
+      title = "Requests and SQL as traced", color = "ours"
+      rows = [
+        [
+          {
+            title = "Requests by service", w = 4, display = "bars"
+            q     = "sum:trace.http.request.hits{${local.runtime_scope}} by {service}.as_count()"
+          },
+          {
+            title = "Failed requests by route", w = 4, display = "bars"
+            q     = "sum:trace.http.request.errors{${local.runtime_scope}} by {resource_name}.as_count()"
+          },
+          {
+            title = "Slowest routes, slowest 5% (s)", kind = "toplist", w = 4
+            q     = "p95:trace.http.request{${local.runtime_scope}} by {resource_name}"
+          },
+        ],
+        [
+          {
+            title = "SQL statements by service", w = 4, display = "bars"
+            q     = "sum:trace.postgres.query.hits{${local.runtime_scope}} by {service}.as_count()"
+          },
+          {
+            title = "SQL time, slowest 5% (s)", w = 4
+            q     = "p95:trace.postgres.query{${local.runtime_scope}} by {service}"
+          },
+          {
+            title = "Failed SQL", w = 4, display = "bars"
+            q     = "sum:trace.postgres.query.errors{${local.runtime_scope}} by {service}.as_count()"
+          },
+        ],
+      ]
+    },
+    {
+      title = "The Go runtime", color = "ours"
+      rows = [
+        [
+          { title = "Goroutines", w = 4
+            q     = "max:runtime.go.num_goroutine{${local.runtime_scope}} by {service}"
+            crit  = var.goroutines_critical
+          },
+          {
+            title = "Heap in use (bytes)", w = 4
+            q     = "max:runtime.go.mem_stats.heap_inuse{${local.runtime_scope}} by {service}"
+          },
+          {
+            title = "Memory taken from the system (bytes)", w = 4
+            q     = "max:runtime.go.mem_stats.sys{${local.runtime_scope}} by {service}"
+          },
+        ],
+        [
+          { title = "Longest pause for garbage collection (ns)", w = 6
+            q     = "max:runtime.go.gc_stats.pause_quantiles.max{${local.runtime_scope}} by {service}"
+          },
+          { title = "Share of CPU spent on garbage collection", w = 6
+            q     = "max:runtime.go.mem_stats.gc_cpu_fraction{${local.runtime_scope}} by {service}"
+          },
+        ],
+      ]
+    },
+    {
+      title = "Containers", color = "ours"
+      rows = [[
+        { title = "CPU (nanocores)", q = "avg:container.cpu.usage{${local.runtime_scope}} by {service}", w = 4 },
+        { title = "Memory (bytes)", q = "max:container.memory.usage{${local.runtime_scope}} by {service}", w = 4 },
+        { title = "Restarts", q = "max:kubernetes.containers.restarts{${local.runtime_scope}} by {service}", w = 4 },
+      ]]
+    },
+    {
+      title = "Logs"
+      rows = [
+        [
+          { title  = "Log lines by service", w = 6, display = "bars"
+            events = { source = "logs", search = "service:argus-* ${local.e}", by = ["service"] }
+          },
+          { title  = "Errors and warnings", w = 6, display = "bars"
+            events = { source = "logs", search = "service:argus-* status:(error OR warn) ${local.e}", by = ["service", "status"] }
+          },
+        ],
+        [
+          {
+            title  = "Latest errors", kind = "stream", w = 12, h = 4
+            search = "service:argus-* status:error ${local.e}"
+          },
+        ],
+      ]
+    },
+  ]
+}

@@ -6,6 +6,7 @@ import { passThrough, proxyRead } from "./gateway/proxy.ts";
 import { clientIp, isReadMethod, jsonResponse, readJsonBody } from "./http.ts";
 import { enforceRateLimit } from "./limits.ts";
 import { createLogger, errorFields } from "./log.ts";
+import { countRateLimited, gaugeTapAge } from "./metrics.ts";
 import { requestIdOf, startOrContinueTrace } from "./trace.ts";
 
 export { PageDebouncer } from "./tap/page.ts";
@@ -60,6 +61,13 @@ async function internal(request: Request, env: Env, path: string): Promise<Respo
 	throw new EdgeError(404, "not_found", "no such route");
 }
 
+/** The kind of route a request is for, as metrics name it: a closed set, never the path. */
+function routeKind(request: Request, path: string): string {
+	if (isAccessPath(path)) return "access";
+	if (path === "/mcp" || path.startsWith("/mcp/")) return "mcp";
+	return isReadMethod(request.method) ? "proxy" : "write";
+}
+
 export async function handle(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
 	const started = Date.now();
 	const url = new URL(request.url);
@@ -77,7 +85,13 @@ export async function handle(request: Request, env: Env, ctx: ExecutionContext):
 			route = "internal";
 			response = await internal(request, env, path);
 		} else {
-			await enforceRateLimit(env, clientIp(request), log);
+			try {
+				await enforceRateLimit(env, clientIp(request), log);
+			} catch (error) {
+				const sent = countRateLimited(env, routeKind(request, path), log);
+				if (sent !== null) ctx.waitUntil(sent);
+				throw error;
+			}
 			const pc = { requestId, trace, log, waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p) };
 			if (isAccessPath(path)) {
 				route = "access";
@@ -113,9 +127,14 @@ export async function handle(request: Request, env: Env, ctx: ExecutionContext):
 export default {
 	fetch: handle,
 
-	/** Cron: make sure the tap's alarm chain is alive. */
+	/** Cron: make sure the tap's alarm chain is alive, and report how fresh the stream is. */
 	async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-		ctx.waitUntil(tapStub(env).ensureRunning());
+		const tap = tapStub(env);
+		ctx.waitUntil(tap.ensureRunning());
+		if (env.DD_API_KEY) {
+			const log = createLogger({ component: "metrics" });
+			ctx.waitUntil(tap.status().then((s) => gaugeTapAge(env, s.running ? s.seconds_since_last_event : null, log)));
+		}
 		if (!isLocal(env) && !env.WIKI_CONTACT) {
 			createLogger({ component: "tap" }).error("tap.misconfigured", { missing: "WIKI_CONTACT" });
 		}

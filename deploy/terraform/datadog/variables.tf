@@ -67,7 +67,7 @@ variable "aws_cspm" {
 }
 
 variable "cloudflare_integration_token" {
-  description = "Read-only Cloudflare token for the Datadog Cloudflare integration (TF_VAR_; null: no integration)."
+  description = "Read-only Cloudflare token for the Datadog Cloudflare integration (TF_VAR_, null: no integration)."
   type        = string
   default     = null
   sensitive   = true
@@ -80,7 +80,7 @@ variable "cloudflare_integration_name" {
 }
 
 variable "cloudflare_integration_resources" {
-  description = "Cloudflare resources the integration collects (worker; add web and dns once there is a zone)."
+  description = "Cloudflare resources the integration collects (worker, add web and dns once there is a zone)."
   type        = list(string)
   default     = ["worker"]
 }
@@ -110,13 +110,13 @@ variable "monitors_skip" {
 }
 
 variable "manage_slos" {
-  description = "Create the API availability SLO."
+  description = "Create the SLOs and their burn rate alerts."
   type        = bool
   default     = true
 }
 
 variable "manage_dashboard" {
-  description = "Create the dashboard Argus · Overview."
+  description = "Create the dashboards."
   type        = bool
   default     = true
 }
@@ -128,7 +128,7 @@ variable "manage_log_pipeline" {
 }
 
 variable "notify" {
-  description = "Notification handles appended to monitor messages (tfvars or TF_VAR_notify; never committed)."
+  description = "Notification handles appended to monitor messages (tfvars or TF_VAR_notify, never committed)."
   type        = string
   default     = ""
 }
@@ -223,18 +223,6 @@ variable "rds_free_storage_warning_bytes" {
   default     = 5368709120
 }
 
-variable "slo_availability_target" {
-  description = "API availability SLO target, in percent."
-  type        = number
-  default     = 99.5
-}
-
-variable "slo_availability_warning" {
-  description = "API availability SLO warning, in percent."
-  type        = number
-  default     = 99.8
-}
-
 variable "synthetics_health_url" {
   description = "URL of the API health check, e.g. https://<worker>.<subdomain>.workers.dev/health (null: no test)."
   type        = string
@@ -257,4 +245,112 @@ variable "review_backlog_critical" {
   description = "Open review items that alert."
   type        = number
   default     = 500
+}
+
+variable "live" {
+  description = "Set to true once the services run in the cloud: then a service that goes silent alerts."
+  type        = bool
+  default     = false
+}
+
+variable "llm_error_rate_critical" {
+  description = "Share of model calls that fail before it alerts (0.2 = 20 %)."
+  type        = number
+  default     = 0.2
+}
+
+variable "llm_error_rate_warning" {
+  description = "Share of model calls that fail before it warns."
+  type        = number
+  default     = 0.05
+}
+
+variable "llm_p95_critical_s" {
+  description = "Time of the slowest 5 % of model calls that alerts, in seconds."
+  type        = number
+  default     = 120
+}
+
+variable "tenant_daily_budget_usd" {
+  description = "Model spend of one tenant over 24 hours that alerts, in USD."
+  type        = number
+  default     = 2
+}
+
+variable "search_p95_critical_s" {
+  description = "Time of the slowest 5 % of searches that alerts, in seconds."
+  type        = number
+  default     = 2
+}
+
+variable "job_failure_critical" {
+  description = "Failed jobs in an hour that alert."
+  type        = number
+  default     = 5
+}
+
+variable "access_outbox_age_critical_s" {
+  description = "Age of a policy change not yet copied to Verified Permissions that alerts, in seconds."
+  type        = number
+  default     = 300
+}
+
+variable "refused_sign_ins_critical" {
+  description = "Refused sign-in checks in 15 minutes that alert."
+  type        = number
+  default     = 100
+}
+
+variable "rate_limited_critical" {
+  description = "Requests refused at the edge in 15 minutes that alert."
+  type        = number
+  default     = 500
+}
+
+variable "edge_errors_critical" {
+  description = "Failed requests of the edge Worker in 15 minutes that alert."
+  type        = number
+  default     = 20
+}
+
+variable "rds_cpu_critical" {
+  description = "RDS CPU that alerts, in percent."
+  type        = number
+  default     = 85
+}
+
+variable "rds_connections_critical" {
+  description = "Share of Postgres connections in use that alerts (0.8 = 80 %)."
+  type        = number
+  default     = 0.8
+}
+
+variable "opensearch_heap_critical" {
+  description = "OpenSearch Java memory in use that alerts, in percent."
+  type        = number
+  default     = 85
+}
+
+variable "opensearch_free_disk_critical_bytes" {
+  description = "OpenSearch free disk that alerts, in bytes."
+  type        = number
+  default     = 2147483648
+}
+
+variable "container_restarts_critical" {
+  description = "Container restarts in 30 minutes that alert."
+  type        = number
+  default     = 3
+}
+
+variable "goroutines_critical" {
+  description = "Goroutines in one process that alert (a leak)."
+  type        = number
+  default     = 5000
+}
+
+variable "error_logs_critical" {
+  description = "Error log lines in 15 minutes that alert."
+  type        = number
+  default     = 50
 }
