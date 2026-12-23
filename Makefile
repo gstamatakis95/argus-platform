@@ -111,6 +111,7 @@ docs: ## The diagrams are current and the writing is plain
 check: generated lint-go docs edge ## The short check, a few minutes with Go, Node and pnpm: what GitHub runs on a pull request
 	tools/check-action-pins.sh
 	$(UNIT) ./...
+	@[ -n "$${ARGUS_TEST_DATABASE_URL:-}" ] || echo "Skipped: the tests that need Postgres, OpenSearch or S3. 'make race' runs them, before every merge."
 
 full: check lint ## Everything, before a merge: check, then real services, the browsers and the stack on kind (needs Docker, psql, Playwright)
 	$(MAKE) race

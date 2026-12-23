@@ -29,6 +29,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   redirect:
+    name: redirect
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10

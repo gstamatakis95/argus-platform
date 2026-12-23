@@ -57,6 +57,13 @@ data "aws_iam_policy_document" "plan_extra" {
     actions   = ["s3:GetObject", "s3:ListBucket", "s3:GetBucketVersioning"]
     resources = [aws_s3_bucket.state.arn, "${aws_s3_bucket.state.arn}/*"]
   }
+  # What people uploaded. ReadOnlyAccess would let this role read it.
+  statement {
+    sid       = "NoUploads"
+    effect    = "Deny"
+    actions   = ["s3:GetObject", "s3:GetObjectVersion"]
+    resources = ["arn:${local.partition}:s3:::argus-*-uploads-*/*"]
+  }
   statement {
     sid    = "NoSecretValues"
     effect = "Deny"

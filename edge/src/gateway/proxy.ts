@@ -1,9 +1,8 @@
 import { bearerToken, safeEqual } from "../auth.ts";
-import { type Env, intVar } from "../env.ts";
+import type { Env } from "../env.ts";
 import { EdgeError } from "../errors.ts";
 import { errorFields, type Logger } from "../log.ts";
 import { type TraceContext, traceHeaders } from "../trace.ts";
-import { IMMUTABLE_CACHE_CONTROL, isCacheableResponse, pastReadCacheKey, sha256Hex } from "./cache.ts";
 
 /** Hop-by-hop headers (RFC 9110 section 7.6.1) never forwarded. */
 const HOP_BY_HOP = ["connection", "keep-alive", "proxy-connection", "transfer-encoding", "te", "trailer", "upgrade"];
@@ -15,7 +14,6 @@ export interface ProxyContext {
 	requestId: string;
 	trace: TraceContext;
 	log: Logger;
-	waitUntil(promise: Promise<unknown>): void;
 }
 
 /** The origin URL of a request: ORIGIN_URL's base path joined with the request path, query kept. */
@@ -81,40 +79,18 @@ export async function sendTo(
 	}
 }
 
-export function withEdgeHeaders(response: Response, pc: ProxyContext, cache?: "HIT" | "MISS"): Response {
+export function withEdgeHeaders(response: Response, pc: ProxyContext): Response {
 	const out = new Response(response.body, response);
 	out.headers.set("x-request-id", pc.requestId);
 	out.headers.set("x-trace-id", pc.trace.traceId);
-	if (cache) out.headers.set("x-edge-cache", cache);
 	return out;
 }
 
-/** Proxies a request unchanged (streaming both ways): /mcp and writes. */
+/**
+ * Proxies a request unchanged, streaming both ways. No answer is kept at the edge, not even one about the past: what a
+ * caller may read depends on who they are, the workspace and the namespace, and a source deleted later takes its past
+ * with it.
+ */
 export async function passThrough(request: Request, env: Env, pc: ProxyContext): Promise<Response> {
 	return withEdgeHeaders(await sendToOrigin(request, env, pc), pc);
-}
-
-/** Proxies a read, serving and filling the edge cache when it is an immutable past read. */
-export async function proxyRead(request: Request, env: Env, pc: ProxyContext, cache: Cache | null): Promise<Response> {
-	const auth = request.headers.get("authorization");
-	const key =
-		cache === null
-			? null
-			: pastReadCacheKey(
-					request.method,
-					new URL(request.url),
-					Date.now(),
-					intVar(env.PAST_READ_MARGIN_SECONDS, 60, 0),
-					auth ? await sha256Hex(auth) : null,
-					request.headers.has("range"),
-				);
-	if (key === null || cache === null) return passThrough(request, env, pc);
-	const hit = await cache.match(key);
-	if (hit) return withEdgeHeaders(hit, pc, "HIT");
-	const response = await sendToOrigin(request, env, pc);
-	if (!isCacheableResponse(response)) return withEdgeHeaders(response, pc, "MISS");
-	const stored = new Response(response.body, response);
-	stored.headers.set("cache-control", IMMUTABLE_CACHE_CONTROL);
-	pc.waitUntil(cache.put(key, stored.clone()));
-	return withEdgeHeaders(stored, pc, "MISS");
 }

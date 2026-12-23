@@ -92,11 +92,26 @@ func (w *Worker) queueWorker() jobs.Worker {
 		delete(h, server.ReadJob)
 	}
 	return jobs.Worker{Handlers: h, Concurrency: w.Cfg.JobsBatch, TenantCap: w.Cfg.JobsTenantCap,
-		Lease: w.Cfg.JobsLease, OnFinish: finished}
+		Lease: w.Cfg.JobsLease, OnFinish: w.finished}
 }
 
-// finished reports how a job ended.
-func finished(j jobs.Job, outcome string, took time.Duration) {
+// drop deletes the file of an upload that was read. Its text is in the knowledge base by then, and whoever deletes the
+// source there must not leave the original behind. The file of a job that was given up stays for another try, until the
+// bucket's own rule deletes it.
+func (w *Worker) drop(j jobs.Job, outcome string) {
+	if w.Bucket == nil || j.Kind != uploads.Kind || j.BlobKey == "" || outcome != "done" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := w.Bucket.Delete(ctx, j.BlobKey); err != nil {
+		slog.Error("the file of an upload was not deleted", "job", j.ID, "err", err)
+	}
+}
+
+// finished reports how a job ended and deletes the file of one that is done.
+func (w *Worker) finished(j jobs.Job, outcome string, took time.Duration) {
+	w.drop(j, outcome)
 	telemetry.Count("argus.jobs.finished", 1, map[string]string{"kind": j.Kind, "outcome": outcome})
 	telemetry.Histogram("argus.jobs.duration", took.Seconds(), map[string]string{"kind": j.Kind})
 	slog.Info("job finished", "job", j.ID, "kind", j.Kind, "outcome", outcome, "attempt", j.Attempts,

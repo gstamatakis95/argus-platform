@@ -4,8 +4,8 @@ One Cloudflare Worker (TypeScript, wrangler 4) with three jobs. Where it sits in
 
 1. **Gateway.** Serves the workbench UI from Workers static assets (after the login, `run_worker_first`) and proxies everything else to the origin,
    checking the Cloudflare Access login of every request (`src/login.ts`),
-   adding a request id, W3C and Datadog trace headers, bearer auth on machine writes, a per-IP rate limit, the edge
-   signature `x-argus-edge-auth`, and an edge cache for immutable past reads (`tx_at`/`as_of` in the past).
+   adding a request id, W3C and Datadog trace headers, bearer auth on machine writes, a per-IP rate limit and the edge
+   signature `x-argus-edge-auth`.
 2. **Wikipedia tap.** A Durable Object holds the EventStreams SSE connection, filters it to a tracked set of pages
    and Wikidata items, archives accepted events to R2 and hands them to a per-page debouncer.
 3. **Per-page debounce.** One Durable Object per page coalesces a burst of edits into one `SourceEvent`, files it
@@ -54,7 +54,7 @@ answers 503. The column *Auth* says what is needed on top of that.
 | any | `/mcp`, `/mcp/*` | pass-through to the origin, body and response streamed unchanged, never cached | API token |
 | any | `/access/*`, `/argus.access.v1.AccessService/*` | pass-through to the access service (`ACCESS_URL`, docs/access.md): the access screens and their Connect/gRPC API, 404 while `ACCESS_URL` is unset | the person's sign-in token, checked by the access service |
 | any | `/stub-idp/*` | pass-through to the access service's stub sign-in issuer, env `local` only (404 elsewhere) | none (local only) |
-| GET, HEAD | anything else | proxied. Cached at the edge when `tx_at`/`as_of` is past (see below) | none at the edge |
+| GET, HEAD | anything else | proxied, never cached | none at the edge |
 | other | anything else | proxied | a signed-in person on our own pages (`Origin` is the edge itself), or the API token |
 
 *API token* = `Authorization: Bearer <EDGE_API_TOKEN>`, off in env `local` while the secret is unset, 503 elsewhere
@@ -64,11 +64,8 @@ while it is unset. *Shared secret* = `x-argus-edge-auth: <ORIGIN_SHARED_SECRET>`
 `x-argus-edge-caller: machine`, so that the app lets it name whom it acts for when `ARGUS_REQUIRE_SIGN_IN` is on
 ([access](../docs/access.md#whose-name-a-request-carries)). The edge removes that header from every other request.
 
-**Past-read cache.** A GET whose `tx_at` (or `as_of`) parses as an ISO date or instant at least
-`PAST_READ_MARGIN_SECONDS` (60) in the past is stored with the Cache API for a year (`x-edge-cache: HIT|MISS`).
-The key is the URL with sorted parameters plus a hash prefix of the caller's `Authorization`. Not cached: `valid_at`
-alone, `Range`, `/ui/team/*`, `/health*`, `/mcp`, non-200 answers, `set-cookie`, `no-store`/`private`. The Cache API
-does nothing on `*.workers.dev`. It needs a custom domain.
+**No cache.** The edge keeps no answer, not even one about the past. What a caller may read depends on who they are, the
+workspace and the namespace, and a source that is deleted takes its past with it.
 
 ## Durable Objects
 
@@ -110,7 +107,7 @@ origin stores it as the job's payload, deduplicated by `event_id`. A `raw` that 
 ## Configuration
 
 Vars (wrangler.jsonc): `EDGE_ENV`, `ORIGIN_URL`, `ACCESS_URL` (the access service, local default `http://127.0.0.1:8790`, `make access`), `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` (the login), `WIKI_STREAM_URL`, `WIKI_USER_AGENT`, `DEBOUNCE_SECONDS`,
-`TAP_INCLUDE_BOTS`, `TAP_AUTOSTART`, `TAP_SESSION_SECONDS`, `RATE_LIMIT_PER_MINUTE`, `PAST_READ_MARGIN_SECONDS`.
+`TAP_INCLUDE_BOTS`, `TAP_AUTOSTART`, `TAP_SESSION_SECONDS`, `RATE_LIMIT_PER_MINUTE`.
 Secrets: `EDGE_API_TOKEN`, `ORIGIN_SHARED_SECRET`, `WIKI_CONTACT`, `DD_API_KEY`. Bindings: `ASSETS`,
 `TAP`, `PAGE`, `RAW` (R2), `RL` (rate limiting), and optionally
 `ORIGIN` and `ACCESS` (a Workers VPC service to the Tunnel, then `ORIGIN_URL` and `ACCESS_URL` only supply the path base

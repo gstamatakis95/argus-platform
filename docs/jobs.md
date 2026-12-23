@@ -11,6 +11,7 @@ Work that takes time, such as reading a file, is a **job**: one row in a Postgre
 2. The browser sends the file to S3.
 3. The browser says it is done. The API checks that the file is there and is the one that was announced. The job becomes `ready`.
 4. A worker takes the job, reads the file and extracts the facts. It notices the job within about a second.
+5. When the job is done, the worker deletes the file from S3. Its text is in the knowledge base by then, and deleting the source there leaves nothing behind. S3 deletes any other upload after 30 days.
 
 An idle worker asks the table once a second whether anything is due. That is one indexed read, and it takes no lock.
 
