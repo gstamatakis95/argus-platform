@@ -9,7 +9,7 @@ There is one environment, `dev`.
 <picture><source media="(max-width: 1199px)" srcset="diagrams/stacks-phone.svg">
 <img src="diagrams/stacks.svg" alt="The Terraform stacks, in the order they are applied"></picture>
 
-`org`, `bootstrap` and `datadog` are applied. The other two have been checked offline only. The [step by step list](../deploy/terraform/README.md) says what to do once by hand.
+All five are applied, and `dev` runs since 23 December 2026. The [step by step list](../deploy/terraform/README.md) says what to do once by hand.
 
 ## A deploy
 
@@ -20,7 +20,7 @@ The workflow [`deploy`](../.github/workflows/deploy.yml) puts one commit of `mai
 
 Our machine is not reachable from outside, so the workflow hands it the install script through AWS Systems Manager. The machine then fetches the programs from our private registry and the secrets from AWS Secrets Manager. The secrets never pass through the workflow's log.
 
-When GitHub Actions is not available, the owner can run the same steps from their own machine with [from-machine.sh](../deploy/aws/from-machine.sh). It deploys only a clean copy of the latest `main`, uses the same Terraform state, and reads its credentials from 1Password. Do not run it while a workflow is running.
+When GitHub Actions is not available, the owner can run the same steps from their own machine with [from-machine.sh](../deploy/aws/from-machine.sh). It deploys only a clean copy of the latest `main`, uses the same Terraform state, and reads its credentials from 1Password. Do not run it while a workflow is running. It needs Node.js 22.19 or later, and someone at the machine: 1Password asks for approval and waits one minute.
 
 ```sh
 aws sso login --profile argus-dev
@@ -93,6 +93,6 @@ The management account runs nothing, so a mistake in the running system cannot r
 | Cloudflare | $6 |
 | **Total** | **about $175** |
 
-These are list prices from 22 December 2026, before tax, without the models and Datadog. The AWS part is about $170, so the budget alert is meant to be $200 and first warns at 80% of it. It stays at $150 until the owner applies `bootstrap` again.
+These are list prices from 22 December 2026, before tax, without the models and Datadog. The AWS part is about $170, so the budget alert is set to $200 and first warns at 80% of it.
 
 About $65 of this can be saved. `opensearch_instance_type = "t3.small.search"` has half the memory and costs half. `enable_interface_endpoints = false` drops the private links, and our machine then reaches the same services over its own connection.

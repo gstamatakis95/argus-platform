@@ -76,5 +76,5 @@ encrypted state bucket, and runtime secrets are put into Secrets Manager outside
 
 ## Not verified
 
-`org`, `bootstrap` and `datadog` are applied. `aws` and `cloudflare` have never been planned or applied against a real account: `terraform init -backend=false`, `validate`, `fmt` and `tflint` (with the AWS ruleset 0.50.0) pass. Things that only an apply can prove are listed in each
-stack's README.
+All five stacks are applied (23 December 2026, `aws` and `cloudflare` from the owner's machine). What is still unproven
+is listed in each stack's README.
