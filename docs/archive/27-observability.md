@@ -1,6 +1,6 @@
 # 27. Observability: opt-in, and exhaustive when it is on
 
-The Datadog integration has to be **opt-in**, so nobody who does not use Datadog is blocked, and **exhaustive** when it is on: many metrics, traces, LLM Observability, logs, at least one dashboard, and every AWS and Cloudflare integration that costs nothing on AWS or Cloudflare. Then, when the repository split into an open-source core and the platform: the platform has **all of it on by default**, while core alone stays off. This doc is how that is built. Hosting context: [24](24-core-and-platform.md) section 6c, configuration: [configuration.md](../configuration.md#telemetry-opt-in-both-packages).
+The Datadog integration has to be **opt-in**, so nobody who does not use Datadog is blocked, and **exhaustive** when it is on: many metrics, traces, LLM Observability, logs, at least one dashboard, and every AWS and Cloudflare integration that costs nothing on AWS or Cloudflare. Then, when the repository split into an open-source core and the platform: the platform has **all of it on by default**, while core alone stays off. This doc is how that is built. Hosting: [hosting.md](../hosting.md), configuration: [configuration.md](../configuration.md#telemetry-opt-in-both-packages).
 
 ## 1. One port in core, a sink chosen at start
 

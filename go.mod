@@ -116,7 +116,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/sts v1.57.2 // indirect
 	github.com/aws/smithy-go v1.31.2
 	github.com/go-json-experiment/json v1.27.2 // indirect
-	github.com/gstamatakis95/argus-core v0.2.1-0.20261223174146-1974f37ebf64
+	github.com/gstamatakis95/argus-core v0.2.1-0.20261223185015-1ea2484a72aa
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
 	github.com/jackc/puddle/v2 v2.2.3 // indirect
