@@ -34,6 +34,7 @@ concurrency:
 
 jobs:
   deploy:
+    name: deploy
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
@@ -92,6 +93,7 @@ jobs:
         run: deploy/aws/deploy.sh verify
 
   pages:
+    name: pages
     needs: deploy
     if: inputs.publish_pages
     permissions:

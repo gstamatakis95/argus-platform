@@ -3,6 +3,7 @@
 # Analyzer. Applied only from the GitHub environment `dev` (tools/tf.sh refuses elsewhere).
 #
 #   network.tf     VPC, public subnets (the node, no NAT), private subnets (data), VPC endpoints, security groups
+#   default-vpc.tf the VPC AWS puts in every account, unused and closed
 #   database.tf    RDS for PostgreSQL 17 with the Datadog DBM parameter group
 #   search.tf      OpenSearch Service domain, its snapshot bucket and snapshot role
 #   node.tf        the k3s node (EC2 t4g.medium), its instance role and user data
@@ -10,7 +11,7 @@
 #   verified_permissions.tf  the access policy store and its Cedar schema (docs/access.md)
 #   registry.tf    the private image registry (ECR) for the two service images and the Helm chart
 #   secrets.tf     Secrets Manager entries, created empty: the deploy workflow and the owner put the values
-#   audit.tf       CloudTrail, IAM Access Analyzer, default EBS encryption
+#   audit.tf       CloudTrail, IAM Access Analyzer, safe defaults for the account
 
 provider "aws" {
   region = var.aws_region

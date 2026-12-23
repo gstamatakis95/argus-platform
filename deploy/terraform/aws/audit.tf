@@ -1,8 +1,35 @@
 # Guard rails (docs/hosting.md): CloudTrail for every region's management events, IAM Access Analyzer
-# for resources shared outside the account, and EBS encryption by default for every new volume of the region.
+# for resources shared outside the account, and safe defaults for whatever is made in this account later: encrypted
+# volumes, no public buckets, snapshots or images, and instance metadata only with a session token.
 
 resource "aws_ebs_encryption_by_default" "on" {
   enabled = true
+}
+
+# No bucket of this account can become public, whatever its own settings say.
+resource "aws_s3_account_public_access_block" "account" {
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_ebs_snapshot_block_public_access" "on" {
+  state = "block-all-sharing"
+}
+
+resource "aws_ec2_image_block_public_access" "on" {
+  state = "block-new-sharing"
+}
+
+resource "aws_ec2_serial_console_access" "off" {
+  enabled = false
+}
+
+# For instances that do not set it themselves, as the k3s node does (node.tf).
+resource "aws_ec2_instance_metadata_defaults" "tokens" {
+  http_tokens                 = "required"
+  http_put_response_hop_limit = 2
 }
 
 resource "aws_accessanalyzer_analyzer" "account" {
@@ -43,6 +70,15 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "trail" {
   }
 }
 
+# An overwritten or deleted log file stays readable as an older version until the lifecycle rule below removes it.
+resource "aws_s3_bucket_versioning" "trail" {
+  bucket = aws_s3_bucket.trail.id
+
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
 resource "aws_s3_bucket_lifecycle_configuration" "trail" {
   bucket = aws_s3_bucket.trail.id
 
@@ -54,7 +90,13 @@ resource "aws_s3_bucket_lifecycle_configuration" "trail" {
     expiration {
       days = var.cloudtrail_retention_days
     }
+
+    noncurrent_version_expiration {
+      noncurrent_days = 30
+    }
   }
+
+  depends_on = [aws_s3_bucket_versioning.trail]
 }
 
 locals {

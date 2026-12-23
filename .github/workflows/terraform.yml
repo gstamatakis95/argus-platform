@@ -128,7 +128,10 @@ jobs:
       - name: Write tfvars
         env:
           TFVARS_PUBLIC: ${{ vars[format('TFVARS_{0}', matrix.stack)] }}
-          TFVARS_PRIVATE: ${{ secrets[format('TFVARS_{0}', matrix.stack)] }}
+          # Named one by one: a computed name would hand the job every secret there is.
+          TFVARS_PRIVATE: >-
+            ${{ matrix.stack == 'aws' && secrets.TFVARS_AWS || matrix.stack == 'cloudflare' && secrets.TFVARS_CLOUDFLARE ||
+            matrix.stack == 'datadog' && secrets.TFVARS_DATADOG || '' }}
         run: |
           umask 077
           printf '%s\n' "$TFVARS_PUBLIC" > "$RUNNER_TEMP/public.tfvars"
@@ -176,7 +179,10 @@ jobs:
       - name: Write tfvars
         env:
           TFVARS_PUBLIC: ${{ vars[format('TFVARS_{0}', inputs.stack)] }}
-          TFVARS_PRIVATE: ${{ secrets[format('TFVARS_{0}', inputs.stack)] }}
+          # Named one by one: a computed name would hand the job every secret there is.
+          TFVARS_PRIVATE: >-
+            ${{ inputs.stack == 'aws' && secrets.TFVARS_AWS || inputs.stack == 'cloudflare' && secrets.TFVARS_CLOUDFLARE ||
+            inputs.stack == 'datadog' && secrets.TFVARS_DATADOG || '' }}
         run: |
           umask 077
           printf '%s\n' "$TFVARS_PUBLIC" > "$RUNNER_TEMP/public.tfvars"
@@ -228,7 +234,10 @@ jobs:
       - name: Write tfvars
         env:
           TFVARS_PUBLIC: ${{ vars[format('TFVARS_{0}', inputs.stack)] }}
-          TFVARS_PRIVATE: ${{ secrets[format('TFVARS_{0}', inputs.stack)] }}
+          # Named one by one: a computed name would hand the job every secret there is.
+          TFVARS_PRIVATE: >-
+            ${{ inputs.stack == 'aws' && secrets.TFVARS_AWS || inputs.stack == 'cloudflare' && secrets.TFVARS_CLOUDFLARE ||
+            inputs.stack == 'datadog' && secrets.TFVARS_DATADOG || '' }}
         run: |
           umask 077
           printf '%s\n' "$TFVARS_PUBLIC" > "$RUNNER_TEMP/public.tfvars"
