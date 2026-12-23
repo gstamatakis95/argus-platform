@@ -119,21 +119,54 @@ func refuse(w http.ResponseWriter, err error) {
 	}
 }
 
-// View is a job as the API shows it.
-func View(j jobs.Job) map[string]any {
-	out := map[string]any{"id": j.ID, "kind": j.Kind, "state": j.State, "namespace": j.Scope.Namespace,
-		"attempts": j.Attempts, "error": nil, "result": nil, "created_at": j.CreatedAt.UTC().Format(time.RFC3339),
-		"finished_at": nil}
+// jobView is a job as the API shows it. Blob says where the bytes go, for a new upload only.
+type jobView struct {
+	ID         int64           `json:"id"`
+	Kind       string          `json:"kind"`
+	State      jobs.State      `json:"state"`
+	Namespace  string          `json:"namespace"`
+	Attempts   int             `json:"attempts"`
+	Error      *string         `json:"error"`
+	Result     json.RawMessage `json:"result"`
+	CreatedAt  string          `json:"created_at"`
+	FinishedAt *string         `json:"finished_at"`
+	BlobKey    string          `json:"blob_key,omitempty"`
+}
+
+// viewOf shows a job.
+func viewOf(j jobs.Job) jobView {
+	out := jobView{ID: j.ID, Kind: j.Kind, State: j.State, Namespace: j.Scope.Namespace, Attempts: j.Attempts,
+		CreatedAt: j.CreatedAt.UTC().Format(time.RFC3339)}
 	if j.LastError != "" {
-		out["error"] = j.LastError
+		out.Error = &j.LastError
 	}
 	if len(j.Result) > 0 {
-		out["result"] = j.Result
+		out.Result = j.Result
 	}
 	if !j.FinishedAt.IsZero() {
-		out["finished_at"] = j.FinishedAt.UTC().Format(time.RFC3339)
+		at := j.FinishedAt.UTC().Format(time.RFC3339)
+		out.FinishedAt = &at
 	}
 	return out
+}
+
+// jobReply answers with a job. Created is set for an event, false when it was filed before.
+type jobReply struct {
+	Job     jobView `json:"job"`
+	Created *bool   `json:"created,omitempty"`
+}
+
+// started answers a new upload: its job, and the form that takes the file.
+type started struct {
+	Job    jobView `json:"job"`
+	Upload form    `json:"upload"`
+}
+
+// form is where a browser posts the file, with which fields and for how many seconds.
+type form struct {
+	URL       string            `json:"url"`
+	Fields    map[string]string `json:"fields"`
+	ExpiresIn int               `json:"expires_in"`
 }
 
 // ask is the body of a new upload.
@@ -213,10 +246,10 @@ func (u *Uploads) presign(r *http.Request) (int, any, error) {
 	if err != nil {
 		return 0, nil, err
 	}
-	view := View(j)
-	view["blob_key"] = key
-	return http.StatusCreated, map[string]any{"job": view, "upload": map[string]any{"url": post.URL,
-		"fields": post.Fields, "expires_in": int(u.Cfg.UploadTTL.Seconds())}}, nil
+	view := viewOf(j)
+	view.BlobKey = key
+	return http.StatusCreated, started{Job: view, Upload: form{URL: post.URL, Fields: post.Fields,
+		ExpiresIn: int(u.Cfg.UploadTTL.Seconds())}}, nil
 }
 
 // find reads the job a path names, once the caller may do action in the job's own namespace.
@@ -239,7 +272,7 @@ func (u *Uploads) find(r *http.Request, action string) (jobs.Job, error) {
 // job shows a job.
 func (u *Uploads) job(r *http.Request) (int, any, error) {
 	j, err := u.find(r, access.OntologyRead)
-	return http.StatusOK, map[string]any{"job": View(j)}, err
+	return http.StatusOK, jobReply{Job: viewOf(j)}, err
 }
 
 // complete checks an uploaded object and queues its job. Completing twice is fine.
@@ -263,7 +296,7 @@ func (u *Uploads) complete(r *http.Request) (int, any, error) {
 		}
 		completed("ok")
 	}
-	return http.StatusAccepted, map[string]any{"job": View(j)}, nil
+	return http.StatusAccepted, jobReply{Job: viewOf(j)}, nil
 }
 
 // completed counts a completion.
@@ -327,5 +360,5 @@ func (u *Uploads) event(r *http.Request) (int, any, error) {
 	id := []rune(ev.EventID)
 	j, created, err := u.Queue.Enqueue(r.Context(), s, jobs.Job{Kind: ev.Source, State: jobs.Ready, Payload: raw,
 		DedupeKey: string(id[:min(len(id), 200)]), MaxAttempts: u.Cfg.JobsAttempts})
-	return http.StatusAccepted, map[string]any{"job": View(j), "created": created}, err
+	return http.StatusAccepted, jobReply{Job: viewOf(j), Created: &created}, err
 }

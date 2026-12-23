@@ -70,8 +70,8 @@ func agentRoute(path string) bool {
 	return path == "/mcp" || strings.HasPrefix(path, "/mcp/")
 }
 
-// ActionFor is the right a request needs.
-func ActionFor(r *http.Request) string {
+// actionFor is the right a request needs.
+func actionFor(r *http.Request) string {
 	_, pattern := table.Handler(r)
 	if action, ok := needs[pattern]; ok {
 		return action

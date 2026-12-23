@@ -78,8 +78,8 @@ func Workspace(t *testing.T, db store.Store, tenant string) {
 	})
 }
 
-// Run checks an adapter that open gives empty.
-func Run(t *testing.T, open func(t *testing.T) store.Store) {
+// run checks an adapter that open gives empty.
+func run(t *testing.T, open func(t *testing.T) store.Store) {
 	for name, fn := range map[string]func(*testing.T, store.Store){"undo": undo, "rules": rules, "teams": teams,
 		"wall": wall, "grants": grants, "invites": invites, "audit": audit, "outbox": outbox} {
 		t.Run(name, func(t *testing.T) { fn(t, open(t)) })

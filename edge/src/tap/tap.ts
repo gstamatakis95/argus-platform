@@ -31,17 +31,16 @@ const CURSOR_EVERY_MS = 5_000;
 const IDLE_RECHECK_MS = 300_000;
 const MAX_TRACKED = 50_000;
 
-export interface SessionResult {
+interface SessionResult {
 	progressed: boolean;
 	frames: number;
 	accepted: number;
 	ended: "eof" | "deadline" | "error" | "http_error" | "stopped" | "idle";
 }
 
-export type SetPagesResult =
-	{ ok: true; tracked: number; wikipedia: number; wikidata: number } | { ok: false; error: string };
+type SetPagesResult = { ok: true; tracked: number; wikipedia: number; wikidata: number } | { ok: false; error: string };
 
-export interface TapStatus {
+interface TapStatus {
 	running: boolean;
 	connected: boolean;
 	stream_url: string;

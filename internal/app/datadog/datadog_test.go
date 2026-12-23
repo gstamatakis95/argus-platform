@@ -216,7 +216,7 @@ func TestLogLineCarriesServiceAndTrace(t *testing.T) {
 func TestSpans(t *testing.T) {
 	mt := mocktracer.Start()
 	defer mt.Stop()
-	k := &Sink{s: settings{tracing: true}}
+	k := &sink{s: settings{tracing: true}}
 	telemetry.Use(k)
 	defer telemetry.Use(telemetry.Null{})
 	_, end := telemetry.Span(context.Background(), "postgres.query", "SELECT 1", nil)

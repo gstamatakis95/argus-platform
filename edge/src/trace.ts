@@ -22,9 +22,7 @@ const TRACEPARENT_RE = /^([0-9a-f]{2})-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2
 const ZERO_TRACE = "0".repeat(32);
 const ZERO_SPAN = "0".repeat(16);
 
-export function parseTraceparent(
-	header: string | null | undefined,
-): Omit<TraceContext, "tracestate" | "continued"> | null {
+function parseTraceparent(header: string | null | undefined): Omit<TraceContext, "tracestate" | "continued"> | null {
 	if (!header) return null;
 	const match = TRACEPARENT_RE.exec(header.trim());
 	if (!match) return null;
@@ -36,7 +34,7 @@ export function parseTraceparent(
 	return { traceId, parentSpanId, flags };
 }
 
-export function formatTraceparent(trace: Pick<TraceContext, "traceId" | "parentSpanId" | "flags">): string {
+function formatTraceparent(trace: Pick<TraceContext, "traceId" | "parentSpanId" | "flags">): string {
 	return `00-${trace.traceId}-${trace.parentSpanId}-${trace.flags}`;
 }
 
@@ -67,7 +65,7 @@ export function traceHeaders(trace: TraceContext): Record<string, string> {
 	return headers;
 }
 
-export function randomHex(bytes: number): string {
+function randomHex(bytes: number): string {
 	const buf = crypto.getRandomValues(new Uint8Array(bytes));
 	let out = "";
 	for (const b of buf) out += b.toString(16).padStart(2, "0");

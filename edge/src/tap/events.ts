@@ -16,7 +16,7 @@ import type { SourceKind, TapEvent } from "../source-event.ts";
  * equal to the base sha1, which the page debouncer drops.
  */
 
-export type SkipReason = "invalid" | "canary" | "kind" | "namespace" | "untracked" | "bot";
+type SkipReason = "invalid" | "canary" | "kind" | "namespace" | "untracked" | "bot";
 
 export interface TrackedPage {
 	wiki: string;
@@ -26,12 +26,12 @@ export interface TrackedPage {
 
 export type Lookup = (wiki: string, title: string, pageId: number | null) => TrackedPage | undefined;
 
-export interface FilterOptions {
+interface FilterOptions {
 	includeBots: boolean;
 	lookup: Lookup;
 }
 
-export type Decision = { accept: true; event: TapEvent } | { accept: false; reason: SkipReason };
+type Decision = { accept: true; event: TapEvent } | { accept: false; reason: SkipReason };
 
 type Json = Record<string, unknown>;
 
@@ -59,7 +59,7 @@ export function normalizeTitle(title: string): string {
 	return first.toUpperCase() + t.slice(first.length);
 }
 
-export function sourceOf(wiki: string): "wikipedia" | "wikidata" {
+function sourceOf(wiki: string): "wikipedia" | "wikidata" {
 	return wiki === "wikidatawiki" ? "wikidata" : "wikipedia";
 }
 
@@ -74,7 +74,7 @@ function int(v: unknown): number | null {
 }
 
 /** RFC 3339 UTC without milliseconds. */
-export function isoSeconds(ms: number): string {
+function isoSeconds(ms: number): string {
 	return new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 

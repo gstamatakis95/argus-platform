@@ -11,7 +11,7 @@ const WINDOW_MS = 60_000;
 const MAX_KEYS = 10_000;
 const windows = new Map<string, { start: number; count: number }>();
 
-export function memoryAllow(key: string, limit: number, now = Date.now()): boolean {
+function memoryAllow(key: string, limit: number, now = Date.now()): boolean {
 	const w = windows.get(key);
 	if (w === undefined || now - w.start >= WINDOW_MS) {
 		if (windows.size >= MAX_KEYS) {

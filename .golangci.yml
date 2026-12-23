@@ -1,5 +1,5 @@
 # Lint rules for the Go code. House rules golangci-lint cannot express (a top comment in every file, a doc comment
-# on every function, no comments inside bodies) are checked by tools/gostyle, which CI runs next to this.
+# on every function, no comments inside bodies) are checked by tools/gostyle of argus-core, which CI runs next to this.
 version: "2"
 run:
   timeout: 5m
