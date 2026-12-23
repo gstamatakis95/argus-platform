@@ -38,7 +38,7 @@ var routes = map[string][]string{
 		"POST /changesets/{id}/revert", "POST /curator", "POST /curator/{id}/apply", "POST /knowledge/run",
 		"POST /rules", "DELETE /rules/{id}", "POST /runs/{kind}", "POST /search/reindex", "POST /ui/align/bulk",
 		"POST /ui/align/decide", "POST /ui/align/refresh", "POST /ui/namespaces", "POST /ui/namespaces/clone",
-		"POST /ui/team/proposals/{id}/{action}", "/mcp"},
+		"POST /ui/samples", "DELETE /ui/samples", "POST /ui/team/proposals/{id}/{action}", "/mcp"},
 	access.MembersManage: {"POST /ui/team/members", "PATCH /ui/team/members/{id}", "POST /ui/team/members/{id}/token",
 		"POST /ui/team/owners"},
 	access.SettingsManage: {"PUT /ui/settings", "POST /ui/automations/connections/", "PUT /ui/automations/connections/",
