@@ -93,6 +93,14 @@ data "aws_iam_policy_document" "node" {
     resources = ["${aws_s3_bucket.uploads.arn}/tenants/*"]
   }
 
+  # Without it S3 answers 403 for a file that is not there, and the app could not tell "not sent yet" from "refused".
+  # A condition on the prefix would bring the 403 back, because a read of one file carries no prefix.
+  statement {
+    sid       = "UploadsTellWhatIsMissing"
+    actions   = ["s3:ListBucket"]
+    resources = [aws_s3_bucket.uploads.arn]
+  }
+
   statement {
     sid = "AccessDecisionsAndGrants"
     actions = [

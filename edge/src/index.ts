@@ -2,7 +2,7 @@ import { requireApiToken, requireInternal } from "./auth.ts";
 import { boolVar, type Env, isLocal } from "./env.ts";
 import { EdgeError, toEdgeError } from "./errors.ts";
 import { isAccessPath, proxyAccess } from "./gateway/access.ts";
-import { passThrough, proxyRead } from "./gateway/proxy.ts";
+import { passThrough } from "./gateway/proxy.ts";
 import { clientIp, isReadMethod, jsonResponse, readJsonBody } from "./http.ts";
 import { enforceRateLimit } from "./limits.ts";
 import { createLogger, errorFields } from "./log.ts";
@@ -24,7 +24,7 @@ export { WikiTap } from "./tap/tap.ts";
  *   *    /mcp, /mcp/*                     pass-through to origin, streaming API token
  *   *    /access/*, /argus.access.v1.AccessService/*   pass-through to ACCESS_URL  the person's sign-in token
  *   *    /stub-idp/*                      pass-through to ACCESS_URL (env local only, the stub sign-in issuer)
- *   GET  everything else                  proxied; immutable past reads cached
+ *   GET  everything else                  proxied                           none at the edge
  *   *    everything else (writes)         proxied                           API token, or a person from the app's pages
  *
  * Outside env local everything but /healthz also needs a valid Cloudflare Access login (login.ts).
@@ -106,7 +106,7 @@ export async function handle(request: Request, env: Env, ctx: ExecutionContext):
 				if (sent !== null) ctx.waitUntil(sent);
 				throw error;
 			}
-			const pc = { requestId, trace, log, waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p) };
+			const pc = { requestId, trace, log };
 			if (isAccessPath(path)) {
 				route = "access";
 				response = await proxyAccess(request, env, pc);
@@ -115,7 +115,7 @@ export async function handle(request: Request, env: Env, ctx: ExecutionContext):
 				await requireApiToken(request, env);
 				response = await passThrough(request, env, pc);
 			} else if (isReadMethod(request.method)) {
-				response = await proxyRead(request, env, pc, typeof caches === "undefined" ? null : caches.default);
+				response = await passThrough(request, env, pc);
 			} else {
 				route = "write";
 				if (!personMayWrite(caller, request)) await requireApiToken(request, env);
@@ -133,7 +133,6 @@ export async function handle(request: Request, env: Env, ctx: ExecutionContext):
 		route,
 		status: response.status,
 		duration_ms: Date.now() - started,
-		cache: response.headers.get("x-edge-cache"),
 	});
 	return response;
 }

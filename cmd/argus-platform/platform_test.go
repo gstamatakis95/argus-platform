@@ -10,6 +10,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -22,6 +23,8 @@ import (
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/gstamatakis95/argus-core/ports/blob"
 
 	accessv1 "github.com/gstamatakis95/argus-platform/gen/go/argus/access/v1"
 	"github.com/gstamatakis95/argus-platform/gen/go/argus/access/v1/accessv1connect"
@@ -96,8 +99,14 @@ type platform struct {
 // launch migrates and starts everything but the loops. Settings of its own are given in pairs.
 func launch(t *testing.T, own ...string) *platform {
 	t.Helper()
+	return launchFor(t, people{}, own...)
+}
+
+// launchFor is launch with an access service of the test's own.
+func launchFor(t *testing.T, who accessv1connect.AccessServiceHandler, own ...string) *platform {
+	t.Helper()
 	mux := http.NewServeMux()
-	mux.Handle(accessv1connect.NewAccessServiceHandler(people{}))
+	mux.Handle(accessv1connect.NewAccessServiceHandler(who))
 	access := httptest.NewServer(mux)
 	t.Cleanup(access.Close)
 	set := map[string]string{"ARGUS_DATABASE_URL": emptyDatabase(t), "ARGUS_ENV": "test", "ARGUS_API_TOKEN": "tok",
@@ -226,6 +235,10 @@ func TestUploadReachesSearch(t *testing.T) {
 	code, got := p.as("bob", "GET", "/platform/jobs/"+j, nil)
 	if code != http.StatusOK || job(got)["state"] != "done" {
 		t.Fatalf("job %d %v", code, got)
+	}
+	key, _ := job(got)["blob_key"].(string)
+	if _, err := p.bucket.Stat(context.Background(), key); !errors.Is(err, blob.ErrNotFound) {
+		t.Errorf("the file %q is still in the bucket after it was read: %v", key, err)
 	}
 	err := run(context.Background(), []string{"relay", "--once"}, io.Discard)
 	if (err != nil) != (p.cfg.SearchURL == "") {

@@ -169,7 +169,20 @@ describe("proxying", () => {
 		expect(res.headers.get("mcp-session-id")).toBe("abc");
 		expect(await res.text()).toBe(`event: message\ndata: ${rpc}\n\nevent: message\ndata: done\n\n`);
 		expect(origin.seen[0]?.headers.get("accept")).toBe("application/json, text/event-stream");
-		expect(res.headers.get("x-edge-cache")).toBeNull();
+	});
+
+	it("asks the origin for every read, also one about the past", async () => {
+		let n = 0;
+		const origin = fakeOrigin(() => new Response(String(++n), { headers: { "cache-control": "no-store" } }));
+		const past = "https://edge.test/ui/entities?tx_at=2025-03-01T00:00:00Z";
+		for (const namespace of ["calls", "calls", "contracts"]) {
+			const res = await call(new Request(past, { headers: { "x-argus-namespace": namespace } }), {
+				ORIGIN: origin.fetcher,
+			});
+			expect(await res.text()).toBe(String(n));
+			expect(res.headers.get("cache-control")).toBe("no-store");
+		}
+		expect(n).toBe(3);
 	});
 });
 

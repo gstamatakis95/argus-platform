@@ -178,3 +178,8 @@ func (t *tx) MemberByEmail(ctx context.Context, tenant, email string) (string, e
 	}
 	return id, err
 }
+
+// LockWorkspace holds the row of the bound workspace until the transaction ends.
+func (t *tx) LockWorkspace(ctx context.Context, tenant string) error {
+	return t.changed(ctx, `SELECT 1 FROM workspaces WHERE tenant = $1 FOR UPDATE`, tenant)
+}

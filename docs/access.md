@@ -33,7 +33,8 @@ You can also make your own role from the same list of actions.
 
 These rules always hold:
 
-- You can only give what you have yourself, and only an owner can make another owner.
+- You can only give what you have yourself, and only an owner can make another owner. Putting someone in a team gives them the team's rights, so that counts too.
+- An invite works only while whoever sent it could still send it.
 - A workspace always keeps at least one owner.
 - Someone who is removed loses their roles and teams at once.
 - Every change is in the audit log, with who did it.
@@ -68,7 +69,9 @@ The hole stays open until the edge passes the person's token **and** the setting
 
 The choices on the screens are saved in Postgres and turned into [Cedar](https://www.cedarpolicy.com) policies, one for each role given. The service decides with the library `cedar-go`. In the cloud it also asks Amazon Verified Permissions, which holds a copy of the policies. If the two ever disagree, the answer is no.
 
-A change counts right away in the access service. The app remembers an answer, and the name of a person, for 5 seconds (`ARGUS_ACCESS_CACHE_S`).
+A change counts right away in the access service. The app remembers an answer, and the name of a person, for 5 seconds (`ARGUS_ACCESS_CACHE_S`). A request that stays open, such as a stream of alerts, is asked about again every 30 seconds and ends when the right is gone.
+
+What a REST route needs is a table in `internal/app/gate/actions.go`. It asks the same as core's RPC for the same thing, and a test fails when core gets a route that changes something and is not in the table.
 
 | Where | What |
 | --- | --- |

@@ -1,6 +1,7 @@
 # Uploads go straight from the browser to S3 (docs/jobs.md). The API signs a presigned POST that pins the
 # key (tenants/<tenant>/<namespace>/uploads/<job id>/<file>), the content type and the size range. The app's role
-# needs Put/Get/Delete under tenants/ only. No versioning and no replication: George chose no backups for now. The
+# needs Put/Get/Delete under tenants/ only. A worker deletes a file once it has read it, and the bucket deletes what is
+# left after 30 days: files nobody finished sending, and those of jobs that were given up. No versioning and no replication: George chose no backups for now. The
 # Postgres jobs table is the queue, so there are no event notifications on this bucket.
 
 resource "aws_s3_bucket" "uploads" {
@@ -57,6 +58,17 @@ resource "aws_s3_bucket_lifecycle_configuration" "uploads" {
     filter {}
     abort_incomplete_multipart_upload {
       days_after_initiation = 1
+    }
+  }
+
+  rule {
+    id     = "expire-uploads"
+    status = "Enabled"
+    filter {
+      prefix = "tenants/"
+    }
+    expiration {
+      days = 30
     }
   }
 }

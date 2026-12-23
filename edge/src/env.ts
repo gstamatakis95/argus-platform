@@ -28,8 +28,6 @@ export interface Env {
 	TAP_SESSION_SECONDS?: string;
 	/** In-memory fallback limit per IP and minute when there is no RL binding. Default 600. */
 	RATE_LIMIT_PER_MINUTE?: string;
-	/** A `tx_at` must be at least this far in the past for the read to be cached. Default 60. */
-	PAST_READ_MARGIN_SECONDS?: string;
 
 	/** Secret: bearer token for writes and /mcp. */
 	EDGE_API_TOKEN?: string;

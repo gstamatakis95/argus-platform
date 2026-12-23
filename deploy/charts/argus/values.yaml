@@ -45,6 +45,8 @@ config:
   ARGUS_LOG_LEVEL: INFO
   ARGUS_RELAY_INTERVAL_S: "1.0"
   ARGUS_JOBS_BATCH: "4"
+  # Half of what the worker may use: a small file can unpack to gigabytes of text (docs/configuration.md).
+  ARGUS_READ_MEMORY_MB: "512"
   ARGUS_BACKEND: heuristic
   ARGUS_EMBEDDER: hash
 # Extra env entries (list of {name, value} or valueFrom) for every pod of the app image.

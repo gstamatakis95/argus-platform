@@ -6,7 +6,13 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
 	"slices"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -170,32 +176,115 @@ func TestRPC(t *testing.T) {
 	}
 }
 
-// TestActionFor checks the rules, and that each names a right of the catalogue.
+// TestActionFor checks what routes need, and that a name inside a path decides nothing.
 func TestActionFor(t *testing.T) {
-	for _, c := range [][3]string{{"GET", "/ontology", "ontology.read"}, {"POST", "/ontology/classes", "ontology.edit"},
-		{"POST", "/ui/review/verdict", "review.decide"}, {"POST", "/ask", "ask.query"},
-		{"POST", "/temporal/sparql", "ontology.read"},
-		{"POST", "/platform/uploads", "sources.upload"}, {"DELETE", "/ui/sources/42", "sources.delete"},
-		{"GET", "/export/owl", "export.run"}, {"PUT", "/settings/namespace", "settings.manage"},
-		{"GET", "/ui/automations/runs", "ontology.read"}, {"POST", "/ui/automations/rules/r1/publish", "rules.manage"},
+	for _, c := range [][3]string{{"GET", "/ontology", "ontology.read"}, {"POST", "/ontology/ops", "ontology.edit"},
+		{"POST", "/review/items/i1/decision", "review.decide"}, {"GET", "/ask", "ask.query"},
+		{"GET", "/ask/suggest", "ask.query"}, {"POST", "/temporal/sparql", "ontology.read"},
+		{"POST", "/platform/uploads", "sources.upload"}, {"DELETE", "/documents/42", "sources.delete"},
+		{"GET", "/ontology/export", "export.run"}, {"HEAD", "/ontology/export", "export.run"},
+		{"PUT", "/ui/settings", "settings.manage"}, {"GET", "/ui/settings/history", "workspace.read"},
+		{"GET", "/ui/automations", "ontology.read"}, {"GET", "/ui/automations/runs", "ontology.read"},
+		{"POST", "/ui/automations/rules/r1/publish", "rules.manage"},
 		{"DELETE", "/ui/automations/rules/sources", "rules.manage"},
 		{"PUT", "/ui/automations/connections/ask", "settings.manage"},
-		{"DELETE", "/ui/automations/connections/source", "settings.manage"},
-		{"POST", "/mcp", "ontology.edit"},
-		{"POST", "/ui/team/pulse", "ontology.read"}, {"POST", "/ui/team/notifications/read", "ontology.read"},
-		{"POST", "/ui/team/members", "ontology.edit"}} {
-		if got := ActionFor(c[0], c[1]); got != c[2] {
+		{"POST", "/ui/automations/connections/tools", "settings.manage"},
+		{"POST", "/mcp", "ontology.edit"}, {"POST", "/ui/team/pulse", "ontology.read"},
+		{"POST", "/ui/team/members", "members.manage"}, {"PATCH", "/ui/team/members/m1", "members.manage"},
+		{"POST", "/runs/population", "sources.upload"}, {"POST", "/runs/discovery", "ontology.edit"},
+		{"PUT", "/entities/a%2Fask/summary", "review.decide"}, {"PUT", "/entities/x%2Fsparql", "ontology.edit"},
+		{"DELETE", "/rules/ask", "ontology.edit"}, {"DELETE", "/rules/x%2Fsource", "ontology.edit"},
+		{"POST", "/search/reindex", "ontology.edit"}, {"POST", "/nowhere", "ontology.edit"},
+		{"GET", "/nowhere/export", "ontology.read"}} {
+		if got := ActionFor(httptest.NewRequest(c[0], c[1], nil)); got != c[2] {
 			t.Errorf("%s %s needs %s, want %s", c[0], c[1], got, c[2])
 		}
 	}
-	for _, r := range append(rules, rule{automations, automationRight("", false), automationRight("", true)},
-		rule{automations, automationRight("/connections", true), automationRight("/connections", false)}) {
-		for _, a := range []string{r.read, r.write} {
-			if !slices.ContainsFunc(policy.Actions, func(x policy.Action) bool { return x.ID == a }) {
-				t.Errorf("%s is not a right people can be given", a)
+	for a := range routes {
+		if _, ok := policy.ActionByID(a); !ok {
+			t.Errorf("%s is not a right people can be given", a)
+		}
+	}
+}
+
+// TestEveryWriteOfCoreIsListed checks that no route of the pinned core that changes something falls back to the right
+// to edit without anybody having chosen it.
+func TestEveryWriteOfCoreIsListed(t *testing.T) {
+	dir, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/gstamatakis95/argus-core").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := filepath.Glob(filepath.Join(strings.TrimSpace(string(dir)), "internal", "rest", "*.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	route := regexp.MustCompile(`"(POST|PUT|PATCH|DELETE) (/[^"]*)"`)
+	param, seen := regexp.MustCompile(`\{[^}]*\}`), 0
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range route.FindAllStringSubmatch(string(b), -1) {
+			seen++
+			_, pattern := table.Handler(httptest.NewRequest(m[1], param.ReplaceAllString(m[2], "x"), nil))
+			if needs[pattern] == "" {
+				t.Errorf("%s %s is in no row of routes", m[1], m[2])
 			}
 		}
 	}
+	if seen < 60 {
+		t.Errorf("found %d routes in core, the search for them is broken", seen)
+	}
+}
+
+// TestALostRightEndsAnOpenRequest checks that a request still running ends once its person has lost the right to it,
+// and that an access service nobody hears from ends nothing.
+func TestALostRightEndsAnOpenRequest(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		then error
+		ends bool
+	}{{"removed", nil, true}, {"silent", ErrUnavailable, false}} {
+		t.Run(c.name, func(t *testing.T) {
+			var gone atomic.Bool
+			g := New(config.Config{DefaultTenant: "default", EdgeSecret: "edge", RequireAuth: true})
+			g.again = 5 * time.Millisecond
+			g.check = leaving{gone: &gone, then: c.then}
+			ended := false
+			h := g.Wrap(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+				gone.Store(true)
+				select {
+				case <-r.Context().Done():
+					ended = true
+				case <-time.After(300 * time.Millisecond):
+				}
+			}))
+			send(h, "GET", "/ontology", EdgeHeader, "edge", PersonHeader, "jwt")
+			if ended != c.ends {
+				t.Errorf("ended %v, want %v", ended, c.ends)
+			}
+		})
+	}
+}
+
+// leaving allows everything until the person is gone, and then answers no or with an error.
+type leaving struct {
+	gone *atomic.Bool
+	then error
+}
+
+// Check answers for a person who may be gone.
+func (l leaving) Check(context.Context, string, scope.Scope, string) (bool, error) {
+	if l.gone.Load() {
+		return false, l.then
+	}
+	return true, nil
+}
+
+// Name names the person.
+func (leaving) Name(context.Context, string) (string, error) {
+	return "ann@example.com", nil
 }
 
 // TestAgentsMaySuggestWithoutEditing checks who reaches the agent tools: whoever may edit, and whoever may read, ask

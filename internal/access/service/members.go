@@ -55,7 +55,8 @@ func (s *Service) ListMembers(ctx context.Context, req *connect.Request[accessv1
 	return connect.NewResponse(out), err
 }
 
-// guardOwner refuses to change or remove an owner unless the caller is one, and refuses to lose the last owner.
+// guardOwner refuses to change or remove an owner unless the caller is one, and refuses to lose the last owner. The
+// caller has locked the workspace, or two owners who demote each other at once would each count the other.
 func guardOwner(ctx context.Context, tx store.Tx, c caller, tenant, current, next string) error {
 	if current != policy.RoleOwner || next == policy.RoleOwner {
 		return nil
@@ -87,6 +88,9 @@ func (s *Service) SetMemberRole(ctx context.Context, req *connect.Request[access
 	tenant, user, role := req.Msg.GetTenant(), req.Msg.GetUserId(), req.Msg.GetRole()
 	var out *accessv1.Member
 	err = s.inTenant(ctx, c, tenant, "members.manage", func(tx store.Tx) error {
+		if err := tx.LockWorkspace(ctx, tenant); err != nil {
+			return err
+		}
 		current, _, err := tx.MembershipOf(ctx, tenant, user)
 		if err != nil {
 			return err
@@ -141,6 +145,9 @@ func (s *Service) RemoveMember(ctx context.Context, req *connect.Request[accessv
 		action, verb = "workspace.read", "member.left"
 	}
 	err = s.inTenant(ctx, c, tenant, action, func(tx store.Tx) error {
+		if err := tx.LockWorkspace(ctx, tenant); err != nil {
+			return err
+		}
 		current, _, err := tx.MembershipOf(ctx, tenant, user)
 		if err != nil {
 			return err

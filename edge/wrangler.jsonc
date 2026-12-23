@@ -58,8 +58,7 @@
 				"TAP_INCLUDE_BOTS": "false",
 				"TAP_AUTOSTART": "true",
 				"TAP_SESSION_SECONDS": "840",
-				"RATE_LIMIT_PER_MINUTE": "600",
-				"PAST_READ_MARGIN_SECONDS": "60"
+				"RATE_LIMIT_PER_MINUTE": "600"
 			},
 			"durable_objects": {
 				"bindings": [{ "name": "TAP", "class_name": "WikiTap" }, { "name": "PAGE", "class_name": "PageDebouncer" }]
@@ -88,8 +87,7 @@
 				"TAP_INCLUDE_BOTS": "false",
 				"TAP_AUTOSTART": "false",
 				"TAP_SESSION_SECONDS": "840",
-				"RATE_LIMIT_PER_MINUTE": "600",
-				"PAST_READ_MARGIN_SECONDS": "60"
+				"RATE_LIMIT_PER_MINUTE": "600"
 			},
 			"durable_objects": {
 				"bindings": [{ "name": "TAP", "class_name": "WikiTap" }, { "name": "PAGE", "class_name": "PageDebouncer" }]
