@@ -3,6 +3,8 @@
 datadog_site = "datadoghq.eu"
 env          = "dev"
 aws_region   = "eu-central-1"
+# live                  = false # before the first deploy of an environment
+# wikipedia_stream      = true  # where the edge reads the stream
 # notify                = "@your-handle"
 # synthetics_health_url = "https://argus-edge-dev.your-subdomain.workers.dev/health"
 # llm_daily_budget_usd  = 5

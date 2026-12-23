@@ -248,7 +248,13 @@ variable "review_backlog_critical" {
 }
 
 variable "live" {
-  description = "Set to true once the services run in the cloud: then a service that goes silent alerts."
+  description = "The services run in the cloud, so one that goes silent alerts. Set it to false before a first deploy."
+  type        = bool
+  default     = true
+}
+
+variable "wikipedia_stream" {
+  description = "The edge reads the Wikipedia stream here, so its silence alerts too (with live). It is off in dev."
   type        = bool
   default     = false
 }

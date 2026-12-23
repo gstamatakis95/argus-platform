@@ -38,7 +38,7 @@ A number on a dashboard turns red at the same value that alerts, because both re
 | Models | calls fail, get slow, or cost more than the daily limit |
 | Access | the service fails, the two permission engines disagree, or a policy change is not copied |
 | Postgres and OpenSearch | disk, memory, CPU or connections run out |
-| Programs | they restart, leak or log many errors. Silence alerts too once `live = true`, which is set when the environment is deployed |
+| Programs | they restart, leak or log many errors. 30 minutes of silence alert too, unless `live = false`, which is for an environment that is not deployed yet |
 | Tests | one fails on main |
 
 There are also five promises (SLOs), such as "99.5% of requests do not fail". Each alerts when it is being broken fast.

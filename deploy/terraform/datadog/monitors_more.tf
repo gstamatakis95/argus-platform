@@ -1,5 +1,5 @@
 # More monitors, in the shape monitors.tf describes: access, the edge, agents' tools, jobs, the data stores, the
-# processes, and the tests on main. The last map holds one "went silent" monitor per service, off until var.live.
+# processes, and the tests on main. The last map holds one "went silent" monitor per service, off when var.live is false.
 
 locals {
   runtime_filter = "env:${var.env},service:${var.service_prefix}-*"
@@ -390,7 +390,8 @@ locals {
       }
   } : slug => m if local.manage_catalog })
 
-  # Every Go process reports its goroutines through the Agent every ten seconds. The edge is covered by tap-freshness.
+  # Every Go process reports its goroutines through the Agent every ten seconds. The edge has no such
+  # process: tap-freshness covers it where the stream runs, and the Synthetics test on /health where that is on.
   monitor_definitions_silent = {
     for k in ["api", "worker", "relay", "access"] : "silent-${k}" => {
       name              = "${local.services[k]} went silent"
