@@ -9,8 +9,8 @@ import (
 	"github.com/gstamatakis95/argus-core/ports/telemetry"
 )
 
-// Platform are the metrics only the platform sends.
-var Platform = map[string]telemetry.Metric{
+// platform are the metrics only the platform sends.
+var platform = map[string]telemetry.Metric{
 	"argus.jobs.depth": {Kind: "gauge", Unit: "job", Tags: []string{"state"},
 		Description: "Jobs in the table by state"},
 	"argus.jobs.oldest_age_seconds": {Kind: "gauge", Unit: "second", Tags: []string{"state"},
@@ -41,5 +41,5 @@ var Platform = map[string]telemetry.Metric{
 
 // init adds them to the catalogue.
 func init() {
-	maps.Copy(telemetry.Metrics, Platform)
+	maps.Copy(telemetry.Metrics, platform)
 }

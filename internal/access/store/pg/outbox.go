@@ -31,17 +31,11 @@ func (d *DB) Waiting(ctx context.Context) (n int, age float64, err error) {
 
 // Due locks the changes that are due, skipping those another process has locked.
 func (o *outbox) Due(ctx context.Context, limit int) ([]store.Change, error) {
-	rows, err := o.tx.Query(ctx, `SELECT id, tenant, grant_id, op, cedar, attempts
-		FROM policy_outbox o WHERE next_at <= now()
+	return list(ctx, o.tx, func(c *store.Change) []any {
+		return []any{&c.ID, &c.Tenant, &c.Grant, &c.Op, &c.Cedar, &c.Attempts}
+	}, `SELECT id, tenant, grant_id, op, cedar, attempts FROM policy_outbox o WHERE next_at <= now()
 		AND NOT EXISTS (SELECT 1 FROM policy_outbox n WHERE n.tenant = o.tenant AND n.grant_id = o.grant_id
 		AND n.id > o.id) ORDER BY id LIMIT $1 FOR UPDATE SKIP LOCKED`, limit)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (store.Change, error) {
-		var c store.Change
-		return c, row.Scan(&c.ID, &c.Tenant, &c.Grant, &c.Op, &c.Cedar, &c.Attempts)
-	})
 }
 
 // PolicyOf is the id the other side gave a grant's policy, or "".

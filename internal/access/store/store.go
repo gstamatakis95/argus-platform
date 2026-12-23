@@ -45,22 +45,22 @@ type Store interface {
 // Tx is one bound transaction. A write that names a row which is not there, or not visible, gives ErrNotFound. One
 // that breaks a uniqueness rule gives ErrExists, and one with a bad key or a missing parent gives ErrNotAllowed.
 type Tx interface {
-	People
-	Workspaces
-	Teams
-	Roles
-	Invites
-	Audits
+	people
+	workspaces
+	teams
+	roles
+	invites
+	audits
 }
 
-// People are those who have signed in.
-type People interface {
+// people are those who have signed in.
+type people interface {
 	UpsertUser(ctx context.Context, u User) error
 	Users(ctx context.Context, ids []string) (map[string]User, error)
 }
 
-// Workspaces are tenants with their members and namespaces.
-type Workspaces interface {
+// workspaces are tenants with their members and namespaces.
+type workspaces interface {
 	// Enter binds the rest of the transaction to another tenant.
 	Enter(ctx context.Context, tenant string) error
 	MyWorkspaces(ctx context.Context, user string) ([]Workspace, error)
@@ -88,8 +88,8 @@ type Workspaces interface {
 	CreateNamespace(ctx context.Context, tenant string, n Namespace) error
 }
 
-// Teams are groups of members.
-type Teams interface {
+// teams are groups of members.
+type teams interface {
 	Teams(ctx context.Context, tenant string) ([]Team, error)
 	CreateTeam(ctx context.Context, tenant string, t Team) error
 	// UpdateTeam changes the name and the description.
@@ -100,8 +100,8 @@ type Teams interface {
 	RemoveFromTeam(ctx context.Context, tenant, id string, users []string) error
 }
 
-// Roles are the custom roles and what is granted. Every change of a grant also queues its policy in the outbox.
-type Roles interface {
+// roles are the custom roles and what is granted. Every change of a grant also queues its policy in the outbox.
+type roles interface {
 	Roles(ctx context.Context, tenant string) ([]Role, error)
 	CreateRole(ctx context.Context, tenant string, r Role) error
 	UpdateRole(ctx context.Context, tenant string, r Role) error
@@ -120,8 +120,8 @@ type Roles interface {
 	Synced(ctx context.Context, tenant string) (bool, error)
 }
 
-// Invites ask an address to join. A pending invite past its expiry reads as expired.
-type Invites interface {
+// invites ask an address to join. A pending invite past its expiry reads as expired.
+type invites interface {
 	// SentInvites are a workspace's invites, the newest first.
 	SentInvites(ctx context.Context, tenant string) ([]Invite, error)
 	// InboxInvites are the invites to an address over every workspace, the newest first.
@@ -136,8 +136,8 @@ type Invites interface {
 	DecideInvite(ctx context.Context, tenant, id, state, by string) error
 }
 
-// Audits is the audit log.
-type Audits interface {
+// audits is the audit log.
+type audits interface {
 	Audit(ctx context.Context, tenant string, e AuditEvent) error
 	// AuditPage reads up to limit events older than before (0 for the newest), by action prefix and actor.
 	AuditPage(ctx context.Context, tenant string, before int64, limit int, prefix, actor string) ([]AuditEvent, error)

@@ -39,7 +39,7 @@ func (s *status) Unwrap() http.ResponseWriter {
 // Wrap traces every request of next when the Datadog sink is in use and traces.
 func Wrap(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		k, ok := telemetry.Current().(*Sink)
+		k, ok := telemetry.Current().(*sink)
 		if !ok || !k.s.tracing {
 			next.ServeHTTP(w, r)
 			return

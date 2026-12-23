@@ -1,7 +1,7 @@
 import { EdgeError } from "./errors.ts";
 
 /** Largest JSON body the edge itself reads (internal routes only; proxied bodies stream through untouched). */
-export const MAX_BODY_BYTES = 1024 * 1024;
+const MAX_BODY_BYTES = 1024 * 1024;
 
 export function jsonResponse(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
 	return new Response(JSON.stringify(body), {

@@ -32,13 +32,13 @@ interface Pending {
 	first_at: number;
 }
 
-export interface AddResult {
+interface AddResult {
 	status: "pending" | "duplicate";
 	revs_in_burst: number;
 	alarm_at: number | null;
 }
 
-export interface PageState {
+interface PageState {
 	pending: { head_rev_id: number | null; first_rev_id: number | null; revs_in_burst: number } | null;
 	last_emitted_sha1: string | null;
 	last_emitted_rev_id: number | null;

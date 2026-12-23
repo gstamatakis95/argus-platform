@@ -45,14 +45,14 @@ import (
 
 // The headers the edge and its callers speak.
 const (
-	EdgeHeader      = "X-Argus-Edge-Auth"
-	PersonHeader    = "X-Argus-User-Token"
-	TenantHeader    = "X-Argus-Tenant"
-	NamespaceHeader = "X-Argus-Namespace"
-	ActorHeader     = "X-Argus-Actor"
-	// EdgeCallerHeader is EdgeMachine when the edge checked its own API token on the request.
-	EdgeCallerHeader = "X-Argus-Edge-Caller"
-	EdgeMachine      = "machine"
+	edgeHeader      = "X-Argus-Edge-Auth"
+	personHeader    = "X-Argus-User-Token"
+	tenantHeader    = "X-Argus-Tenant"
+	namespaceHeader = "X-Argus-Namespace"
+	actorHeader     = "X-Argus-Actor"
+	// edgeCallerHeader is edgeMachine when the edge checked its own API token on the request.
+	edgeCallerHeader = "X-Argus-Edge-Caller"
+	edgeMachine      = "machine"
 	rpcTenant        = "Argus-Tenant"
 	rpcPrefix        = "/argus."
 )
@@ -60,9 +60,9 @@ const (
 // ErrUnavailable is returned when the access service does not answer.
 var ErrUnavailable = errors.New("access service unavailable")
 
-// Checker asks the access service about the person a token stands for: whether they may act in a scope, and who they
+// checker asks the access service about the person a token stands for: whether they may act in a scope, and who they
 // are.
-type Checker interface {
+type checker interface {
 	Check(ctx context.Context, token string, s scope.Scope, action string) (bool, error)
 	Name(ctx context.Context, token string) (string, error)
 }
@@ -82,7 +82,7 @@ func (d *Denied) Error() string {
 // Gate guards one server.
 type Gate struct {
 	cfg   config.Config
-	check Checker
+	check checker
 	again time.Duration
 	known cache[bool]
 	names cache[string]
@@ -188,7 +188,7 @@ func (g *Gate) person(w http.ResponseWriter, r *http.Request, c caller) *http.Re
 	switch {
 	case err == nil:
 		c.name = name
-		r.Header.Set(ActorHeader, url.PathEscape(name))
+		r.Header.Set(actorHeader, url.PathEscape(name))
 		return r.WithContext(context.WithValue(r.Context(), callerKey{}, c))
 	case call:
 		refuseCall(w, r, err)
@@ -219,7 +219,7 @@ func (g *Gate) nameOf(ctx context.Context, c caller) (string, error) {
 // admit asks whether the person a request is made for may make it. The agent tools open to whoever may edit, and to
 // whoever holds all of agentRights.
 func (g *Gate) admit(r *http.Request, s scope.Scope) error {
-	need := ActionFor(r)
+	need := actionFor(r)
 	err := g.Allow(r.Context(), s, need)
 	var no *Denied
 	if need != access.OntologyEdit || !agentRoute(r.URL.Path) || !errors.As(err, &no) {
@@ -235,23 +235,23 @@ func (g *Gate) admit(r *http.Request, s scope.Scope) error {
 
 // identify checks the credentials and says who is calling.
 func (g *Gate) identify(r *http.Request) (caller, bool) {
-	c := caller{edge: same(r.Header.Get(EdgeHeader), g.cfg.EdgeSecret), tenant: g.cfg.DefaultTenant}
+	c := caller{edge: same(r.Header.Get(edgeHeader), g.cfg.EdgeSecret), tenant: g.cfg.DefaultTenant}
 	bearer, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	machine := same(bearer, g.cfg.APIToken)
 	if g.cfg.RequireAuth && !c.edge && !machine {
 		return c, false
 	}
 	if g.check != nil {
-		c.token = r.Header.Get(PersonHeader)
+		c.token = r.Header.Get(personHeader)
 	}
 	if c.token == "" {
 		c.visitor = g.cfg.RequireSignIn && g.check != nil && c.edge && !machine &&
-			r.Header.Get(EdgeCallerHeader) != EdgeMachine
+			r.Header.Get(edgeCallerHeader) != edgeMachine
 		telemetry.Count("argus.auth.requests", 1, map[string]string{"method": "machine", "outcome": "ok"})
 		return c, true
 	}
 	c.expired, c.granted = &atomic.Bool{}, &granted{}
-	if t := r.Header.Get(TenantHeader); t != "" {
+	if t := r.Header.Get(tenantHeader); t != "" {
 		c.tenant = t
 	}
 	return c, true

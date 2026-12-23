@@ -107,16 +107,7 @@ func (t *tx) invites(ctx context.Context, where string, args ...any) ([]store.In
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	var out []store.Invite
-	for rows.Next() {
-		in, err := scanInvite(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, in)
-	}
-	return out, rows.Err()
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (store.Invite, error) { return scanInvite(row) })
 }
 
 // SentInvites lists a workspace's invites.

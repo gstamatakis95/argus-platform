@@ -23,8 +23,8 @@ type Memory struct {
 	policies map[string]blob.Info
 }
 
-// NewMemory makes an empty bucket.
-func NewMemory() *Memory {
+// newMemory makes an empty bucket.
+func newMemory() *Memory {
 	return &Memory{data: map[string][]byte{}, info: map[string]blob.Info{}, policies: map[string]blob.Info{}}
 }
 
@@ -33,7 +33,7 @@ func (m *Memory) PresignPost(_ context.Context, key, contentType string, size in
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.policies[key] = blob.Info{Size: size, ContentType: contentType}
-	return Post{URL: "memory://uploads", Fields: map[string]string{"key": Root + key, "Content-Type": contentType}}, nil
+	return Post{URL: "memory://uploads", Fields: map[string]string{"key": root + key, "Content-Type": contentType}}, nil
 }
 
 // Send is what the bucket does with a presigned form: it refuses what the policy does not allow.

@@ -29,7 +29,7 @@ func TestUploadKey(t *testing.T) {
 			t.Errorf("%q: %q %v", name, got, err)
 		}
 	}
-	if got := UploadName(1, strings.Repeat("x", 300)); len(got) != len("uploads/1/")+200 {
+	if got := uploadName(1, strings.Repeat("x", 300)); len(got) != len("uploads/1/")+200 {
 		t.Errorf("a long name is cut: %d", len(got))
 	}
 }
@@ -84,7 +84,7 @@ func TestPresignedForm(t *testing.T) {
 
 // TestMemory runs the same life in memory.
 func TestMemory(t *testing.T) {
-	m, ctx := NewMemory(), context.Background()
+	m, ctx := newMemory(), context.Background()
 	const key = "test/ns/uploads/1/x.txt"
 	if _, err := m.PresignPost(ctx, key, "text/plain", 5, time.Minute); err != nil {
 		t.Fatal(err)
