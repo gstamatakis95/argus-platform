@@ -2,7 +2,8 @@
 
 [argus-core](https://github.com/gstamatakis95/argus-core) reads documents and builds a graph of facts that people can check. This repository runs it as a service for many teams: sign-in, workspaces, roles, storage in the cloud, and one command to run all of it on a laptop.
 
-![The whole service: Cloudflare in front, one Go program, and data in AWS](docs/diagrams/overview.svg)
+<picture><source media="(max-width: 1199px)" srcset="docs/diagrams/overview-phone.svg">
+<img src="docs/diagrams/overview.svg" alt="The whole service: Cloudflare in front, one Go program, and data in AWS"></picture>
 
 **[Read how it works](docs/overview.md)**, or see [all the docs](docs/README.md).
 

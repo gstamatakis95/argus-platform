@@ -2,7 +2,8 @@
 
 Argus reads documents and turns them into a graph of facts that people can check. [argus-core](https://github.com/gstamatakis95/argus-core) does that work. This repository runs it as a service for many teams at once.
 
-![The whole service: Cloudflare in front, one Go program, and data in AWS](diagrams/overview.svg)
+<picture><source media="(max-width: 1199px)" srcset="diagrams/overview-phone.svg">
+<img src="diagrams/overview.svg" alt="The whole service: Cloudflare in front, one Go program, and data in AWS"></picture>
 
 There is one Go program, `argus-platform`, started in different roles.
 
@@ -17,7 +18,8 @@ Next to it, `argus-access` knows who is in which workspace and what they may do.
 
 ## What is core and what is platform
 
-![What is in argus-core and what is in argus-platform](diagrams/two-repos.svg)
+<picture><source media="(max-width: 1199px)" srcset="diagrams/two-repos-phone.svg">
+<img src="diagrams/two-repos.svg" alt="What is in argus-core and what is in argus-platform"></picture>
 
 Core works alone and knows nothing about this repository. It offers interfaces, for example for search, files and telemetry, and this repository plugs in OpenSearch, S3 and Datadog. `go.mod` names the exact version of core in use.
 
@@ -36,7 +38,8 @@ To keep people and roles in another database, write a second `store.Store` and r
 
 ## What happens to a request
 
-![The checks a request passes before it reaches any data](diagrams/one-request.svg)
+<picture><source media="(max-width: 1199px)" srcset="diagrams/one-request-phone.svg">
+<img src="diagrams/one-request.svg" alt="The checks a request passes before it reaches any data"></picture>
 
 A **workspace** is one customer's space, and the code calls it a tenant. Inside it, a **namespace** is one graph.
 
@@ -44,13 +47,15 @@ The workspace always comes from the checked caller, never from what the request 
 
 ## What happens to a write
 
-![A write goes to Postgres, and the relay brings it to OpenSearch](diagrams/write-to-search.svg)
+<picture><source media="(max-width: 1199px)" srcset="diagrams/write-to-search-phone.svg">
+<img src="diagrams/write-to-search.svg" alt="A write goes to Postgres, and the relay brings it to OpenSearch"></picture>
 
 Postgres holds the truth. OpenSearch is a copy that is good at finding things. The write and the note that something changed are saved together, so the copy can be late but it cannot miss anything.
 
 ## On your laptop
 
-![The same code on a laptop and in the cloud](diagrams/local-and-cloud.svg)
+<picture><source media="(max-width: 1199px)" srcset="diagrams/local-and-cloud-phone.svg">
+<img src="diagrams/local-and-cloud.svg" alt="The same code on a laptop and in the cloud"></picture>
 
 ```sh
 make up      # everything, on http://localhost:8787
@@ -67,9 +72,9 @@ The programs, the tables and the edge Worker are the same as in the cloud. Only 
 | The service, the worker, the relay, access, uploads, the local stack | Built, and tested on every change |
 | AWS organisation and the accounts, state bucket and CI roles | Set up |
 | What core offers: agent suggestions, cloned namespaces, answer tests, fast reads of the ontology | Built, and part of the service |
-| Datadog dashboards and alerts | Written in Terraform, not applied yet. Every pull request already sends test numbers |
-| The GitHub Pages address that forwards to the service | Built, starts with the first deploy |
-| Network, database, search and the rest of the cloud | Written in Terraform, not applied yet |
-| Putting a commit online | Written ([a deploy](hosting.md#a-deploy)), not run yet |
+| Datadog dashboards and alerts | Applied for dev |
+| The GitHub Pages address that forwards to the service | Built, not online yet. The deploy workflow publishes it |
+| The dev environment: network, database, search, server, edge and login page | Live since 23 December 2026 |
+| Putting a commit online | Done for dev from a person's machine. The [deploy workflow](hosting.md#a-deploy) on GitHub has not run yet |
 | Checking the Google sign-in token at the edge | Not built yet |
 | Customers' own model keys, with a spend limit each | Not built yet |

@@ -37,6 +37,12 @@ One binary, one process per subcommand: `serve`, `relay`, `worker`, `migrate`, `
 | `ARGUS_TEST_S3_BUCKET` | none | Tests: a bucket, with the AWS SDK's own variables naming the endpoint and the credentials. |
 | `ARGUS_UI_PG`, `ARGUS_UI_OS` | services on localhost, `make ui` sets both | `tools/ui-on-services.sh`: the Postgres (a role that may create databases) and the OpenSearch the browser suites use. |
 
+## Running without a model
+
+No language model is needed. With no provider key and the standard settings, core reads, searches and answers with rules. `ARGUS_LLM_OFF=true` makes sure that no model is called although a key is there. Core's guide [Without a model](https://github.com/gstamatakis95/argus-core/blob/main/docs/without-a-model.md) shows what stands in for it at each step, and what you give up.
+
+`ARGUS_RERANKER` picks what puts search results in order. The standard one, `words`, calls no model, and `none` turns it off.
+
 ## Access service (`argus-access`, Go)
 
 The in-platform workspaces, members, teams, roles, grants, invites and audit log ([access](access.md)). One binary: `argus-access serve` (default), `argus-access migrate`, `argus-access schema`. In the cloud the values marked *Terraform* come from the `access_env` output of the aws stack.

@@ -1,7 +1,8 @@
 // Command diagrams draws every diagram in docs/diagrams. Run it after changing a drawing, and with -check in CI.
 //
-// A diagram is a function that places things by hand on a canvas 960 wide. The look, the layout check and what each
-// colour means come from argus-core's package tools/draw.
+// A diagram is two functions: the wide one places things by hand on a canvas 960 wide, and the one for a phone writes
+// the same content from top to bottom. The look, the layout check and what each colour means come from argus-core's
+// package tools/draw.
 package main
 
 import "github.com/gstamatakis95/argus-core/tools/draw"
@@ -9,31 +10,35 @@ import "github.com/gstamatakis95/argus-core/tools/draw"
 // Short names for what every drawing uses.
 type (
 	canvas = draw.Canvas
+	phone  = draw.Phone
 	pt     = draw.Point
 )
 
 // book lists every diagram by file name.
 var book = draw.Book{
-	"overview":        overview,
-	"two-repos":       twoRepos,
-	"one-request":     oneRequest,
-	"write-to-search": writeToSearch,
-	"local-and-cloud": localAndCloud,
-	"upload":          upload,
-	"fair-queue":      fairQueue,
-	"invite":          invite,
-	"permissions":     permissions,
-	"who-asks":        whoAsks,
-	"telemetry":       telemetry,
-	"dashboards":      dashboards,
-	"stacks":          stacks,
-	"deployment":      deployment,
-	"front-door":      frontDoor,
-	"credentials":     credentials,
-	"organization":    organization,
-	"wiki-tap":        wikiTap,
-	"pull-request":    pullRequest,
+	"overview":        {Wide: overview, Phone: overviewPhone},
+	"two-repos":       {Wide: twoRepos, Phone: twoReposPhone},
+	"one-request":     {Wide: oneRequest, Phone: oneRequestPhone},
+	"write-to-search": {Wide: writeToSearch, Phone: writeToSearchPhone},
+	"local-and-cloud": {Wide: localAndCloud, Phone: localAndCloudPhone},
+	"upload":          {Wide: upload, Phone: uploadPhone},
+	"fair-queue":      {Wide: fairQueue, Phone: fairQueuePhone},
+	"invite":          {Wide: invite, Phone: invitePhone},
+	"permissions":     {Wide: permissions, Phone: permissionsPhone},
+	"who-asks":        {Wide: whoAsks, Phone: whoAsksPhone},
+	"telemetry":       {Wide: telemetry, Phone: telemetryPhone},
+	"dashboards":      {Wide: dashboards, Phone: dashboardsPhone},
+	"stacks":          {Wide: stacks, Phone: stacksPhone},
+	"deployment":      {Wide: deployment, Phone: deploymentPhone},
+	"front-door":      {Wide: frontDoor, Phone: frontDoorPhone},
+	"credentials":     {Wide: credentials, Phone: credentialsPhone},
+	"organization":    {Wide: organization, Phone: organizationPhone},
+	"network":         {Wide: network, Phone: networkPhone},
+	"secrets":         {Wide: secrets, Phone: secretsPhone},
+	"alarm":           {Wide: alarm, Phone: alarmPhone},
+	"wiki-tap":        {Wide: wikiTap, Phone: wikiTapPhone},
+	"pull-request":    {Wide: pullRequest, Phone: pullRequestPhone},
 }
 
 // main draws the book.
-func main() { book.Main("docs/diagrams") }
+func main() { book.Main("docs/diagrams", ".") }
