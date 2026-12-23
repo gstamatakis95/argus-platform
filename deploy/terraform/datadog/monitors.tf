@@ -110,8 +110,8 @@ locals {
         {{#is_recovery}}Wikipedia events are arriving again.{{/is_recovery}}
         Check the tap Durable Object's logs (Workers trace events in Logs) and stream.wikimedia.org.
       EOT
-      # Silence means the tap is down, but only once something is deployed.
-      notify_no_data    = var.live
+      # Silence means the tap is down, but only where the stream is turned on.
+      notify_no_data    = var.live && var.wikipedia_stream
       no_data_timeframe = 20
     }
 
