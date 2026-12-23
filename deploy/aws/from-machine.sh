@@ -62,7 +62,9 @@ stack_credentials() {
     datadog)
       datadog_key
       DD_APP_KEY="$(credential datadog/app-key-terraform)"
-      export DD_APP_KEY ;;
+      export DD_APP_KEY
+      TF_VAR_notify="$(credential datadog/org notify)"
+      export TF_VAR_notify ;;
     *) usage ;;
   esac
 }

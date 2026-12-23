@@ -34,6 +34,11 @@ export TF_STATE_BUCKET=<bucket> TF_LOCK=false DD_API_KEY=<key> DD_APP_KEY=<read-
 tools/tf.sh datadog plan
 ```
 
+The alerts of priority 1 and 2 and those of the SLOs go to `notify`, such as `@name@example.com`. Without it nobody gets a
+message, and the plan warns. The address is personal, so it is never in the repository: `deploy/aws/from-machine.sh` reads
+it from the field `notify` of the 1Password item `datadog/org`, and GitHub from the secret `TFVARS_DATADOG`
+(`notify = "@name@example.com"`).
+
 Apply after the aws stack: the monitors and dashboards name the RDS instance and OpenSearch domain `argus-<env>`
 (override with `rds_identifier`, `opensearch_domain`).
 
