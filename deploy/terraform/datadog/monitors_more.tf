@@ -391,7 +391,7 @@ locals {
   } : slug => m if local.manage_catalog })
 
   # Every Go process reports its goroutines through the Agent every ten seconds. The edge has no such
-  # process: tap-freshness covers it where the stream runs, and the Synthetics test on /health where that is on.
+  # process: tap-freshness covers it where the stream runs, and synthetics.tf where the public address is set.
   monitor_definitions_silent = {
     for k in ["api", "worker", "relay", "access"] : "silent-${k}" => {
       name              = "${local.services[k]} went silent"

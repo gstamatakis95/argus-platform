@@ -64,7 +64,10 @@ stack_credentials() {
       DD_APP_KEY="$(credential datadog/app-key-terraform)"
       export DD_APP_KEY
       TF_VAR_notify="$(credential datadog/org notify)"
-      export TF_VAR_notify ;;
+      export TF_VAR_notify
+      TF_VAR_synthetics_health_url="https://$("$REPO/tools/tf.sh" cloudflare output -raw gateway_host)/healthz" ||
+        die "cannot read the public address from the cloudflare stack"
+      export TF_VAR_synthetics_health_url ;;
     *) usage ;;
   esac
 }

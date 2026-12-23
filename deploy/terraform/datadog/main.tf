@@ -6,7 +6,7 @@
 #   slos.tf             five promises (SLOs), each with an alert when it is being broken fast
 #   dashboards.tf       how dashboards are drawn, and the list of them. One dashboard*.tf file each holds the widgets
 #   logs.tf             the log pipeline of the app's JSON logs
-#   synthetics.tf       the API test on /health (off unless synthetics_health_url is set)
+#   synthetics.tf       the test of the public address (off unless synthetics_health_url is set)
 #   catalog.tf          Software Catalog: system argus and its services (state of catalog_env only)
 #
 # Metric tags of Argus's own metrics (argus.*) are env, service, version and the short list each metric has in the

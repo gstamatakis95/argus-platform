@@ -22,7 +22,7 @@ Start with the overview. It is green when all is well, and it links to the other
 | Is a process slow, leaking or restarting? | **Argus · Runtime** | from CI |
 | Are changes getting to main? | **Argus · Delivery** | yes |
 
-Nothing is deployed yet, so there is nothing under `env:dev`. The workflow `datadog`, started by hand, runs the programs for a minute and reports under `env:ci`. Choose `ci` at the top of a dashboard to see it.
+The deployed environment is `env:dev`. The workflow `datadog`, started by hand, runs the programs for a minute and reports under `env:ci`. Choose `ci` at the top of a dashboard to see it.
 
 ## What alerts
 
@@ -39,6 +39,7 @@ A number on a dashboard turns red at the same value that alerts, because both re
 | Access | the service fails, the two permission engines disagree, or a policy change is not copied |
 | Postgres and OpenSearch | disk, memory, CPU or connections run out |
 | Programs | they restart, leak or log many errors. 30 minutes of silence alert too, unless `live = false`, which is for an environment that is not deployed yet |
+| Public address | it does not answer from two places in Europe, asked every 5 minutes |
 | Tests | one fails on main |
 
 The urgent ones (priority 1 and 2) and the broken promises below are also sent by e-mail to the owner. The rest show in Datadog only.
