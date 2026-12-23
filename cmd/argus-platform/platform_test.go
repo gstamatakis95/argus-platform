@@ -167,8 +167,14 @@ func (p *platform) call(method, path string, body any, headers ...string) (int, 
 // as makes a request for a signed-in person working in acme, the way the edge does.
 func (p *platform) as(who, method, path string, body any) (int, map[string]any) {
 	p.t.Helper()
+	return p.asIn(who, "default", method, path, body)
+}
+
+// asIn is as in another namespace than the default one.
+func (p *platform) asIn(who, namespace, method, path string, body any) (int, map[string]any) {
+	p.t.Helper()
 	return p.call(method, path, body, "x-argus-edge-auth", "edge", "x-argus-user-token", who, "x-argus-tenant", "acme",
-		"x-argus-user", who+"@example.org")
+		"x-argus-user", who+"@example.org", "x-argus-namespace", namespace)
 }
 
 // job reads the job in an answer.
@@ -289,6 +295,40 @@ func TestCloneRunsOnTheQueue(t *testing.T) {
 	code, got = p.as("ada", "GET", "/ui/namespaces", nil)
 	if n := spaces(got)["copy"]; code != http.StatusOK || n["state"] != "ready" || n["cloned_from"] != "default" {
 		t.Fatalf("after the worker ran: %d %v", code, got)
+	}
+}
+
+// TestASampleRunsOnTheQueue loads a sample through the worker, asks it something and deletes it, and checks who may.
+func TestASampleRunsOnTheQueue(t *testing.T) {
+	p := launch(t)
+	body := map[string]any{"id": "saas-calls"}
+	if code, got := p.as("bob", "POST", "/ui/samples", body); code != http.StatusForbidden {
+		t.Fatalf("bob may only read but loaded a sample: %d %v", code, got)
+	}
+	code, got := p.as("ada", "POST", "/ui/samples", body)
+	if code != http.StatusAccepted {
+		t.Fatalf("load %d %v", code, got)
+	}
+	p.drain()
+	_, got = p.as("bob", "GET", "/ui/samples", nil)
+	list, _ := got["samples"].([]any)
+	first, _ := list[0].(map[string]any)
+	ns, _ := first["namespace"].(string)
+	if first["state"] != "ready" || ns == "" {
+		t.Fatalf("after the worker ran: %v", got)
+	}
+	_, got = p.asIn("ada", ns, "GET", "/ask?q=Which+plan+is+Juniper+Labs+on", nil)
+	if said, _ := got["answer"].(string); !strings.Contains(said, "Enterprise") {
+		t.Errorf("the sample says %v", got)
+	}
+	if code, got := p.asIn("bob", ns, "DELETE", "/ui/samples", nil); code != http.StatusForbidden {
+		t.Errorf("bob deleted the sample: %d %v", code, got)
+	}
+	if code, got := p.asIn("ada", ns, "DELETE", "/ui/samples", nil); code != http.StatusOK {
+		t.Errorf("delete %d %v", code, got)
+	}
+	if _, got = p.as("ada", "GET", "/ui/namespaces", nil); spaces(got)[ns] != nil {
+		t.Errorf("the sample is still listed: %v", got)
 	}
 }
 

@@ -33,6 +33,8 @@ You can also make your own role from the same list of actions.
 
 **Cloning a namespace.** Someone who may edit the ontology can [clone the namespace](https://github.com/gstamatakis95/argus-core/blob/main/docs/cloning.md). Rights given on one namespace do not carry over to its clones, so an admin has to give them there too. Rights on the whole workspace cover the clones as well.
 
+**Exploring a sample.** The same right loads a [sample](https://github.com/gstamatakis95/argus-core/blob/main/docs/samples.md) into a namespace of its own and deletes it again. Everyone with rights on the whole workspace can look at it.
+
 These rules always hold:
 
 - You can only give what you have yourself, and only an owner can make another owner. Putting someone in a team gives them the team's rights, so that counts too.
