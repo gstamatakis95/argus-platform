@@ -41,6 +41,8 @@ A number on a dashboard turns red at the same value that alerts, because both re
 | Programs | they restart, leak or log many errors. 30 minutes of silence alert too, unless `live = false`, which is for an environment that is not deployed yet |
 | Tests | one fails on main |
 
+The urgent ones (priority 1 and 2) and the broken promises below are also sent by e-mail to the owner. The rest show in Datadog only.
+
 There are also five promises (SLOs), such as "99.5% of requests do not fail". Each alerts when it is being broken fast.
 
 ## Two ways to send

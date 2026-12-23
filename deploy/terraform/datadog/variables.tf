@@ -128,9 +128,10 @@ variable "manage_log_pipeline" {
 }
 
 variable "notify" {
-  description = "Notification handles appended to monitor messages (tfvars or TF_VAR_notify, never committed)."
+  description = "Who gets the urgent alerts, such as \"@name@example.com\" (tfvars or TF_VAR_notify, never committed)."
   type        = string
   default     = ""
+  sensitive   = true
 }
 
 variable "notify_max_priority" {

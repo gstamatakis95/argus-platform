@@ -289,6 +289,14 @@ locals {
   }
 }
 
+# A warning in the plan, not an error: a test environment may want no messages.
+check "alerts_reach_someone" {
+  assert {
+    condition     = !var.manage_monitors || !var.live || var.notify != ""
+    error_message = "notify is empty: the monitors alert inside Datadog only, and nobody gets a message."
+  }
+}
+
 resource "datadog_monitor" "argus" {
   for_each = local.monitors
 
