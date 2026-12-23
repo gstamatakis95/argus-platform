@@ -68,6 +68,8 @@ type Workspaces interface {
 	WorkspaceExists(ctx context.Context, tenant string) (bool, error)
 	CreateWorkspace(ctx context.Context, tenant, name, by string) error
 	RenameWorkspace(ctx context.Context, tenant, name string) error
+	// LockWorkspace makes every other transaction that locks the workspace wait until this one ends.
+	LockWorkspace(ctx context.Context, tenant string) error
 
 	Members(ctx context.Context, tenant string) ([]Member, error)
 	// CountMembers counts those with a role, or all when role is empty.

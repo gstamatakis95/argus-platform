@@ -6,7 +6,8 @@
 #   deploy/aws/from-machine.sh plan <aws|cloudflare|datadog>    plan, save it, and list what would change
 #   deploy/aws/from-machine.sh apply <aws|cloudflare|datadog>   apply exactly the saved plan (it may not delete anything
 #                                                               unless TF_ALLOW_DESTROY=1)
-#   deploy/aws/from-machine.sh deploy [step...]                 the steps of deploy.sh (default: all, in order)
+#   deploy/aws/from-machine.sh deploy [step...]                 the steps of deploy.sh (default: all, in order).
+#                                                               outputs always runs first, the others read its files
 #
 # Needs terraform, the AWS CLI, docker, jq, go, node, pnpm and a signed-in `op`. AWS credentials come from AWS_PROFILE,
 # after `aws sso login`. The other credentials are read from the 1Password vault argus and never printed.
@@ -79,9 +80,14 @@ case "${1:-}" in
   deploy)
     shift
     setup
+    # The steps hand each other files with secrets in them. They get a folder of their own, gone when the deploy ends.
+    TMPDIR="$(mktemp -d)"
+    export TMPDIR
+    trap 'rm -rf "$TMPDIR"' EXIT
     datadog_key
     cloudflare_token
     [[ $# -gt 0 ]] || set -- outputs secrets images node edge verify
+    [[ "$1" == outputs ]] || set -- outputs "$@"
     for step in "$@"; do "$HERE/deploy.sh" "$step"; done ;;
   *) usage ;;
 esac

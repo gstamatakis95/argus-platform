@@ -14,6 +14,7 @@ import (
 	"connectrpc.com/connect"
 
 	accessv1 "github.com/gstamatakis95/argus-platform/gen/go/argus/access/v1"
+	"github.com/gstamatakis95/argus-platform/internal/access/identity"
 	"github.com/gstamatakis95/argus-platform/internal/access/policy"
 	"github.com/gstamatakis95/argus-platform/internal/access/store"
 )
@@ -118,7 +119,7 @@ func (s *Service) checkInvite(ctx context.Context, tx store.Tx, c caller, in *st
 		}
 		in.TeamNames = append(in.TeamNames, names[id])
 	}
-	return nil
+	return s.mayJoin(ctx, tx, c, in.Tenant, in.Teams)
 }
 
 // namespaceExists checks a workspace has a namespace.
@@ -275,6 +276,9 @@ func (s *Service) join(ctx context.Context, tx store.Tx, c caller, in store.Invi
 	if id, err := tx.MemberByEmail(ctx, in.Tenant, in.Email); err != nil || id != "" {
 		return orErr(err, precondition("you are already a member"))
 	}
+	if err := s.stillGood(ctx, tx, in); err != nil {
+		return err
+	}
 	actions, _, err := roleActions(ctx, tx, in.Tenant, in.Role)
 	if err != nil {
 		return err
@@ -296,6 +300,32 @@ func (s *Service) join(ctx context.Context, tx store.Tx, c caller, in store.Invi
 	return tx.Audit(ctx, in.Tenant, store.AuditEvent{ActorID: c.Subject, Action: "invite.accepted",
 		TargetKind: "invite", TargetID: in.ID, Summary: "accepted the invite and joined as " + in.RoleName,
 		Details: details(map[string]any{"invited_by": in.InvitedBy, "teams": in.Teams, "grants": in.Grants})})
+}
+
+// stillGood fails unless whoever sent an invite may still give all that it gives. Somebody who was removed or given a
+// lesser role would otherwise come back through an invite to another address of theirs.
+func (s *Service) stillGood(ctx context.Context, tx store.Tx, in store.Invite) error {
+	by := caller{identity.Person{Subject: in.InvitedBy}}
+	err := s.require(ctx, tx, by, in.Tenant, "", "members.manage")
+	if err == nil {
+		_, err = s.mayGive(ctx, tx, by, in.Tenant, "", in.Role)
+	}
+	for _, g := range in.Grants {
+		if err != nil {
+			break
+		}
+		if _, _, gone := roleActions(ctx, tx, in.Tenant, g.Role); gone != nil {
+			continue
+		}
+		_, err = s.mayGive(ctx, tx, by, in.Tenant, g.Namespace, g.Role)
+	}
+	if err == nil {
+		err = s.mayJoin(ctx, tx, by, in.Tenant, in.Teams)
+	}
+	if connect.CodeOf(err) == connect.CodePermissionDenied {
+		return precondition("whoever invited you may no longer give this access: ask for a new invite")
+	}
+	return err
 }
 
 // joinTeams puts a new member in the invite's teams, skipping a team deleted since.

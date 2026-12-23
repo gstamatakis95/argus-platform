@@ -4,6 +4,7 @@ package service
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -155,6 +156,26 @@ func (s *Service) DeleteTeam(ctx context.Context, req *connect.Request[accessv1.
 	return connect.NewResponse(&accessv1.DeleteTeamResponse{}), err
 }
 
+// mayJoin fails unless the caller holds everything the teams do, since whoever is put in a team gets its rights.
+func (s *Service) mayJoin(ctx context.Context, tx store.Tx, c caller, tenant string, teams []string) error {
+	if len(teams) == 0 {
+		return nil
+	}
+	grants, err := tx.Grants(ctx, tenant)
+	if err != nil {
+		return err
+	}
+	for _, g := range grants {
+		if g.SubjectKind != policy.SubjectTeam || !slices.Contains(teams, g.SubjectID) {
+			continue
+		}
+		if _, err := s.mayGive(ctx, tx, c, tenant, g.Namespace, g.Role); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // SetTeamMembers adds and removes members of a team.
 func (s *Service) SetTeamMembers(ctx context.Context, req *connect.Request[accessv1.SetTeamMembersRequest]) (
 	*connect.Response[accessv1.Team], error) {
@@ -168,6 +189,11 @@ func (s *Service) SetTeamMembers(ctx context.Context, req *connect.Request[acces
 		t, err := findTeam(ctx, tx, tenant, id)
 		if err != nil {
 			return err
+		}
+		if len(req.Msg.GetAdd()) > 0 {
+			if err := s.mayJoin(ctx, tx, c, tenant, []string{id}); err != nil {
+				return err
+			}
 		}
 		if err := tx.AddToTeam(ctx, tenant, id, req.Msg.GetAdd()); err != nil {
 			return err

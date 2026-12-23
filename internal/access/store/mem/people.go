@@ -303,3 +303,11 @@ func (t *tx) RemoveFromTeam(_ context.Context, tenant, id string, users []string
 	}
 	return nil
 }
+
+// LockWorkspace finds the workspace. Transactions of this store run one after another, so there is nobody to hold back.
+func (t *tx) LockWorkspace(_ context.Context, tenant string) error {
+	if _, ok := t.workspaces[tenant]; !ok || !t.mine(tenant) {
+		return store.ErrNotFound
+	}
+	return nil
+}

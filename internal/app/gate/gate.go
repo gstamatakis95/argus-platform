@@ -11,6 +11,9 @@
 // acts for, and so does whoever comes through the edge with neither a person's token nor an API token. With
 // ARGUS_REQUIRE_SIGN_IN they are a visitor without a name instead.
 //
+// A request that stays open, such as a stream of alerts, is asked about again while it runs, and ends once the person
+// has lost what it was let in for.
+//
 // REST and MCP requests are judged by method and path, RPCs by core's own action names, both in the scope the request
 // will really work in.
 package gate
@@ -80,6 +83,7 @@ func (d *Denied) Error() string {
 type Gate struct {
 	cfg   config.Config
 	check Checker
+	again time.Duration
 	known cache[bool]
 	names cache[string]
 }
@@ -92,6 +96,7 @@ type caller struct {
 	name    string
 	tenant  string
 	expired *atomic.Bool
+	granted *granted
 }
 
 // refused notes that the access service did not accept the person's token.
@@ -118,7 +123,7 @@ type callerKey struct{}
 
 // New makes the gate of a process. Without an access service nobody's person is known.
 func New(cfg config.Config) *Gate {
-	g := &Gate{cfg: cfg}
+	g := &Gate{cfg: cfg, again: recheck}
 	if cfg.AccessURL != "" {
 		g.check = remote{accessv1connect.NewAccessServiceClient(&http.Client{Timeout: 5 * time.Second}, cfg.AccessURL)}
 	}
@@ -156,6 +161,9 @@ func (g *Gate) Wrap(next http.Handler) http.Handler {
 			if r = g.person(w, r, c); r == nil {
 				return
 			}
+			ctx, stop := g.while(r.Context(), c)
+			defer stop()
+			r = r.WithContext(ctx)
 		}
 		next.ServeHTTP(w, r)
 	})
@@ -211,7 +219,7 @@ func (g *Gate) nameOf(ctx context.Context, c caller) (string, error) {
 // admit asks whether the person a request is made for may make it. The agent tools open to whoever may edit, and to
 // whoever holds all of agentRights.
 func (g *Gate) admit(r *http.Request, s scope.Scope) error {
-	need := ActionFor(r.Method, r.URL.Path)
+	need := ActionFor(r)
 	err := g.Allow(r.Context(), s, need)
 	var no *Denied
 	if need != access.OntologyEdit || !agentRoute(r.URL.Path) || !errors.As(err, &no) {
@@ -242,7 +250,7 @@ func (g *Gate) identify(r *http.Request) (caller, bool) {
 		telemetry.Count("argus.auth.requests", 1, map[string]string{"method": "machine", "outcome": "ok"})
 		return c, true
 	}
-	c.expired = &atomic.Bool{}
+	c.expired, c.granted = &atomic.Bool{}, &granted{}
 	if t := r.Header.Get(TenantHeader); t != "" {
 		c.tenant = t
 	}
@@ -289,6 +297,7 @@ func (g *Gate) Allow(ctx context.Context, s scope.Scope, action string) error {
 	if !allowed {
 		return &Denied{Reason: fmt.Sprintf("you need %s on %s", action, s.Key()), Action: action}
 	}
+	c.granted.add(right{s, action})
 	return nil
 }
 

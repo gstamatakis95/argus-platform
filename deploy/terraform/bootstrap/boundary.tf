@@ -6,7 +6,7 @@
 # What it denies, whatever the role's own policies say:
 #   * IAM users, access keys, login passwords and SAML/OIDC providers (people use IAM Identity Center, CI uses OIDC)
 #   * creating or changing a role without this boundary, or removing the boundary from a role
-#   * changing the boundary itself, the three bootstrap roles or the GitHub OIDC provider
+#   * changing the boundary itself, the three bootstrap roles, OrganizationAccountAccessRole or the GitHub OIDC provider
 #   * deleting the state bucket, changing its policy or turning off its versioning or encryption
 #   * leaving the organisation, account settings, and turning off CloudTrail logging
 #   * any regional action outside aws_region and var.allowed_regions (global services excepted)

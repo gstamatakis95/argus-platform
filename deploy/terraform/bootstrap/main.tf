@@ -39,7 +39,9 @@ locals {
   state_bucket = coalesce(var.state_bucket_name, "argus-tfstate-${local.account_id}-${var.aws_region}")
 
   # Roles and policies the deploy role must never change, so it cannot widen its own power.
-  protected_role_names = ["argus-plan", "argus-deploy", "argus-claude"]
+  # AWS Organizations makes OrganizationAccountAccessRole in every member account: an administrator without the
+  # boundary. Whoever may rewrite its trust policy can become it, so it is off limits like our own three.
+  protected_role_names = ["argus-plan", "argus-deploy", "argus-claude", "OrganizationAccountAccessRole"]
   boundary_name        = "argus-boundary"
   boundary_arn         = "arn:${local.partition}:iam::${local.account_id}:policy/${local.boundary_name}"
 }

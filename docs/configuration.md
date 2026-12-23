@@ -25,6 +25,7 @@ One binary, one process per subcommand: `serve`, `relay`, `worker`, `migrate`, `
 | `ARGUS_JOBS_KEEP_DONE_DAYS` | `7` | Finished jobs are deleted after this many days. |
 | `ARGUS_UPLOADS_BUCKET` | none | S3 bucket the browser uploads to with a presigned POST (`memory` in tests). Locally `AWS_ENDPOINT_URL_S3` points the AWS SDK at SeaweedFS. Without it the workbench keeps dropped files on the disk of the `serve` process, which then reads them itself, and `/platform/uploads` answers 503. |
 | `ARGUS_UPLOAD_MAX_BYTES` | `52428800` | Largest upload, signed into each presigned POST and checked again on complete. |
+| `ARGUS_READ_MEMORY_MB` | `3000` | Core's setting: memory one uploaded file may take while it is read, in MB. A process reads one such file at a time. The chart sets `512`, for pods that may use 1 GB. |
 | `ARGUS_UPLOAD_URL_TTL_S` | `900` | Lifetime of a presigned POST. A job still waiting an hour after that is parked as dead. |
 | `ARGUS_DEFAULT_TENANT` | `default` | Tenant of callers the edge did not vouch for (`x-argus-tenant` counts only with the edge's shared secret). |
 | `ARGUS_TAP_TENANT` | `default` | Tenant the live change tap's jobs are filed in. |

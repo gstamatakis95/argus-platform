@@ -45,11 +45,21 @@ data "aws_iam_policy_document" "claude_deny" {
     actions   = ["secretsmanager:GetSecretValue", "ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath"]
     resources = ["*"]
   }
+  # The state holds the values of secrets Terraform made, so it is closed for reading too.
   statement {
-    sid       = "NoStateWrites"
-    effect    = "Deny"
-    actions   = ["s3:PutObject", "s3:DeleteObject", "s3:DeleteObjectVersion"]
+    sid    = "NoStateObjects"
+    effect = "Deny"
+    actions = [
+      "s3:GetObject", "s3:GetObjectVersion", "s3:PutObject", "s3:DeleteObject", "s3:DeleteObjectVersion",
+    ]
     resources = ["${aws_s3_bucket.state.arn}/*"]
+  }
+  # What people uploaded. ReadOnlyAccess would let this role read it.
+  statement {
+    sid       = "NoUploads"
+    effect    = "Deny"
+    actions   = ["s3:GetObject", "s3:GetObjectVersion"]
+    resources = ["arn:${local.partition}:s3:::argus-*-uploads-*/*"]
   }
 }
 

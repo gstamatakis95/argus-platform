@@ -69,7 +69,9 @@ func (s *Service) authenticate(ctx context.Context, h http.Header) (caller, erro
 	return c, s.internal(err)
 }
 
-// request gathers what an engine needs to decide whether the caller may act on a scope of the bound tenant.
+// request gathers what an engine needs to decide whether the caller may act on a scope of the bound tenant. A namespace
+// nobody registered here, such as a copy made in the workbench, is in the workspace all the same: rights on the whole
+// workspace cover it.
 func (s *Service) request(ctx context.Context, tx store.Tx, subject, email, tenant, ns, action string) (
 	authz.Request, bool, error) {
 	r := authz.Request{Tenant: tenant, Namespace: ns, Subject: subject, Email: email, Action: action}
@@ -87,6 +89,9 @@ func (s *Service) request(ctx context.Context, tx store.Tx, subject, email, tena
 	}
 	for _, n := range nss {
 		r.Namespaces = append(r.Namespaces, n.Name)
+	}
+	if ns != "" && !slices.Contains(r.Namespaces, ns) {
+		r.Namespaces = append(r.Namespaces, ns)
 	}
 	grants, err := tx.Grants(ctx, tenant)
 	if err != nil {

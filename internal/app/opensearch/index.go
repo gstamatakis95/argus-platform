@@ -169,7 +169,7 @@ func (x *Index) addVectors(ctx context.Context, kind string, dims int) error {
 
 // key is the id of a document in the shared index.
 func key(s search.Scope, id string) string {
-	return s.Slug() + ":" + id
+	return s.Key() + ":" + id
 }
 
 // Put writes documents.
