@@ -9,7 +9,7 @@ There is one environment, `dev`.
 <picture><source media="(max-width: 1199px)" srcset="diagrams/stacks-phone.svg">
 <img src="diagrams/stacks.svg" alt="The Terraform stacks, in the order they are applied"></picture>
 
-All five are applied, and `dev` runs since 23 December 2026. The [step by step list](../deploy/terraform/README.md) says what to do once by hand.
+The [step by step list](../deploy/terraform/README.md) says what to do once by hand.
 
 ## A deploy
 
@@ -93,6 +93,6 @@ The management account runs nothing, so a mistake in the running system cannot r
 | Cloudflare | $6 |
 | **Total** | **about $175** |
 
-These are list prices from 22 December 2026, before tax, without the models and Datadog. The AWS part is about $170, so the budget alert is set to $200 and first warns at 80% of it.
+These are list prices from 22 December 2026, before tax, without the models and Datadog. Set `budget_amount_usd` in the `bootstrap` stack to the amount you want to be warned at. It is $200 unless you change it.
 
 About $65 of this can be saved. `opensearch_instance_type = "t3.small.search"` has half the memory and costs half. `enable_interface_endpoints = false` drops the private links, and our machine then reaches the same services over its own connection.

@@ -1,6 +1,6 @@
 # 28. The work queue is a Postgres table
 
-Decided by George on 21 December 2026: the platform runs no queue service. S3 holds the bytes and a Postgres table holds the work. There is no Cloudflare Queues, no SQS and no S3 event notification. This replaces the Cloudflare Queue, its HTTP pull consumer and the edge Worker's local stand-in for it (the `QueueBuffer` Durable Object) that docs 23 and 24 describe.
+Decided on 21 December 2026: the platform runs no queue service. S3 holds the bytes and a Postgres table holds the work. There is no Cloudflare Queues, no SQS and no S3 event notification. This replaces the Cloudflare Queue, its HTTP pull consumer and the edge Worker's local stand-in for it (the `QueueBuffer` Durable Object) that an earlier plan had.
 
 Why: the platform already runs Postgres for core's tables, so a table adds no service to operate, pay for, secure or mirror locally. Postgres also supplies everything a queue needs: `FOR UPDATE SKIP LOCKED` for claims, leases in a column, `LISTEN/NOTIFY` to wake workers, and transactions, so a job and the rows that describe it commit together. At about 1,000 tenants and document-sized jobs, the load is tens of claims a second at the very most, well within one RDS instance.
 
@@ -62,7 +62,7 @@ While a handler runs, a heartbeat extends its lease every third of `ARGUS_JOBS_L
 
 The tenant is the edge Worker's `x-argus-tenant`, trusted only on requests that carry the edge's shared secret (the Worker sets it from the verified sign-in). Any other caller gets `ARGUS_DEFAULT_TENANT`. `GET /platform/jobs/<id>` answers only for the caller's tenant.
 
-The bucket is `deploy/terraform/aws/uploads.tf`. It is private, encrypted, TLS only and accepts writes only under `tenants/`. CORS allows POST from the workbench's origins, and incomplete multipart uploads are aborted after a day. There is no versioning and no replication, because George chose no backups for now. The app's role may Put, Get and Delete under `tenants/*` only. Locally the bucket is `argus-uploads-local` in SeaweedFS (`make up`).
+The bucket is `deploy/terraform/aws/uploads.tf`. It is private, encrypted, TLS only and accepts writes only under `tenants/`. CORS allows POST from the workbench's origins, and incomplete multipart uploads are aborted after a day. There is no versioning and no replication, so uploads are not backed up. The app's role may Put, Get and Delete under `tenants/*` only. Locally the bucket is `argus-uploads-local` in SeaweedFS (`make up`).
 
 ## The live tap
 

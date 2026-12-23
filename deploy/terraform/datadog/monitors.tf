@@ -48,7 +48,7 @@ locals {
     }
 
     "relay-lag" = {
-      name     = "Relay lag (W9)"
+      name     = "Relay lag"
       type     = "query alert"
       query    = "max(last_10m):max:argus.relay.lag_seconds{env:${var.env}} > ${var.relay_lag_critical_s}"
       service  = local.services.relay
@@ -97,7 +97,7 @@ locals {
     }
 
     "tap-freshness" = {
-      name     = "Wikipedia stream freshness (W5, W6)"
+      name     = "Wikipedia stream freshness"
       type     = "query alert"
       query    = "max(last_10m):max:argus.tap.last_event_age_seconds{env:${var.env}} > ${var.tap_age_critical_s}"
       service  = local.services.edge
@@ -116,7 +116,7 @@ locals {
     }
 
     "llm-spend-daily" = {
-      name            = "LLM spend per day (W7)"
+      name            = "LLM spend per day"
       type            = "query alert"
       query           = "sum(last_1d):sum:argus.llm.cost_usd{env:${var.env}}.as_count() > ${var.llm_daily_budget_usd}"
       service         = local.services.worker

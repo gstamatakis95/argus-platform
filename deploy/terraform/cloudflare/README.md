@@ -53,6 +53,6 @@ Sensitive outputs (`tunnel_token`, `origin_shared_secret`, `edge_api_token`, `tu
 
 ## Not verified
 
-Applied on 23 December 2026. Requests without a login are sent to Cloudflare's sign-in, and the service token reaches the
+This stack has been applied. Requests without a login are sent to Cloudflare's sign-in, and the service token reaches the
 app. Still unproven: the sign-in of a person with a Cloudflare account, and the Logpush field lists of the zone
 datasets, which need a domain of our own.

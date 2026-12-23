@@ -76,5 +76,4 @@ encrypted state bucket, and runtime secrets are put into Secrets Manager outside
 
 ## Not verified
 
-All five stacks are applied (23 December 2026, `aws` and `cloudflare` from the owner's machine). What is still unproven
-is listed in each stack's README.
+Every stack has been applied for real. What is still unproven is listed in each stack's README.
