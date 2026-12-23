@@ -52,10 +52,8 @@ dashboards, log pipeline, catalog and percentiles are in place, and the 120 acti
 
 Still open:
 
-- That the AWS integration collects anything. No `aws.*` metric had arrived right after the apply, and there is no
-  database or search domain yet to report on.
-- `aws.*`, `postgresql.*`, `elasticsearch.*` and `container.*` numbers and the SLOs, until something is deployed. The
-  app, access and runtime metrics were seen with real data under `env:ci` (the `telemetry` job of the `datadog` workflow).
+- That every `aws.*`, `postgresql.*`, `elasticsearch.*` and `container.*` number arrives. `dev` runs since 23 December
+  2026, and its requests, relay and jobs data were seen on the first day.
 - The Cloudflare integration. One made by hand already exists and works, so `cloudflare_integration_token` is not set.
   To move it into Terraform, import it instead of creating a second one:
   `terraform import 'datadog_integration_cloudflare_account.argus[0]' <id>`.

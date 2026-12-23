@@ -53,5 +53,6 @@ Sensitive outputs (`tunnel_token`, `origin_shared_secret`, `edge_api_token`, `tu
 
 ## Not verified
 
-Never planned or applied. Unproven: the Logpush field lists of the zone datasets, the Datadog intake path
-(`/v1/input`, as argus used), and the login with a Cloudflare account on a workers.dev hostname.
+Applied on 23 December 2026. Requests without a login are sent to Cloudflare's sign-in, and the service token reaches the
+app. Still unproven: the sign-in of a person with a Cloudflare account, and the Logpush field lists of the zone
+datasets, which need a domain of our own.

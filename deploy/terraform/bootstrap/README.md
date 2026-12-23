@@ -51,5 +51,6 @@ roles (docs/hosting.md).
 
 ## Not verified
 
-Applied, and the `datadog` stack has been applied from GitHub Actions with its deploy role. Unproven until the `aws` stack runs: that the boundary's region condition leaves every global call the other stacks
-make working (the `global_actions` list), and that Bedrock cross-region inference passes it.
+Applied, and the `datadog` stack has been applied from GitHub Actions with its deploy role. The `aws` stack was applied by
+the owner, not with that role, so two things are unproven: that the boundary's region condition leaves every global call of
+that stack working (the `global_actions` list), and that Bedrock cross-region inference passes it.

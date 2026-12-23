@@ -63,6 +63,5 @@ that passes `snapshot_role_arn`.
 
 ## Not verified
 
-Never planned against an account or applied. In particular unproven: the user data on a real boot (k3s install, the
-registry sign-in helper, cloudflared under `setpriv`), the Google federation and the Cedar schema upload, that `OpenSearch_3.9` with `t3.medium.search` is offered in the chosen region, that the
-RDS parameters apply cleanly on the first boot, and the Bedrock resource ARNs for inference profiles.
+Applied on 22 and 23 December 2026, and `dev` runs on it. Still unproven: the Google federation, and the Bedrock resource
+ARNs for inference profiles.
