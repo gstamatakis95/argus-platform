@@ -308,7 +308,8 @@ func network() *canvas {
 	out := c.Box(30, 146, 150, 88, draw.People, "Everyone", "on the internet")
 	edge := c.Box(230, 142, 190, 96, draw.Plain, "Cloudflare", "login, limits, a signature on each request")
 	c.Area(470, 30, 460, 320, "Our private network in AWS")
-	node := c.Box(490, 130, 200, 120, draw.Agent, "Our machine", "opens the tunnel itself, accepts no connections from outside")
+	node := c.Box(490, 130, 200, 120, draw.Agent, "Our machine",
+		"opens the tunnel itself, accepts no connections from outside")
 	db := c.Box(750, 72, 160, 72, draw.Store, "Postgres", "no public address")
 	index := c.Box(750, 154, 160, 72, draw.Store, "OpenSearch", "no public address")
 	links := c.Box(750, 236, 160, 96, draw.Store, "AWS services", "files, secrets and images, by private links")

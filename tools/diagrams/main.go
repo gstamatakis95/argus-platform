@@ -1,8 +1,8 @@
 // Command diagrams draws every diagram in docs/diagrams. Run it after changing a drawing, and with -check in CI.
 //
-// A diagram is two functions: the wide one places things by hand on a canvas 960 wide, and the one for a phone writes the
-// same content from top to bottom. The look, the layout check and what each colour means come from argus-core's package
-// tools/draw.
+// A diagram is two functions: the wide one places things by hand on a canvas 960 wide, and the one for a phone writes
+// the same content from top to bottom. The look, the layout check and what each colour means come from argus-core's
+// package tools/draw.
 package main
 
 import "github.com/gstamatakis95/argus-core/tools/draw"
