@@ -19,6 +19,7 @@ env:
   DD_SITE: datadoghq.eu
 jobs:
   code-security:
+    name: code-security
     runs-on: ubuntu-latest
     env:
       DD_API_KEY: ${{ secrets.DD_API_KEY }}
@@ -46,11 +47,12 @@ jobs:
         run: echo "No DD_API_KEY secret, so Datadog Code Security is skipped."
 
   telemetry:
+    name: telemetry
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
       postgres:
-        image: mirror.gcr.io/library/postgres:17.12
+        image: mirror.gcr.io/library/postgres:17.12@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
         env: {POSTGRES_USER: argus, POSTGRES_PASSWORD: argus, POSTGRES_DB: argus}
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U argus" --health-interval 5s --health-retries 20
