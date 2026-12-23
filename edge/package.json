@@ -27,7 +27,7 @@
 		"wrangler": "4.176.1"
 	},
 	"engines": {
-		"node": ">=22"
+		"node": ">=22.19.0"
 	},
 	"packageManager": "pnpm@10.28.0",
 	"pnpm": {
