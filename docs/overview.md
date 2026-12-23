@@ -72,9 +72,9 @@ The programs, the tables and the edge Worker are the same as in the cloud. Only 
 | The service, the worker, the relay, access, uploads, the local stack | Built, and tested on every change |
 | AWS organisation and the accounts, state bucket and CI roles | Set up |
 | What core offers: agent suggestions, cloned namespaces, answer tests, fast reads of the ontology | Built, and part of the service |
-| Datadog dashboards and alerts | Written in Terraform, not applied yet. Every pull request already sends test numbers |
-| The GitHub Pages address that forwards to the service | Built, starts with the first deploy |
-| Network, database, search and the rest of the cloud | Written in Terraform, not applied yet |
-| Putting a commit online | Written ([a deploy](hosting.md#a-deploy)), not run yet |
+| Datadog dashboards and alerts | Applied for dev |
+| The GitHub Pages address that forwards to the service | Built, not online yet. The deploy workflow publishes it |
+| The dev environment: network, database, search, server, edge and login page | Live since 23 December 2026 |
+| Putting a commit online | Done for dev from a person's machine. The [deploy workflow](hosting.md#a-deploy) on GitHub has not run yet |
 | Checking the Google sign-in token at the edge | Not built yet |
 | Customers' own model keys, with a spend limit each | Not built yet |
