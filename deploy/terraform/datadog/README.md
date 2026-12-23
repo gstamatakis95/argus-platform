@@ -14,14 +14,14 @@ Argus observability as code on the Datadog EU site (docs/observability.md), adap
 | Dashboards | Seven. `dashboards.tf` draws them, one `dashboard*.tf` file each says what is on them |
 | Log pipeline | "Argus app (JSON)": date, status, message, service, trace id remappers, `route` -> `http.route` |
 | Software Catalog | system `argus` and services `argus-edge`, `-api`, `-worker`, `-relay`, `-access` (v3 entities, lifecycle experimental, owner team `argus`, links to docs, monitors and dashboards), organisation-wide, so only the state of `catalog_env` creates them (`manage_catalog`) |
-| Synthetics | API test on `/health` every 5 minutes from two EU locations, only when `synthetics_health_url` is set |
+| Synthetics | Calls the public address (`/healthz`, open to everyone, answered by the edge alone) every 5 minutes from two EU places and alerts, priority 1, when both fail. Only when `synthetics_health_url` is set. `deploy/aws/from-machine.sh` sets it from the cloudflare stack, GitHub needs it in `TFVARS_DATADOG` |
 
 The tags of Argus's own metrics are a closed list (`internal/app/metrics`). The monitors filter them by `env`.
 
 ## Cost
 
 Nothing extra in Terraform's scope: the organisation's existing plan covers integrations, monitors, SLOs, dashboards
-and pipelines. One API test at a 5-minute interval is about 8,600 runs a month (Synthetics API test pricing applies).
+and pipelines. The test of the public address runs every 5 minutes from two places, about 17,300 runs a month (Synthetics API test pricing applies).
 The AWS integration polls CloudWatch for four namespaces only (Cognito, Bedrock AgentCore, RDS, S3: `aws_metric_namespaces`), AWS bills those `GetMetricData` calls, about $1 to $3 a month at this size.
 
 ## How to plan and apply

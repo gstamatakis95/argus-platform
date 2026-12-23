@@ -225,7 +225,7 @@ variable "rds_free_storage_warning_bytes" {
 }
 
 variable "synthetics_health_url" {
-  description = "URL of the API health check, e.g. https://<worker>.<subdomain>.workers.dev/health (null: no test)."
+  description = "Open health path of the edge, https://<worker>.<subdomain>.workers.dev/healthz (null: no test)."
   type        = string
   default     = null
 }

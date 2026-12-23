@@ -1,17 +1,20 @@
-# One Synthetics API test on the API's /health (docs/observability.md), every 5 minutes from EU managed
-# locations. Off unless synthetics_health_url is set (the public URL of the edge Worker, which forwards /health to the
-# origin). /health is not behind Access, so the test sends no service token.
+# One Synthetics test that calls the public address every 5 minutes from two EU places (docs/observability.md). Off
+# unless synthetics_health_url is set. It asks for /healthz, the one path that stays open (../cloudflare/access.tf), so
+# Datadog needs no sign-in token. The edge answers it alone: the programs behind it have their own silence monitors.
 
 resource "datadog_synthetics_test" "health" {
   count = var.synthetics_health_url != null ? 1 : 0
 
-  name      = "${local.name_prefix} API /health"
+  name      = "${local.name_prefix} public address answers"
   type      = "api"
   subtype   = "http"
   status    = "live"
   locations = var.synthetics_locations
-  tags      = concat(local.common_tags, ["service:${local.services.api}"])
-  message   = join("", ["The Argus API health check failed from Datadog Synthetics.\n\n", var.notify])
+  tags      = concat(local.common_tags, ["service:${local.services.edge}"])
+  message = join("\n\n", compact([
+    "The public address of argus is down, slow or answers something else. Look at the edge Worker first.",
+    var.notify,
+  ]))
 
   request_definition {
     method  = "GET"
@@ -25,6 +28,13 @@ resource "datadog_synthetics_test" "health" {
     target   = "200"
   }
 
+  # A sign-in page or an error page of Cloudflare is no answer of the edge.
+  assertion {
+    type     = "body"
+    operator = "contains"
+    target   = "argus-edge"
+  }
+
   assertion {
     type     = "responseTime"
     operator = "lessThan"
@@ -32,7 +42,10 @@ resource "datadog_synthetics_test" "health" {
   }
 
   options_list {
-    tick_every = 300
+    tick_every          = 300
+    min_location_failed = length(var.synthetics_locations)
+    monitor_name        = "${local.name_prefix} public address answers"
+    monitor_priority    = 1
 
     retry {
       count    = 1
