@@ -90,8 +90,8 @@ func TestCredentials(t *testing.T) {
 		want    int
 	}{
 		{"/ontology", nil, 401}, {"/healthz", nil, 200}, {"/readyz", nil, 200}, {"/health", nil, 200},
-		{"/ontology", []string{EdgeHeader, "wrong"}, 401}, {"/ontology", []string{EdgeHeader, ""}, 401},
-		{"/ontology", []string{EdgeHeader, "edge"}, 200}, {"/ontology", []string{"Authorization", "Bearer tok"}, 200},
+		{"/ontology", []string{edgeHeader, "wrong"}, 401}, {"/ontology", []string{edgeHeader, ""}, 401},
+		{"/ontology", []string{edgeHeader, "edge"}, 200}, {"/ontology", []string{"Authorization", "Bearer tok"}, 200},
 		{"/ontology", []string{"Authorization", "Bearer edge"}, 401}, {"/mcp", nil, 401},
 		{"/argus.search.v1.SearchService/Search", nil, 401},
 	} {
@@ -103,7 +103,7 @@ func TestCredentials(t *testing.T) {
 
 // TestTenantNeedsAPerson checks that nobody picks a tenant by writing a header.
 func TestTenantNeedsAPerson(t *testing.T) {
-	edge := []string{EdgeHeader, "edge", TenantHeader, "acme", "Argus-Tenant", "acme"}
+	edge := []string{edgeHeader, "edge", tenantHeader, "acme", "Argus-Tenant", "acme"}
 	if _, got := send(guarded(nil), "GET", "/ontology", edge...); got != "default/default default default" {
 		t.Errorf("without an access service: %q", got)
 	}
@@ -111,7 +111,7 @@ func TestTenantNeedsAPerson(t *testing.T) {
 	if _, got := send(guarded(f), "GET", "/ontology", edge...); got != "default/default default default" {
 		t.Errorf("without a person: %q", got)
 	}
-	person := append(edge, PersonHeader, "jwt", NamespaceHeader, "calls")
+	person := append(edge, personHeader, "jwt", namespaceHeader, "calls")
 	if _, got := send(guarded(f), "GET", "/ontology", person...); got != "acme/calls acme acme" {
 		t.Errorf("a person of acme: %q", got)
 	}
@@ -122,10 +122,10 @@ func TestTenantNeedsAPerson(t *testing.T) {
 
 // TestSameScopeIsAskedAndServed checks that every way to name a namespace is the one the access service hears.
 func TestSameScopeIsAskedAndServed(t *testing.T) {
-	for _, c := range [][]string{{"/ontology", NamespaceHeader, "x"}, {"/ontology", "Cookie", "argus_ns=x"},
+	for _, c := range [][]string{{"/ontology", namespaceHeader, "x"}, {"/ontology", "Cookie", "argus_ns=x"},
 		{"/ontology?ns=x"}} {
 		f := &fake{allow: []string{"ontology.read"}}
-		h := append([]string{EdgeHeader, "edge", PersonHeader, "jwt"}, c[1:]...)
+		h := append([]string{edgeHeader, "edge", personHeader, "jwt"}, c[1:]...)
 		if _, got := send(guarded(f), "GET", c[0], h...); got != "default/x default default" ||
 			f.seen[0].scope != "default/x" {
 			t.Errorf("%v: served %q, asked %v", c, got, f.seen)
@@ -136,7 +136,7 @@ func TestSameScopeIsAskedAndServed(t *testing.T) {
 // TestDecisions checks refusals, the cache and an access service that is down.
 func TestDecisions(t *testing.T) {
 	f := &fake{allow: []string{"ontology.read"}}
-	h, who := guarded(f), []string{EdgeHeader, "edge", PersonHeader, "jwt"}
+	h, who := guarded(f), []string{edgeHeader, "edge", personHeader, "jwt"}
 	for range 2 {
 		if code, _ := send(h, "GET", "/ontology", who...); code != 200 {
 			t.Fatal(code)
@@ -152,7 +152,7 @@ func TestDecisions(t *testing.T) {
 	if code, _ := send(guarded(&fake{err: ErrUnavailable}), "GET", "/ontology", who...); code != 503 {
 		t.Errorf("a silent access service: %d", code)
 	}
-	if code, _ := send(h, "GET", "/ontology", append(who, NamespaceHeader, "Not A Name")...); code != 400 {
+	if code, _ := send(h, "GET", "/ontology", append(who, namespaceHeader, "Not A Name")...); code != 400 {
 		t.Errorf("a bad namespace: %d", code)
 	}
 }
@@ -196,7 +196,7 @@ func TestActionFor(t *testing.T) {
 		{"DELETE", "/rules/ask", "ontology.edit"}, {"DELETE", "/rules/x%2Fsource", "ontology.edit"},
 		{"POST", "/search/reindex", "ontology.edit"}, {"POST", "/nowhere", "ontology.edit"},
 		{"GET", "/nowhere/export", "ontology.read"}} {
-		if got := ActionFor(httptest.NewRequest(c[0], c[1], nil)); got != c[2] {
+		if got := actionFor(httptest.NewRequest(c[0], c[1], nil)); got != c[2] {
 			t.Errorf("%s %s needs %s, want %s", c[0], c[1], got, c[2])
 		}
 	}
@@ -260,7 +260,7 @@ func TestALostRightEndsAnOpenRequest(t *testing.T) {
 				case <-time.After(300 * time.Millisecond):
 				}
 			}))
-			send(h, "GET", "/ontology", EdgeHeader, "edge", PersonHeader, "jwt")
+			send(h, "GET", "/ontology", edgeHeader, "edge", personHeader, "jwt")
 			if ended != c.ends {
 				t.Errorf("ended %v, want %v", ended, c.ends)
 			}
@@ -290,7 +290,7 @@ func (leaving) Name(context.Context, string) (string, error) {
 // TestAgentsMaySuggestWithoutEditing checks who reaches the agent tools: whoever may edit, and whoever may read, ask
 // and suggest. The right to suggest opens nothing else.
 func TestAgentsMaySuggestWithoutEditing(t *testing.T) {
-	who := []string{EdgeHeader, "edge", PersonHeader, "jwt"}
+	who := []string{edgeHeader, "edge", personHeader, "jwt"}
 	for _, c := range []struct {
 		allow []string
 		path  string
@@ -321,7 +321,7 @@ func TestARefusedPersonIsCounted(t *testing.T) {
 	mem := &telemetry.Memory{}
 	telemetry.Use(mem)
 	defer telemetry.Use(telemetry.Null{})
-	person := []string{EdgeHeader, "edge", PersonHeader, "token", TenantHeader, "acme"}
+	person := []string{edgeHeader, "edge", personHeader, "token", tenantHeader, "acme"}
 	send(guarded(&fake{err: &Denied{Reason: "sign in again", Expired: true}}), "GET", "/ontology", person...)
 	send(guarded(&fake{}), "GET", "/ontology", person...)
 	for outcome, want := range map[string]float64{"refused": 1, "ok": 1} {

@@ -18,8 +18,8 @@ import (
 	"github.com/gstamatakis95/argus-core/ports/telemetry"
 )
 
-// Sink sends to Datadog.
-type Sink struct {
+// sink sends to Datadog.
+type sink struct {
 	s     settings
 	meter meter
 	ship  *shipper
@@ -40,8 +40,8 @@ func Register(service, version string, level slog.Leveler) {
 }
 
 // start turns on what the settings ask for.
-func start(s settings, level slog.Leveler, out io.Writer) (*Sink, error) {
-	k := &Sink{s: s, stop: make(chan struct{})}
+func start(s settings, level slog.Leveler, out io.Writer) (*sink, error) {
+	k := &sink{s: s, stop: make(chan struct{})}
 	if s.mode == agentless {
 		k.meter = newAPI("https://api."+s.site, s)
 	} else {
@@ -69,7 +69,7 @@ func start(s settings, level slog.Leveler, out io.Writer) (*Sink, error) {
 
 // trace starts the tracer, which LLM Observability needs too, and the profiler. LLM Observability asks the Agent
 // first whether it takes its data: while there is none, everything else starts without it and poll tries again.
-func (k *Sink) trace() error {
+func (k *sink) trace() error {
 	if !k.s.tracing && !k.s.llmobs {
 		return nil
 	}
@@ -91,7 +91,7 @@ func (k *Sink) trace() error {
 }
 
 // options are how the tracer runs. Agentless, nothing takes traces, so none are kept.
-func (k *Sink) options(llm bool) []tracer.StartOption {
+func (k *sink) options(llm bool) []tracer.StartOption {
 	o := []tracer.StartOption{tracer.WithEnv(k.s.env), tracer.WithService(k.s.service),
 		tracer.WithServiceVersion(k.s.version), tracer.WithLogStartup(false), tracer.WithLLMObsEnabled(llm),
 		tracer.WithLLMObsMLApp(k.s.mlApp), tracer.WithLLMObsAgentlessEnabled(k.s.mode == agentless)}
@@ -105,14 +105,14 @@ func (k *Sink) options(llm bool) []tracer.StartOption {
 }
 
 // observe starts the tracer, with LLM Observability when it is wanted.
-func (k *Sink) observe() error {
+func (k *sink) observe() error {
 	err := tracer.Start(k.options(k.s.llmobs)...)
 	k.observing.Store(err == nil && k.s.llmobs)
 	return err
 }
 
 // poll asks core for its gauges once per interval, and the Agent again when it was not there for LLM Observability.
-func (k *Sink) poll() {
+func (k *sink) poll() {
 	t := time.NewTicker(k.s.gaugeEvery)
 	defer t.Stop()
 	for {
@@ -129,7 +129,7 @@ func (k *Sink) poll() {
 }
 
 // Metric sends one value.
-func (k *Sink) Metric(name, kind string, value float64, tags map[string]string) {
+func (k *sink) Metric(name, kind string, value float64, tags map[string]string) {
 	list := make([]string, 0, len(tags))
 	for t, v := range tags {
 		list = append(list, t+":"+v)
@@ -138,7 +138,7 @@ func (k *Sink) Metric(name, kind string, value float64, tags map[string]string) 
 }
 
 // Span opens a trace span and, for runs, answers and searches, their LLM Observability span.
-func (k *Sink) Span(ctx context.Context, name, resource string, tags map[string]string) (context.Context, func(error)) {
+func (k *sink) Span(ctx context.Context, name, resource string, tags map[string]string) (context.Context, func(error)) {
 	var ends []func(error)
 	if k.s.tracing && traced(ctx, name) {
 		o := []tracer.StartSpanOption{tracer.ResourceName(resource)}
@@ -200,7 +200,7 @@ func failure(err error) []llmobs.FinishSpanOption {
 
 // LLM records a model call that just ended, under the run or the answer that made it. It carries the numbers, never
 // the prompt or the answer.
-func (k *Sink) LLM(ctx context.Context, c telemetry.LLMCall) {
+func (k *sink) LLM(ctx context.Context, c telemetry.LLMCall) {
 	if !k.observing.Load() {
 		return
 	}
@@ -221,7 +221,7 @@ func (k *Sink) LLM(ctx context.Context, c telemetry.LLMCall) {
 }
 
 // Close sends what is left and stops.
-func (k *Sink) Close() {
+func (k *sink) Close() {
 	close(k.stop)
 	profiler.Stop()
 	if k.s.tracing || k.s.llmobs {

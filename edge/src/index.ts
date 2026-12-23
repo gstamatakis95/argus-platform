@@ -32,7 +32,7 @@ export { WikiTap } from "./tap/tap.ts";
 
 const TAP_NAME = "tap";
 
-export function tapStub(env: Env): DurableObjectStub<import("./tap/tap.ts").WikiTap> {
+function tapStub(env: Env): DurableObjectStub<import("./tap/tap.ts").WikiTap> {
 	return env.TAP.get(env.TAP.idFromName(TAP_NAME));
 }
 

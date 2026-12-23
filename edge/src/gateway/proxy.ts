@@ -8,7 +8,7 @@ import { type TraceContext, traceHeaders } from "../trace.ts";
 const HOP_BY_HOP = ["connection", "keep-alive", "proxy-connection", "transfer-encoding", "te", "trailer", "upgrade"];
 export const EDGE_AUTH_HEADER = "x-argus-edge-auth";
 /** Tells the app that the caller is a machine: `machine` when the request carries EDGE_API_TOKEN, else absent. */
-export const EDGE_CALLER_HEADER = "x-argus-edge-caller";
+const EDGE_CALLER_HEADER = "x-argus-edge-caller";
 
 export interface ProxyContext {
 	requestId: string;
@@ -27,7 +27,7 @@ export function originTarget(requestUrl: URL, originUrl: string): URL {
 }
 
 /** The headers sent to the origin: the caller's minus hop-by-hop, plus request id, trace, edge signature. */
-export function originHeaders(request: Request, env: Env, pc: Pick<ProxyContext, "requestId" | "trace">): Headers {
+function originHeaders(request: Request, env: Env, pc: Pick<ProxyContext, "requestId" | "trace">): Headers {
 	const headers = new Headers(request.headers);
 	for (const h of HOP_BY_HOP) headers.delete(h);
 	headers.delete(EDGE_AUTH_HEADER);

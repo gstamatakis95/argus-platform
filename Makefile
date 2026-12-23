@@ -128,7 +128,7 @@ diagrams: ## Redraw docs/diagrams, then check the wording and the links of the d
 lint-go: $(TOOLS) ## Vet, golangci-lint and the house rules
 	go vet ./...
 	golangci-lint run --allow-parallel-runners ./...
-	go run ./tools/gostyle .
+	go run $(CORE)/tools/gostyle .
 
 lint: lint-go ## The Go code, the Helm chart, the shell scripts and the edge Worker (Biome)
 	$(LOCAL)/up.sh tools

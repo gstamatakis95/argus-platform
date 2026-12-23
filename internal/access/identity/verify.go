@@ -27,8 +27,8 @@ type Person struct {
 	Picture       string
 }
 
-// ErrUnauthenticated is returned for a missing, malformed, expired or foreign token.
-var ErrUnauthenticated = errors.New("sign-in required")
+// errUnauthenticated is returned for a missing, malformed, expired or foreign token.
+var errUnauthenticated = errors.New("sign-in required")
 
 // KeySource gives the issuer's current public keys.
 type KeySource interface {
@@ -74,7 +74,7 @@ func (b *flexBool) UnmarshalJSON(data []byte) error {
 func (v *Verifier) Verify(ctx context.Context, raw string) (Person, error) {
 	tok, err := jwt.ParseSigned(raw, []jose.SignatureAlgorithm{jose.RS256, jose.ES256})
 	if err != nil || len(tok.Headers) == 0 {
-		return Person{}, ErrUnauthenticated
+		return Person{}, errUnauthenticated
 	}
 	var c claims
 	if err := v.claimsOf(ctx, tok, &c); err != nil {
@@ -87,7 +87,7 @@ func (v *Verifier) Verify(ctx context.Context, raw string) (Person, error) {
 	err = c.ValidateWithLeeway(jwt.Expected{Issuer: v.Issuer, AnyAudience: jwt.Audience{v.ClientID}, Time: now()},
 		time.Minute)
 	if err != nil || (c.TokenUse != "" && c.TokenUse != "id") || c.Subject == "" {
-		return Person{}, ErrUnauthenticated
+		return Person{}, errUnauthenticated
 	}
 	return Person{Subject: c.Subject, Email: strings.ToLower(c.Email), EmailVerified: bool(c.EmailVerified),
 		Name: c.Name, Picture: c.Picture}, nil
@@ -106,11 +106,11 @@ func (v *Verifier) claimsOf(ctx context.Context, tok *jwt.JSONWebToken, c *claim
 			continue
 		}
 		if err := tok.Claims(keys[0].Public(), c); err != nil {
-			return ErrUnauthenticated
+			return errUnauthenticated
 		}
 		return nil
 	}
-	return ErrUnauthenticated
+	return errUnauthenticated
 }
 
 // Bearer returns the token of an Authorization header, or "".

@@ -6,7 +6,7 @@
  * emails, tokens, secrets or headers: callers must not pass them.
  */
 
-export type LogFields = Record<string, string | number | boolean | null | undefined>;
+type LogFields = Record<string, string | number | boolean | null | undefined>;
 type Level = "debug" | "info" | "warn" | "error";
 
 export interface Logger {

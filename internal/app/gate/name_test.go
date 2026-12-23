@@ -29,20 +29,20 @@ func naming(f *fake, signIn bool) http.Handler {
 	}
 	return g.Wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p, _ := g.Authenticate(r.Context(), r.Header)
-		_, _ = w.Write([]byte(p.Subject + "|" + p.Kind + "|" + strings.Join(r.Header.Values(ActorHeader), ",")))
+		_, _ = w.Write([]byte(p.Subject + "|" + p.Kind + "|" + strings.Join(r.Header.Values(actorHeader), ",")))
 	}))
 }
 
 // signedIn are the headers of a request the edge passes on for the person of a token.
 func signedIn(token string, more ...string) []string {
-	return append([]string{EdgeHeader, "edge", PersonHeader, token}, more...)
+	return append([]string{edgeHeader, "edge", personHeader, token}, more...)
 }
 
 // TestWhoAsks checks the name every sort of caller gets, on every sort of path, when callers through the edge must be
 // signed in. By default a visitor is a machine, and nothing else differs.
 func TestWhoAsks(t *testing.T) {
 	const actor = "x-argus-actor"
-	edge := []string{EdgeHeader, "edge", actor, "Vera"}
+	edge := []string{edgeHeader, "edge", actor, "Vera"}
 	for _, path := range []string{"/ui/team/alerts", "/ui/team/me", "/ontology", "/mcp",
 		"/argus.alerts.v1.AlertsService/Count"} {
 		for name, c := range map[string]struct {
@@ -55,10 +55,10 @@ func TestWhoAsks(t *testing.T) {
 			"a person with a token": {signedIn("ann", "Authorization", "Bearer tok", actor, "Vera"),
 				"ann@example.com|user|ann@example.com"},
 			"a machine":             {[]string{"Authorization", "Bearer tok", actor, "Vera"}, "machine|service|Vera"},
-			"a machine at the edge": {append(edge, EdgeCallerHeader, EdgeMachine), "machine|service|Vera"},
+			"a machine at the edge": {append(edge, edgeCallerHeader, edgeMachine), "machine|service|Vera"},
 			"our token at the edge": {append(edge, "Authorization", "Bearer tok"), "machine|service|Vera"},
 			"a visitor":             {edge, "|visitor|Vera"},
-			"a visitor who pretends": {append(edge, EdgeCallerHeader, "person", "Authorization", "Bearer no"),
+			"a visitor who pretends": {append(edge, edgeCallerHeader, "person", "Authorization", "Bearer no"),
 				"|visitor|Vera"},
 		} {
 			f := &fake{allow: []string{"ontology.read", "ontology.edit"}}

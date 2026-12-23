@@ -13,16 +13,16 @@ import (
 	"github.com/cedar-policy/cedar-go"
 )
 
-// Namespace is the Cedar namespace of every Argus entity type and action.
-const Namespace = "Argus"
+// namespace is the Cedar namespace of every Argus entity type and action.
+const namespace = "Argus"
 
 // Entity type names.
 const (
-	TypeUser      = Namespace + "::User"
-	TypeTeam      = Namespace + "::Team"
-	TypeWorkspace = Namespace + "::Workspace"
-	TypeNamespace = Namespace + "::Namespace"
-	TypeAction    = Namespace + "::Action"
+	TypeUser      = namespace + "::User"
+	TypeTeam      = namespace + "::Team"
+	TypeWorkspace = namespace + "::Workspace"
+	TypeNamespace = namespace + "::Namespace"
+	TypeAction    = namespace + "::Action"
 )
 
 // Subject kinds.
@@ -41,37 +41,37 @@ type Grant struct {
 	Namespace   string
 }
 
-// UserUID is the entity of a person.
-func UserUID(subject string) cedar.EntityUID {
+// userUID is the entity of a person.
+func userUID(subject string) cedar.EntityUID {
 	return cedar.NewEntityUID(TypeUser, cedar.String(subject))
 }
 
-// TeamUID is the entity of a team.
-func TeamUID(tenant, team string) cedar.EntityUID {
+// teamUID is the entity of a team.
+func teamUID(tenant, team string) cedar.EntityUID {
 	return cedar.NewEntityUID(TypeTeam, cedar.String(tenant+"/"+team))
 }
 
-// WorkspaceUID is the entity of a workspace.
-func WorkspaceUID(tenant string) cedar.EntityUID {
+// workspaceUID is the entity of a workspace.
+func workspaceUID(tenant string) cedar.EntityUID {
 	return cedar.NewEntityUID(TypeWorkspace, cedar.String(tenant))
 }
 
-// NamespaceUID is the entity of a namespace.
-func NamespaceUID(tenant, ns string) cedar.EntityUID {
+// namespaceUID is the entity of a namespace.
+func namespaceUID(tenant, ns string) cedar.EntityUID {
 	return cedar.NewEntityUID(TypeNamespace, cedar.String(tenant+"/"+ns))
 }
 
-// ActionUID is the entity of an action.
-func ActionUID(id string) cedar.EntityUID {
+// actionUID is the entity of an action.
+func actionUID(id string) cedar.EntityUID {
 	return cedar.NewEntityUID(TypeAction, cedar.String(id))
 }
 
 // ResourceUID is the workspace when ns is empty, else the namespace.
 func ResourceUID(tenant, ns string) cedar.EntityUID {
 	if ns == "" {
-		return WorkspaceUID(tenant)
+		return workspaceUID(tenant)
 	}
-	return NamespaceUID(tenant, ns)
+	return namespaceUID(tenant, ns)
 }
 
 // ref writes an entity reference in Cedar syntax.
@@ -92,13 +92,13 @@ func Compile(g Grant, roleActions []string) string {
 		return ""
 	}
 	sort.Strings(actions)
-	principal := UserUID(g.SubjectID)
+	principal := userUID(g.SubjectID)
 	if g.SubjectKind == SubjectTeam {
-		principal = TeamUID(g.Tenant, g.SubjectID)
+		principal = teamUID(g.Tenant, g.SubjectID)
 	}
 	refs := make([]string, len(actions))
 	for i, a := range actions {
-		refs[i] = ref(ActionUID(a))
+		refs[i] = ref(actionUID(a))
 	}
 	return fmt.Sprintf("permit (\n  principal in %s,\n  action in [%s],\n  resource in %s\n);\n",
 		ref(principal), strings.Join(refs, ", "), ref(ResourceUID(g.Tenant, g.Namespace)))
@@ -131,17 +131,17 @@ func Entities(tenant, subject, email string, teams, namespaces []string) cedar.E
 	em := cedar.EntityMap{}
 	parents := make([]cedar.EntityUID, 0, len(teams))
 	for _, t := range teams {
-		uid := TeamUID(tenant, t)
+		uid := teamUID(tenant, t)
 		parents = append(parents, uid)
 		em[uid] = cedar.Entity{UID: uid}
 	}
-	user := UserUID(subject)
+	user := userUID(subject)
 	em[user] = cedar.Entity{UID: user, Parents: cedar.NewEntityUIDSet(parents...),
 		Attributes: cedar.NewRecord(cedar.RecordMap{"email": cedar.String(email)})}
-	ws := WorkspaceUID(tenant)
+	ws := workspaceUID(tenant)
 	em[ws] = cedar.Entity{UID: ws}
 	for _, n := range namespaces {
-		uid := NamespaceUID(tenant, n)
+		uid := namespaceUID(tenant, n)
 		em[uid] = cedar.Entity{UID: uid, Parents: cedar.NewEntityUIDSet(ws)}
 	}
 	return em
@@ -157,7 +157,7 @@ type Decision struct {
 // Decide evaluates one request with cedar-go.
 func Decide(ps *cedar.PolicySet, em cedar.EntityMap, subject, action string, resource cedar.EntityUID) Decision {
 	ok, diag := cedar.Authorize(ps, em, cedar.Request{
-		Principal: UserUID(subject), Action: ActionUID(action), Resource: resource, Context: cedar.NewRecord(nil),
+		Principal: userUID(subject), Action: actionUID(action), Resource: resource, Context: cedar.NewRecord(nil),
 	})
 	d := Decision{Allowed: ok == cedar.Allow, Engine: "cedar-go"}
 	for _, r := range diag.Reasons {
@@ -182,7 +182,7 @@ func Schema() ([]byte, error) {
 		}}
 	}
 	email := map[string]any{"type": "String", "required": false}
-	doc := map[string]any{Namespace: map[string]any{
+	doc := map[string]any{namespace: map[string]any{
 		"entityTypes": map[string]any{
 			"User": map[string]any{"memberOfTypes": []string{"Team"}, "shape": map[string]any{
 				"type": "Record", "attributes": map[string]any{"email": email}}},
