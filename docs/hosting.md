@@ -6,13 +6,15 @@ There is one environment, `dev`.
 
 ## The stacks
 
-![The Terraform stacks, in the order they are applied](diagrams/stacks.svg)
+<picture><source media="(max-width: 1199px)" srcset="diagrams/stacks-phone.svg">
+<img src="diagrams/stacks.svg" alt="The Terraform stacks, in the order they are applied"></picture>
 
 `org`, `bootstrap` and `datadog` are applied. The other two have been checked offline only. The [step by step list](../deploy/terraform/README.md) says what to do once by hand.
 
 ## A deploy
 
-![One deploy: what happens after a person starts it](diagrams/deployment.svg)
+<picture><source media="(max-width: 1199px)" srcset="diagrams/deployment-phone.svg">
+<img src="diagrams/deployment.svg" alt="One deploy: what happens after a person starts it"></picture>
 
 The workflow [`deploy`](../.github/workflows/deploy.yml) puts one commit of `main` online. Start it from the Actions page and approve it once. The steps are in [deploy/aws](../deploy/aws/deploy.sh), and running it again is safe.
 
@@ -32,7 +34,8 @@ deploy/aws/from-machine.sh deploy
 
 ## Who can open it
 
-![Who gets in, and how often that is checked](diagrams/front-door.svg)
+<picture><source media="(max-width: 1199px)" srcset="diagrams/front-door-phone.svg">
+<img src="diagrams/front-door.svg" alt="Who gets in, and how often that is checked"></picture>
 
 - Members of our Cloudflare account sign in with that account. Other people can be invited with `access_emails`, and get a one-time code by mail.
 - A machine sends the service token that Terraform makes. It may read. To write facts it also needs the edge's API token, and the access screens want their own sign-in.
@@ -43,7 +46,11 @@ The health check at `/healthz` stays open. It says that the edge is up and nothi
 
 ## Who can change what
 
-![Who can change what, and how they prove who they are](diagrams/credentials.svg)
+<picture><source media="(max-width: 1199px)" srcset="diagrams/credentials-phone.svg">
+<img src="diagrams/credentials.svg" alt="Who can change what, and how they prove who they are"></picture>
+
+<picture><source media="(max-width: 1199px)" srcset="diagrams/secrets-phone.svg">
+<img src="diagrams/secrets.svg" alt="The original of every secret is in 1Password. Copies are in GitHub secrets, AWS Secrets Manager, Worker secrets and a local file, each read by one kind of program"></picture>
 
 | Kind of secret | Where it lives |
 | --- | --- |
@@ -56,11 +63,15 @@ Nothing secret, no account number and no personal address is ever committed. Fil
 
 ## The AWS accounts
 
-![The AWS organisation: one account to manage, one to run in](diagrams/organization.svg)
+<picture><source media="(max-width: 1199px)" srcset="diagrams/organization-phone.svg">
+<img src="diagrams/organization.svg" alt="The AWS organisation: one account to manage, one to run in"></picture>
 
 The management account runs nothing, so a mistake in the running system cannot reach billing or sign-in.
 
 ## The network
+
+<picture><source media="(max-width: 1199px)" srcset="diagrams/network-phone.svg">
+<img src="diagrams/network.svg" alt="Everyone reaches Cloudflare, Cloudflare reaches our machine through a tunnel, and only our machine reaches the data"></picture>
 
 - The database and the search service have no public address. Only our machine can reach them.
 - Our machine accepts no connections from outside. It opens a tunnel to Cloudflare, and requests arrive through that.

@@ -4,13 +4,15 @@ People manage this themselves, on the screens at `/access/`. Nothing is sent by 
 
 ## Inviting someone
 
-![An invite waits in the product until the person signs in](diagrams/invite.svg)
+<picture><source media="(max-width: 1199px)" srcset="diagrams/invite-phone.svg">
+<img src="diagrams/invite.svg" alt="An invite waits in the product until the person signs in"></picture>
 
 An invite is for one Google address. It lasts 14 days unless you choose otherwise, from 1 to 30. Only the person who signs in with that address sees it.
 
 ## Roles
 
-![One person's rights: their own role plus the roles of their teams](diagrams/permissions.svg)
+<picture><source media="(max-width: 1199px)" srcset="diagrams/permissions-phone.svg">
+<img src="diagrams/permissions.svg" alt="One person's rights: their own role plus the roles of their teams"></picture>
 
 A role is given to a **person** or to a **team**, on the **whole workspace** or on **one namespace**. What someone may do is everything these roles allow together. There is no rule that takes something away.
 
@@ -40,7 +42,8 @@ These rules always hold:
 
 ## Whose name a request carries
 
-![What a request proves, and whose alerts it reaches](diagrams/who-asks.svg)
+<picture><source media="(max-width: 1199px)" srcset="diagrams/who-asks-phone.svg">
+<img src="diagrams/who-asks.svg" alt="What a request proves, and whose alerts it reaches"></picture>
 
 [Alerts](https://github.com/gstamatakis95/argus-core/blob/main/docs/review.md#alerts), watches and the bell belong to one person. The app asks the access service who the person of a sign-in token is, and gives core that name. A name that the browser sends is replaced, so choosing somebody else under **Choose who you are** changes nothing.
 

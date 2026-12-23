@@ -4,7 +4,8 @@ Work that takes time, such as reading a file, is a **job**: one row in a Postgre
 
 ## From a file to facts
 
-![An upload goes straight to S3, and a job in Postgres does the rest](diagrams/upload.svg)
+<picture><source media="(max-width: 1199px)" srcset="diagrams/upload-phone.svg">
+<img src="diagrams/upload.svg" alt="An upload goes straight to S3, and a job in Postgres does the rest"></picture>
 
 1. The browser asks to send a file. The API checks its type and size, writes a job that is `waiting`, and returns an address that accepts this one file for 15 minutes.
 2. The browser sends the file to S3.
@@ -19,7 +20,8 @@ Cloning a namespace is a job as well, one for each clone. So is every run of a r
 
 ## Whose turn it is
 
-![Each workspace gets its turn](diagrams/fair-queue.svg)
+<picture><source media="(max-width: 1199px)" srcset="diagrams/fair-queue-phone.svg">
+<img src="diagrams/fair-queue.svg" alt="Each workspace gets its turn"></picture>
 
 A worker takes at most one job from each workspace at a time, so a thousand files from one team never hold up a single file from another. At most 2 jobs of a workspace run at once (`ARGUS_JOBS_TENANT_CAP`).
 

@@ -2,7 +2,8 @@
 
 How the hosted service around [argus-core](https://github.com/gstamatakis95/argus-core) works, how to run it, and who may do what in it. What Argus is and how it finds facts is in [core's docs](https://github.com/gstamatakis95/argus-core/blob/main/docs/README.md).
 
-![The whole service: Cloudflare in front, one Go program, and data in AWS](diagrams/overview.svg)
+<picture><source media="(max-width: 1199px)" srcset="diagrams/overview-phone.svg">
+<img src="diagrams/overview.svg" alt="The whole service: Cloudflare in front, one Go program, and data in AWS"></picture>
 
 | Read this | To learn |
 | --- | --- |
@@ -28,5 +29,7 @@ The colours mean the same in every diagram, here and in argus-core.
 | Pink | people, and what they decide |
 | White | a part or a step |
 | Dashed | turned down, not there yet, or left out |
+
+Every diagram has two shapes: a wide one, and a tall one for phones and narrow windows. GitHub shows the one that fits.
 
 They are drawn by Go code in [tools/diagrams](../tools/diagrams). Change a drawing there, then run `make diagrams`.

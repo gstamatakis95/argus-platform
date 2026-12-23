@@ -72,7 +72,8 @@ does nothing on `*.workers.dev`. It needs a custom domain.
 
 ## Durable Objects
 
-![A burst of edits to one page becomes one job](../docs/diagrams/wiki-tap.svg)
+<picture><source media="(max-width: 1199px)" srcset="../docs/diagrams/wiki-tap-phone.svg">
+<img src="../docs/diagrams/wiki-tap.svg" alt="A burst of edits to one page becomes one job"></picture>
 
 - **WikiTap** (name `tap`). An alarm runs one session: one streaming fetch, read until the server ends it, it
   fails, or `TAP_SESSION_SECONDS` (840, an outbound connection keeps a DO alive at most 15 minutes) pass. Then the
