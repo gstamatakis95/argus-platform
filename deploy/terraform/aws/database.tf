@@ -35,13 +35,17 @@ resource "aws_db_parameter_group" "postgres" {
     value        = "10000"
     apply_method = "pending-reboot"
   }
+  # These two equal the defaults of AWS, which reports them as pending-reboot. Another method here would show up as a
+  # change in every plan.
   parameter {
-    name  = "track_io_timing"
-    value = "1"
+    name         = "track_io_timing"
+    value        = "1"
+    apply_method = "pending-reboot"
   }
   parameter {
-    name  = "rds.force_ssl"
-    value = "1"
+    name         = "rds.force_ssl"
+    value        = "1"
+    apply_method = "pending-reboot"
   }
 
   lifecycle {
