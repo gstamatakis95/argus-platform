@@ -32,7 +32,7 @@ over its public IPv4, which works the same.
 
 ## Google sign-in (one manual step)
 
-Google has no API for OAuth clients, so George makes one by hand, once, in the Google Cloud console (APIs & Services,
+Google has no API for OAuth clients, so the owner makes one by hand, once, in the Google Cloud console (APIs & Services,
 Credentials, Create OAuth client ID, type Web application):
 
 - Authorized JavaScript origins: none needed. Authorized redirect URI: `https://<cognito_domain_prefix>-<env>.auth.eu-central-1.amazoncognito.com/oauth2/idpresponse`.
@@ -63,5 +63,5 @@ that passes `snapshot_role_arn`.
 
 ## Not verified
 
-Applied on 22 and 23 December 2026, and `dev` runs on it. Still unproven: the Google federation, and the Bedrock resource
+This stack has been applied. Still unproven: the Google federation, and the Bedrock resource
 ARNs for inference profiles.

@@ -4,7 +4,7 @@ Who may do what in a workspace, managed by people in the product itself. An admi
 
 Built in Go as one service, `argus-access` (`cmd/argus-access`, `internal/access/`), with the contract `argus.access.v1.AccessService` (`proto/argus/access/v1/access.proto`) served over Connect, so the browser calls it with JSON and services call it with gRPC. It follows argus-core's Go rules: cyclomatic complexity at most 15, a doc comment on every function, a comment at the top of every file, none inside bodies, 120 columns (`.golangci.yml`, `tools/gostyle`).
 
-| Decision (George, 21 December 2026) | How it is built |
+| Decision | How it is built |
 | --- | --- |
 | Sign-in through Cognito with Google only, managed services over our own | Cognito user pool, Google as its only identity provider, no passwords (`deploy/terraform/aws/cognito.tf`), the service checks the ID token itself |
 | Authorization in Amazon Verified Permissions (Cedar). People never see Cedar | Choices in the screens are compiled to one static Cedar policy per grant. Verified Permissions holds a copy and answers once it is current, cedar-go answers locally and in the meantime |

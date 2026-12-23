@@ -53,7 +53,7 @@ variable "datadog_role_name" {
 }
 
 variable "aws_metric_namespaces" {
-  # George 2026-12-21: these four only. They have no app-side or Agent equivalent (Cognito sign-ins, the managed
+  # These four only. They have no app-side or Agent equivalent (Cognito sign-ins, the managed
   # MCP gateway, the RDS host, S3 bucket size). OpenSearch, Fargate and Bedrock come from the Agent and LLM Obs.
   description = "CloudWatch namespaces the AWS integration polls (names as GET /api/v2/integration/aws/available_namespaces)."
   type        = list(string)

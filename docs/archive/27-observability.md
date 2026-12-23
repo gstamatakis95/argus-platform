@@ -1,6 +1,6 @@
 # 27. Observability: opt-in, and exhaustive when it is on
 
-George, 21 December 2026: Datadog integration has to be **opt-in**, so nobody who does not use Datadog is blocked, and **exhaustive** when it is on: many metrics, traces, LLM Observability, logs, at least one dashboard, and every AWS and Cloudflare integration that costs nothing on AWS or Cloudflare. Then, when the repository split into an open-source core and the platform: the platform has **all of it on by default**, while core alone stays off. This doc is how that is built. Hosting context: [24](24-core-and-platform.md) section 6c, configuration: [configuration.md](../configuration.md#telemetry-opt-in-both-packages).
+The Datadog integration has to be **opt-in**, so nobody who does not use Datadog is blocked, and **exhaustive** when it is on: many metrics, traces, LLM Observability, logs, at least one dashboard, and every AWS and Cloudflare integration that costs nothing on AWS or Cloudflare. Then, when the repository split into an open-source core and the platform: the platform has **all of it on by default**, while core alone stays off. This doc is how that is built. Hosting context: [24](24-core-and-platform.md) section 6c, configuration: [configuration.md](../configuration.md#telemetry-opt-in-both-packages).
 
 ## 1. One port in core, a sink chosen at start
 
@@ -99,14 +99,14 @@ export DD_API_KEY=$(op read "op://argus/datadog/org/api_key")   # agentless; or 
 go run ./cmd/argus-platform serve
 ```
 
-The `op://` path is the 1Password convention of [25](25-integrations-setup.md). The key never goes in a file in the repository.
+The `op://` path points to an item in 1Password. The key never goes in a file in the repository.
 
 ## 4. Datadog objects as code, and what they cost outside Datadog
 
 All in `deploy/terraform/datadog`, applied per environment (dev for now):
 
 - **Dashboards**: "Argus · Overview" (edge, API, relay, tap, LLM spend, RDS, OpenSearch), "Argus · App" (`dashboard_app.tf`: every metric of the catalogue, in the order work flows) and "Argus · Platform" (`dashboard_platform.tf`: one group per managed component, see the table below).
-- **Monitors**: API p95 latency and 5xx rate, relay lag (W9), tap freshness (W5, W6), LLM spend per day (W7), RDS storage, OpenSearch red and yellow. New: model call failures, calls refused by the budget, failing runs, follower errors, Ask p95 latency and review backlog.
+- **Monitors**: API p95 latency and 5xx rate, relay lag, tap freshness, LLM spend per day, RDS storage, OpenSearch red and yellow. New: model call failures, calls refused by the budget, failing runs, follower errors, Ask p95 latency and review backlog.
 - **SLO** (API availability), **Synthetics** (`/health`, once `synthetics_health_url` is set), the **Software Catalog** (system `argus` and four services), a **RUM application** for the workbench, and **percentiles** on every distribution.
 - **Organisation-wide objects** (the catalogue and the percentiles) belong to one state only, `catalog_env` (default `dev`).
 
@@ -120,7 +120,7 @@ All in `deploy/terraform/datadog`, applied per environment (dev for now):
 | AWS integration: resource collection, Cloud Security scanning | on | none: Describe and List calls are free |
 | Agent checks on the node: Postgres (Database Monitoring), OpenSearch | with the Agent | none |
 | Anthropic usage and cost | opt-in (`manage_anthropic_integration`, Admin API key, write-only) | none |
-| **AWS CloudWatch metric polling** | **on for four namespaces only**: `AWS/Cognito`, `AWS/Bedrock-AgentCore`, `AWS/RDS`, `AWS/S3` (George, 2026-12-21, `aws_metric_namespaces`) | AWS bills `GetMetricData` at $0.01 per 1,000 metrics: about $1 to $3 a month at this size. OpenSearch, Fargate and Bedrock come from the Agent and LLM Observability instead, at no charge |
+| **AWS CloudWatch metric polling** | **on for four namespaces only**: `AWS/Cognito`, `AWS/Bedrock-AgentCore`, `AWS/RDS`, `AWS/S3` (`aws_metric_namespaces`) | AWS bills `GetMetricData` at $0.01 per 1,000 metrics: about $1 to $3 a month at this size. OpenSearch, Fargate and Bedrock come from the Agent and LLM Observability instead, at no charge |
 | Cloudflare Logpush, AWS Lambda log forwarder | not set up | Logpush past the Workers Paid allowance, and Lambda invocations, are billed |
 
 The Cloudflare integration already exists in the organisation (kept from the old argus, with the token `argus-datadog-cloudflare`). Import it into the dev state before the first apply (`terraform import 'datadog_integration_cloudflare_account.argus[0]' <id>`) instead of creating a second one.

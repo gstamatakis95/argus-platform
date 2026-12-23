@@ -52,13 +52,13 @@ The list of recently used dashboards can also name copies that no longer exist. 
 
 ## Not verified
 
-Applied to the Datadog organisation on 2026-12-22 with everything on, the AWS integration included. The monitors, SLOs,
+This stack has been applied with everything on, the AWS integration included. The monitors, SLOs,
 dashboards, log pipeline, catalog and percentiles are in place, and the 120 actions per managed policy fit in 8 policies.
 
 Still open:
 
-- That every `aws.*`, `postgresql.*`, `elasticsearch.*` and `container.*` number arrives. `dev` runs since 23 December
-  2026, and its requests, relay and jobs data were seen on the first day.
+- That every `aws.*`, `postgresql.*`, `elasticsearch.*` and `container.*` number arrives. Data of the
+  requests, the relay and the jobs does.
 - The Cloudflare integration. One made by hand already exists and works, so `cloudflare_integration_token` is not set.
   To move it into Terraform, import it instead of creating a second one:
   `terraform import 'datadog_integration_cloudflare_account.argus[0]' <id>`.

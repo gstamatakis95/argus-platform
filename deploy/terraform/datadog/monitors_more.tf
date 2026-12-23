@@ -212,7 +212,7 @@ locals {
       priority        = 3
       critical        = var.tenant_daily_budget_usd
       message         = <<-EOT
-        {{#is_alert}}Tenant {{tenant.name}} spent {{value}} USD of our money on models in 24 hours.{{/is_alert}}
+        {{#is_alert}}Tenant {{tenant.name}} spent {{value}} USD on models in 24 hours, on the platform's own key.{{/is_alert}}
         {{#is_recovery}}Tenant {{tenant.name}} is back under the limit.{{/is_recovery}}
         Spend on a tenant's own key is not counted here.
       EOT

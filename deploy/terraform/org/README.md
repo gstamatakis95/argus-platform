@@ -79,7 +79,7 @@ cp deploy/terraform/org/backend.hcl.example deploy/terraform/org/backend.hcl   #
 tools/tf.sh org migrate
 ```
 
-## Done outside Terraform (2026-12-21, management account)
+## Done outside Terraform (management account)
 
 Console or one-off API steps that Terraform cannot express, so a new account repeats them by hand:
 
@@ -93,6 +93,6 @@ Console or one-off API steps that Terraform cannot express, so a new account rep
 
 ## Not verified
 
-Applied on 2026-12-21 (47 resources, state migrated). MFA enforcement is the Identity Center default and was not
+This stack has been applied. MFA enforcement is the Identity Center default and was not
 changed. The region SCP's global-action list follows AWS's example SCP, a global call it
 misses shows up as an explicit-deny error in a member account and is fixed by adding the action here.
