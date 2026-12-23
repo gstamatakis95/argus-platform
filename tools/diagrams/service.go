@@ -3,6 +3,21 @@ package main
 
 import "github.com/gstamatakis95/argus-core/tools/draw"
 
+// programs are the parts of the service that run as programs.
+var programs = [][2]string{
+	{"serve", "answers every request"},
+	{"worker", "reads files, runs the agents"},
+	{"relay", "keeps search up to date"},
+	{"argus-access", "who may do what"},
+}
+
+// dataStores are where the data is.
+var dataStores = [][2]string{
+	{"Postgres", "the truth, and the job queue"},
+	{"S3", "uploaded files"},
+	{"OpenSearch", "finds words and meanings"},
+}
+
 // overview is the whole service on one page.
 func overview() *canvas {
 	c := draw.New(960, 640, "The whole service: Cloudflare in front, one Go program, and data in AWS")
@@ -14,12 +29,7 @@ func overview() *canvas {
 	c.Down("", pt{X: 247, Y: 90}, 124)
 	c.Down("", pt{X: 712, Y: 90}, 124)
 	c.Area(30, 268, 900, 150, "One Go program, argus-platform, and the access service next to it")
-	for i, t := range [][2]string{
-		{"serve", "answers every request"},
-		{"worker", "reads files, runs the agents"},
-		{"relay", "keeps search up to date"},
-		{"argus-access", "who may do what"},
-	} {
+	for i, t := range programs {
 		tone := draw.Agent
 		if i == 3 {
 			tone = draw.People
@@ -28,11 +38,7 @@ func overview() *canvas {
 	}
 	c.Down("through a private tunnel", pt{X: 153, Y: 228}, 268)
 	c.Area(30, 458, 900, 112, "Data in AWS")
-	for i, t := range [][2]string{
-		{"Postgres", "the truth, and the job queue"},
-		{"S3", "uploaded files"},
-		{"OpenSearch", "finds words and meanings"},
-	} {
+	for i, t := range dataStores {
 		c.Box(50+float64(i)*291, 496, 278, 60, draw.Store, t[0], t[1])
 	}
 	c.Down("", pt{X: 189, Y: 418}, 458)
@@ -42,35 +48,43 @@ func overview() *canvas {
 	return c
 }
 
+// coreParts is what argus-core holds.
+var coreParts = []string{"Algorithms and reasoning", "The workbench", "The API and the agent tools",
+	"Interfaces, each with a simple default"}
+
+// platformParts is what argus-platform holds.
+var platformParts = []string{"Sign-in, workspaces, teams and roles", "OpenSearch, S3 and Datadog adapters",
+	"Edge Worker and local stack", "Terraform for everything in the cloud"}
+
 // twoRepos shows what belongs to core and what belongs here.
 func twoRepos() *canvas {
 	c := draw.New(960, 330, "What is in argus-core and what is in argus-platform")
 	c.Area(30, 30, 400, 270, "argus-core, the product")
-	for i, t := range []string{"Algorithms and reasoning", "The workbench", "The API and the agent tools",
-		"Interfaces, each with a simple default"} {
+	for i, t := range coreParts {
 		c.Box(50, 72+float64(i)*54, 360, 44, draw.Agent, t)
 	}
 	c.Area(530, 30, 400, 270, "argus-platform, the service")
-	for i, t := range []string{"Sign-in, workspaces, teams and roles", "OpenSearch, S3 and Datadog adapters",
-		"Edge Worker and local stack", "Terraform for everything in the cloud"} {
+	for i, t := range platformParts {
 		c.Box(550, 72+float64(i)*54, 360, 44, draw.Plain, t)
 	}
 	c.Across("builds on", pt{X: 530, Y: 165}, 430)
 	return c
 }
 
+// requestChecks are the checks of a request, with the answer when one fails.
+var requestChecks = []struct {
+	name, text, no string
+}{
+	{"Edge", "Does a write carry the API token? Is this caller too fast?", "401 or 429"},
+	{"Who is it?", "The workspace comes from the token, not from the request.", "401"},
+	{"May they?", "The access service checks this action here.", "403"},
+	{"The wall", "Postgres shows only rows of this workspace.", "no rows"},
+}
+
 // oneRequest shows the four checks between a caller and the data.
 func oneRequest() *canvas {
 	c := draw.New(960, 320, "The checks a request passes before it reaches any data")
-	steps := []struct {
-		name, text, no string
-	}{
-		{"Edge", "Does a write carry the API token? Is this caller too fast?", "401 or 429"},
-		{"Who is it?", "The workspace comes from the token, not from the request.", "401"},
-		{"May they?", "The access service checks this action here.", "403"},
-		{"The wall", "Postgres shows only rows of this workspace.", "no rows"},
-	}
-	for i, s := range steps {
+	for i, s := range requestChecks {
 		x := 30 + float64(i)*232
 		tone := draw.Plain
 		if i == 3 {
@@ -103,20 +117,23 @@ func writeToSearch() *canvas {
 	return c
 }
 
+// twins are the parts of the service on a laptop and in the cloud.
+var twins = [][3]string{
+	{"Edge", "the same Worker, in workerd", "Cloudflare Workers"},
+	{"Program", "kind, a small Kubernetes", "k3s on one EC2 machine"},
+	{"Database", "Postgres in a container", "RDS for PostgreSQL"},
+	{"Search", "OpenSearch in a container", "OpenSearch Service"},
+	{"Files", "SeaweedFS, which speaks S3", "S3"},
+	{"Sign-in", "a stand-in, any address works", "Cognito with Google"},
+	{"Permissions", "cedar-go", "Verified Permissions"},
+}
+
 // localAndCloud puts the laptop next to the cloud, part by part.
 func localAndCloud() *canvas {
 	c := draw.New(960, 490, "The same code on a laptop and in the cloud")
 	c.Text(230, 52, draw.Heading, "On your laptop")
 	c.Text(600, 52, draw.Heading, "In the cloud")
-	for i, r := range [][3]string{
-		{"Edge", "the same Worker, in workerd", "Cloudflare Workers"},
-		{"Program", "kind, a small Kubernetes", "k3s on one EC2 machine"},
-		{"Database", "Postgres in a container", "RDS for PostgreSQL"},
-		{"Search", "OpenSearch in a container", "OpenSearch Service"},
-		{"Files", "SeaweedFS, which speaks S3", "S3"},
-		{"Sign-in", "a stand-in, any address works", "Cognito with Google"},
-		{"Permissions", "cedar-go", "Verified Permissions"},
-	} {
+	for i, r := range twins {
 		y := 72 + float64(i)*55
 		c.Text(30, y+29, draw.Strong, r[0])
 		c.Box(216, y, 340, 46, draw.Agent, r[1])
@@ -144,22 +161,21 @@ func upload() *canvas {
 	return c
 }
 
+// queues are three workspaces with files waiting.
+var queues = []struct {
+	name string
+	jobs int
+}{{"Acme, 1,000 files", 5}, {"Globex, 1 file", 1}, {"Initech, 2 files", 2}}
+
 // fairQueue shows that one busy workspace cannot hold up the others.
 func fairQueue() *canvas {
 	c := draw.New(960, 340, "Each workspace gets its turn")
 	c.Area(30, 30, 560, 226, "Files waiting, by workspace")
-	for i, r := range []struct {
-		name string
-		jobs int
-	}{{"Acme, 1,000 files", 5}, {"Globex, 1 file", 1}, {"Initech, 2 files", 2}} {
+	for i, r := range queues {
 		y := 66 + float64(i)*62
 		c.Text(50, y+31, draw.Strong, r.name)
 		for j := range r.jobs {
-			tone := draw.Quiet
-			if j == 0 {
-				tone = draw.Agent
-			}
-			c.Shape(250+float64(j)*62, y, 52, 50, tone, "job")
+			c.Shape(250+float64(j)*62, y, 52, 50, turn(j), "job")
 		}
 	}
 	w := c.Box(690, 101, 240, 84, draw.Agent, "A worker's next batch", "one job from each workspace")
@@ -169,21 +185,146 @@ func fairQueue() *canvas {
 	return c
 }
 
+// boards are the dashboards and the question each answers.
+var boards = [][2]string{
+	{"App", "How well does each step work?"},
+	{"LLM Gateway", "What do the models cost?"},
+	{"Access", "Who gets in, who is refused?"},
+	{"Platform", "How is each cloud service?"},
+	{"Runtime", "Is a process slow or leaking?"},
+	{"Delivery", "Do changes get to main?"},
+}
+
 // dashboards shows which dashboard answers which question.
 func dashboards() *canvas {
 	c := draw.New(960, 380, "Seven dashboards, from the overview to the details")
 	o := c.Box(330, 24, 300, 84, draw.Agent, "Argus · Overview", "Is anything wrong now?")
 	c.Down("which part?", o.Bottom(0), 158)
 	c.Area(30, 158, 900, 200, "One dashboard for each question")
-	for i, r := range [][2]string{
-		{"App", "How well does each step work?"},
-		{"LLM Gateway", "What do the models cost?"},
-		{"Access", "Who gets in, who is refused?"},
-		{"Platform", "How is each cloud service?"},
-		{"Runtime", "Is a process slow or leaking?"},
-		{"Delivery", "Do changes get to main?"},
-	} {
+	for i, r := range boards {
 		c.Box(50+float64(i%3)*290, 192+float64(i/3)*78, 280, 68, draw.Plain, r[0], r[1])
 	}
 	return c
+}
+
+// overviewPhone is overview for a phone.
+func overviewPhone(p *phone) {
+	p.Box(draw.People, "People", "in the browser")
+	p.Box(draw.Plain, "Programs and agents", "REST, gRPC and MCP")
+	p.Down("")
+	p.Area("Cloudflare", func() {
+		p.Box(draw.Plain, "Edge Worker", "serves the web UI, asks writes for the API token, limits the rate")
+	})
+	p.Down("through a private tunnel")
+	p.Area("One Go program, argus-platform, and the access service next to it", func() {
+		p.Card(draw.Agent, "", programs[:3]...)
+		p.Card(draw.People, "", programs[3])
+	})
+	p.Down("")
+	p.Area("Data in AWS", func() {
+		p.Card(draw.Store, "", dataStores...)
+	})
+	p.Say(draw.Body, "Datadog sees all of it: traces, metrics, logs, model calls and browser sessions.")
+}
+
+// twoReposPhone is twoRepos for a phone.
+func twoReposPhone(p *phone) {
+	p.Area("argus-platform, the service", func() {
+		for _, t := range platformParts {
+			p.Box(draw.Plain, t)
+		}
+	})
+	p.Down("builds on")
+	p.Area("argus-core, the product", func() {
+		for _, t := range coreParts {
+			p.Box(draw.Agent, t)
+		}
+	})
+}
+
+// oneRequestPhone is oneRequest for a phone.
+func oneRequestPhone(p *phone) {
+	for i, s := range requestChecks {
+		if i > 0 {
+			p.Down("yes")
+		}
+		tone := draw.Plain
+		if i == len(requestChecks)-1 {
+			tone = draw.Store
+		}
+		p.Box(tone, s.name, s.text, "If not: "+s.no)
+	}
+	p.Say(draw.Small, "The last check works even if the code above it has a mistake.")
+}
+
+// writeToSearchPhone is writeToSearch for a phone.
+func writeToSearchPhone(p *phone) {
+	p.Box(draw.Agent, "A write", "from an agent or a person")
+	p.Down("")
+	p.Box(draw.Store, "Postgres", "the row and its version, in one transaction", "Exact: read it here")
+	p.Down("the relay")
+	p.Box(draw.Store, "OpenSearch", "a copy, made for searching", "A second behind")
+	p.Say(draw.Small, "If the index is lost, the relay builds it again from Postgres.")
+}
+
+// localAndCloudPhone is localAndCloud for a phone.
+func localAndCloudPhone(p *phone) {
+	for _, r := range twins {
+		p.Card(draw.Plain, r[0], [2]string{"On your laptop", r[1]}, [2]string{"In the cloud", r[2]})
+	}
+	p.Say(draw.Small, "make up starts the laptop side. It needs Docker and no cloud account.")
+}
+
+// uploadPhone is upload for a phone.
+func uploadPhone(p *phone) {
+	p.Box(draw.People, "The browser", "asks, sends, says it is done")
+	p.Down("1. May I send this?")
+	p.Box(draw.Plain, "The API", "checks type and size, signs a one-time address")
+	p.Skip()
+	p.Box(draw.People, "The browser")
+	p.Down("2. The file itself")
+	p.Box(draw.Store, "S3", "refuses any other file")
+	p.Skip()
+	p.Box(draw.People, "The browser")
+	p.Down("3. Done")
+	p.Box(draw.Store, "Jobs table", "waiting, then ready")
+	p.Down("4. next job")
+	p.Box(draw.Agent, "A worker", "reads the file and extracts the facts")
+	p.Say(draw.Small, "The file never passes through our program, so a big one slows nobody down.")
+}
+
+// turn is blue for the first job of a workspace, which is next, and dashed for those that wait.
+func turn(place int) draw.Tone {
+	if place == 0 {
+		return draw.Agent
+	}
+	return draw.Quiet
+}
+
+// fairQueuePhone is fairQueue for a phone.
+func fairQueuePhone(p *phone) {
+	p.Area("Files waiting, by workspace", func() {
+		for _, q := range queues {
+			p.Say(draw.Strong, q.name)
+			r := p.Reserve(40)
+			for j := range q.jobs {
+				p.Shape(r.X+float64(j)*52, r.Y, 44, 40, turn(j), "job")
+			}
+		}
+	})
+	p.Down("the first of each")
+	p.Box(draw.Agent, "A worker's next batch", "one job from each workspace")
+	p.Say(draw.Body, "A workspace also has a cap on how many of its jobs run at once. "+
+		"If a worker dies, its job goes back in the queue when its time runs out.")
+}
+
+// dashboardsPhone is dashboards for a phone.
+func dashboardsPhone(p *phone) {
+	p.Box(draw.Agent, "Argus · Overview", "Is anything wrong now?")
+	p.Down("which part?")
+	p.Area("One dashboard for each question", func() {
+		for _, b := range boards {
+			p.Box(draw.Plain, b[0], b[1])
+		}
+	})
 }

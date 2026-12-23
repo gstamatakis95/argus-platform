@@ -3,7 +3,8 @@
 The AWS Organization: applied by the owner, from a machine, in the **management account** (docs/hosting.md). Nothing
 of Argus runs there. Everything inside the member account `argus-dev` is the bootstrap stack's and CI's.
 
-![The AWS organisation: one account to manage, one to run in](../../../docs/diagrams/organization.svg)
+<picture><source media="(max-width: 1199px)" srcset="../../../docs/diagrams/organization-phone.svg">
+<img src="../../../docs/diagrams/organization.svg" alt="The AWS organisation: one account to manage, one to run in"></picture>
 
 ```
 Root (management: Organization, IAM Identity Center, billing, org trail, this stack's state)
@@ -38,7 +39,8 @@ buckets cost cents a month.
 | GitHub Actions | OIDC, roles `argus-plan` / `argus-deploy` in argus-dev (bootstrap stack) | plan everywhere, apply only from environment `dev` |
 | Root | never, except account recovery, MFA, no access keys | |
 
-![Who can change what, and how they prove who they are](../../../docs/diagrams/credentials.svg)
+<picture><source media="(max-width: 1199px)" srcset="../../../docs/diagrams/credentials-phone.svg">
+<img src="../../../docs/diagrams/credentials.svg" alt="Who can change what, and how they prove who they are"></picture>
 
 ## Inputs from 1Password
 

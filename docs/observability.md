@@ -2,13 +2,15 @@
 
 The platform reports to Datadog by default. Set `ARGUS_TELEMETRY=none` to turn it off. Core alone reports nothing unless you ask it to.
 
-![Where the numbers in Datadog come from](diagrams/telemetry.svg)
+<picture><source media="(max-width: 1199px)" srcset="diagrams/telemetry-phone.svg">
+<img src="diagrams/telemetry.svg" alt="Where the numbers in Datadog come from"></picture>
 
 ## Where to look
 
 Start with the overview. It is green when all is well, and it links to the others.
 
-![Seven dashboards, from the overview to the details](diagrams/dashboards.svg)
+<picture><source media="(max-width: 1199px)" srcset="diagrams/dashboards-phone.svg">
+<img src="diagrams/dashboards.svg" alt="Seven dashboards, from the overview to the details"></picture>
 
 | Question | Dashboard | Numbers today |
 | --- | --- | --- |
@@ -25,6 +27,9 @@ Nothing is deployed yet, so there is nothing under `env:dev`. The workflow `data
 ## What alerts
 
 A number on a dashboard turns red at the same value that alerts, because both read it from one place.
+
+<picture><source media="(max-width: 1199px)" srcset="diagrams/alarm-phone.svg">
+<img src="diagrams/alarm.svg" alt="A number and its limit reach both the dashboard and the monitor, and both lead you to the same place"></picture>
 
 | Watched | Alerts when |
 | --- | --- |

@@ -2,7 +2,8 @@
 
 Everything Argus runs on is Terraform in this directory, one stack per provider, so each can be planned on its own. [Hosting](../../docs/hosting.md) explains the design and the cost. OpenTofu reads the same files, but the checks pin Terraform.
 
-![The Terraform stacks, in the order they are applied](../../docs/diagrams/stacks.svg)
+<picture><source media="(max-width: 1199px)" srcset="../../docs/diagrams/stacks-phone.svg">
+<img src="../../docs/diagrams/stacks.svg" alt="The Terraform stacks, in the order they are applied"></picture>
 
 | Stack | Providers | Creates | Applied by |
 | --- | --- | --- | --- |
@@ -21,7 +22,8 @@ node and publishes the edge Worker with its Durable Objects and secrets.
 
 ## Credentials
 
-![Who can change what, and how they prove who they are](../../docs/diagrams/credentials.svg)
+<picture><source media="(max-width: 1199px)" srcset="../../docs/diagrams/credentials-phone.svg">
+<img src="../../docs/diagrams/credentials.svg" alt="Who can change what, and how they prove who they are"></picture>
 
 No AWS access key exists anywhere: Actions uses OIDC, the k3s node its instance role, the agent a role the owner
 lets it assume. Cloudflare and Datadog have no OIDC for Terraform, so their tokens are GitHub secrets: read-only ones
