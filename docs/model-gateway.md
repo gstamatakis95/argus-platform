@@ -54,7 +54,7 @@ When the gateway refuses a call, argus does this:
 3. Give the Terraform app key the scopes `ai_gateway_config_read`, `ai_gateway_config_write`, `user_access_read`, `user_access_manage` and `service_account_write`.
 4. Apply `aws`, which makes the empty entry for the token, then `datadog`. Then [deploy](hosting.md#a-deploy).
 
-Terraform takes over the two providers, sets the prices of the OpenRouter models, and makes a service account whose token can call models and nothing else. The deploy copies that token to Secrets Manager and adds the gateway to `argus.yaml`.
+Terraform takes over the two providers and makes a service account whose token can call models and nothing else. The deploy copies that token to Secrets Manager and adds the gateway to `argus.yaml`.
 
 **From then on the service has a model**, so Ask and other steps that worked by rules start to make paid calls. `settings: {llm: {off: true}}` stops that.
 
@@ -74,6 +74,6 @@ In the cloud, empty `accounts` and apply `datadog` with `TF_ALLOW_DESTROY=1`, be
 
 - OpenRouter is asked first and Anthropic steps in, with the same Claude models at both. `ai_gateway_order` turns that around.
 - `mistral-5-flash` can be chosen for a step as well. Only OpenRouter has it.
-- A new model needs a line in `ai_gateway_models` and, for OpenRouter, its price in `ai_gateway_prices`. Datadog does not know those prices itself.
+- A new model needs a line in `ai_gateway_models` and, for OpenRouter, its price in `ai_gateway_prices`, so that argus's own budget counts it. Datadog reads OpenRouter's prices by itself.
 - Prompts pass through Datadog. It keeps the numbers of a call and not its text, unless somebody changes the data capture there.
 - AI Gateway is a preview at Datadog, so details may change.

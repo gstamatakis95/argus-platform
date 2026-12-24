@@ -36,13 +36,13 @@ locals {
     }
   }
 
-  # Dollars per million tokens on OpenRouter, 2026-12-24. Datadog knows no price for a custom provider, and a model
-  # without one counts as free (NOTIFY) or is refused (BLOCK). Core reads the first and the last from the same list.
+  # Dollars per million tokens on OpenRouter, input and output, 2026-12-24. Core needs them for its own budget. Datadog
+  # keeps its list by itself.
   ai_gateway_prices = {
-    "anthropic/claude-haiku-5.5" = { input = 0.1, cache_write = 0.125, cache_read = 0.01, output = 0.5 }
-    "anthropic/claude-opus-5.5"  = { input = 4, cache_write = 5, cache_read = 0.2, output = 20 }
-    "anthropic/claude-fable-5.2" = { input = 8, cache_write = 10, cache_read = 0.2, output = 40 }
-    "mistralai/mistral-5-flash"  = { input = 0.084, cache_write = 0.084, cache_read = 0.01, output = 0.24 }
+    "anthropic/claude-haiku-5.5" = [0.1, 0.5]
+    "anthropic/claude-opus-5.5"  = [4, 20]
+    "anthropic/claude-fable-5.2" = [8, 40]
+    "mistralai/mistral-5-flash"  = [0.084, 0.24]
   }
 
   # The part of argus.yaml that sends model calls through the gateway. deploy/aws/deploy.sh puts it into the chart.
@@ -54,7 +54,7 @@ locals {
   ai_gateway_config = {
     models = {
       routes = { generate = local.ai_gateway_order, decide = local.ai_gateway_order }
-      prices = { for id, p in local.ai_gateway_prices : id => [p.input, p.output] }
+      prices = local.ai_gateway_prices
       providers = [for k in local.ai_gateway_order : merge(local.ai_gateway_adapters[k], {
         key_env = "MODEL_GATEWAY_TOKEN"
         models  = { for name, id in local.ai_gateway_models[k] : name => "${datadog_ai_gateway_provider.argus[k].slug}/${id}" }
@@ -77,36 +77,6 @@ resource "datadog_ai_gateway_provider" "argus" {
   slug                   = "argus-${each.key}"
   known_provider         = local.ai_gateway_kinds[each.key].known_provider
   integration_account_id = each.value.integration_account_id
-}
-
-# The Datadog provider for Terraform has no resource for prices (4.34), so this is the documented API call. It runs again
-# when a price changes. The keys come from the environment and reach curl on its standard input.
-resource "terraform_data" "ai_gateway_price" {
-  for_each = contains(keys(var.ai_gateway_accounts), "openrouter") ? local.ai_gateway_prices : {}
-
-  triggers_replace = [datadog_ai_gateway_provider.argus["openrouter"].id, each.value]
-
-  provisioner "local-exec" {
-    interpreter = ["bash", "-euo", "pipefail", "-c"]
-    command     = <<-SH
-      printf 'header = "DD-API-KEY: %s"\nheader = "DD-APPLICATION-KEY: %s"\n' "$DD_API_KEY" "$DD_APP_KEY" |
-        curl -sS --fail-with-body --max-time 30 --retry 5 --retry-all-errors --config - -X PUT \
-          -H 'Content-Type: application/json' --data "$BODY" "$URL"
-    SH
-    environment = {
-      URL = "https://api.${var.datadog_site}/api/v2/providers/${datadog_ai_gateway_provider.argus["openrouter"].id}/model-pricing?canonical=${urlencode(each.key)}"
-      BODY = jsonencode({ data = {
-        type = "model-pricing"
-        id   = "${datadog_ai_gateway_provider.argus["openrouter"].id}/${each.key}"
-        attributes = { pricing_config = { version = 1, source = { type = "custom" }, rates = {
-          non_cached_input_cost_per_mtok = each.value.input
-          cache_write_cost_per_mtok      = each.value.cache_write
-          cache_read_cost_per_mtok       = each.value.cache_read
-          output_cost_per_mtok           = each.value.output
-        } } }
-      } })
-    }
-  }
 }
 
 # Which models the callers may use. Datadog lets everyone in the organisation who may use the gateway use a new group.
