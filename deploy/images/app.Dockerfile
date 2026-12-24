@@ -20,6 +20,7 @@ RUN --mount=type=secret,id=ca,required=false --mount=type=cache,target=/go/pkg/m
     if [ -s /run/secrets/ca ]; then export SSL_CERT_FILE=/run/secrets/ca GIT_SSL_CAINFO=/run/secrets/ca; fi; \
     go mod download
 COPY cmd cmd
+COPY docs docs
 COPY internal internal
 COPY gen gen
 RUN --mount=type=secret,id=ca,required=false --mount=type=cache,target=/go/pkg/mod \

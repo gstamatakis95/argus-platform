@@ -5,3 +5,5 @@ junit.xml
 cover.out
 # What the demo in examples/temper keeps, keys included.
 examples/temper/.temper/
+# Local state of Wrangler
+.wrangler/

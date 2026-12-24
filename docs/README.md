@@ -5,6 +5,8 @@ How the hosted service around [argus-core](https://github.com/gstamatakis95/argu
 <picture><source media="(max-width: 1199px)" srcset="diagrams/overview-phone.svg">
 <img src="diagrams/overview.svg" alt="The whole service: Cloudflare in front, one Go program, and data in AWS"></picture>
 
+The running service shows these guides and core's at `/docs/`, on the local stack at [http://localhost:8787/docs/](http://localhost:8787/docs/), with no network needed. `make site site-serve` builds the public site, which adds interactive examples and a live demo.
+
 | Read this | To learn |
 | --- | --- |
 | [overview.md](overview.md) | **Start here.** What runs, what happens to a request and to a write, and how the laptop version differs |

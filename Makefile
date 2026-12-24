@@ -23,6 +23,9 @@ CORE := github.com/gstamatakis95/argus-core
 # Every file git knows, so that build output in edge/ is not read.
 PROSE = $(shell git ls-files -co --exclude-standard | grep -vE '(^|/)(gen|vendor|testdata|dist)/')
 
+# The public site is built in a copy of the pinned core, one folder for each version, because Go's own copy is read-only.
+SITE_COPY = .argus/site/$(shell go list -m -f '{{.Version}}' $(CORE))
+
 # REPORT=1 also writes junit.xml and cover.out, which GitHub sends to Datadog.
 REPORT ?=
 UNIT = $(if $(REPORT),gotestsum --junitfile junit.xml -- -coverprofile=cover.out,go test)
@@ -33,7 +36,7 @@ TEST_ENV := ARGUS_TEST_DATABASE_URL="$(TEST_PG)" ARGUS_TEST_OS_URL=opensearch+ht
 	ARGUS_TEST_S3_BUCKET=argus-test AWS_ENDPOINT_URL_S3=http://localhost:58333 AWS_REGION=us-east-1 \
 	AWS_ACCESS_KEY_ID=test-only AWS_SECRET_ACCESS_KEY=test-only
 
-.PHONY: help up down smoke logs images kind-load deploy services services-stop test race ui lint lint-go generated docs edge check full access access-e2e diagrams
+.PHONY: help up down smoke logs images kind-load deploy services services-stop test race ui lint lint-go generated docs edge check full access access-e2e diagrams site site-serve site-dir
 
 help: ## List the targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z][a-z0-9-]+:.*## / {printf "  \033[1m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -107,6 +110,19 @@ generated: $(TOOLS) ## The code made from proto/, go.mod and the event schema ar
 docs: ## The diagrams are current and the writing is plain
 	go run ./tools/diagrams -check
 	go run $(CORE)/tools/prose $(PROSE)
+
+site: ## The public site of both repositories (SITE_URL=its address, needs Node 22 and pnpm)
+	go mod download $(CORE)
+	mkdir -p $(SITE_COPY)
+	cp -R "$$(go list -m -f '{{.Dir}}' $(CORE))/." $(SITE_COPY)/
+	chmod -R u+w $(SITE_COPY)
+	$(MAKE) -C $(SITE_COPY) site PLATFORM="$(CURDIR)"
+
+site-serve: ## Show the built site on http://localhost:4321
+	$(MAKE) -C $(SITE_COPY) site-serve
+
+site-dir: ## Print the folder of the built site
+	@echo $(CURDIR)/$(SITE_COPY)/site/dist
 
 check: generated lint-go docs edge ## The short check, a few minutes with Go, Node and pnpm: what GitHub runs on a pull request
 	tools/check-action-pins.sh

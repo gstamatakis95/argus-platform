@@ -4,6 +4,7 @@
 #  1. GET /healthz              the edge itself (does not call the origin)
 #  2. GET /health               through the edge to the app (core's health: store and search engine)
 #  3. GET /                     the workbench HTML, served by the edge's static assets
+#                               and the guides of both repositories at /docs/, which the app holds
 #  4. the migrate Job completed (argus-platform migrate)
 #  5. POST /documents           a small document through the edge with the local EDGE_API_TOKEN
 #  6. OpenSearch has it         queried directly in the OpenSearch pod, without the API (so the relay put it there:
@@ -42,6 +43,12 @@ if grep -qi '<html' <<<"$html" && ! grep -q 'Workbench UI not synced' <<<"$html"
 else
   fail "GET / did not return the workbench HTML"
 fi
+
+for guide in how-it-works.md platform/hosting.md; do
+  code="$(http -o /tmp/argus-smoke-guide.json -w '%{http_code}' "$EDGE_URL/docs/$guide")" || fail "GET /docs/$guide failed"
+  if [ "$code" != 200 ] || ! grep -q '<h1' /tmp/argus-smoke-guide.json; then fail "GET /docs/$guide: HTTP $code"; fi
+done
+pass "GET /docs/ (the guides of argus-core and of the platform, edge -> app)"
 
 # 4. the migration
 succeeded="$(kc get job "$RELEASE-migrate" -o jsonpath='{.status.succeeded}' 2>/dev/null || true)"

@@ -24,6 +24,10 @@ on:
         description: "Point the GitHub Pages address at this deploy"
         type: boolean
         default: true
+      publish_site:
+        description: "Publish the public site with the guides too"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -89,6 +93,12 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
           DD_API_KEY: ${{ secrets.DD_API_KEY }}
+      - name: Publish the public site
+        if: inputs.publish_site
+        run: deploy/aws/deploy.sh site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
       - name: Check it from outside
         run: deploy/aws/deploy.sh verify
 

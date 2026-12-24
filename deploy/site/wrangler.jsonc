@@ -1,0 +1,19 @@
+/**
+ * The public site: the guides of both repositories, the landing page and the live demo (docs/hosting.md).
+ *
+ * Files only. No code of ours runs on Cloudflare for it, and it has no binding to the service or its data. `make site`
+ * builds the files from the argus-core that go.mod pins, and the step `site` of deploy/aws/deploy.sh publishes them
+ * with --assets, because their folder carries the version of core. No account id is committed: Wrangler reads
+ * CLOUDFLARE_ACCOUNT_ID from the environment.
+ */
+{
+	"$schema": "../../edge/node_modules/wrangler/config-schema.json",
+	"name": "argus-docs",
+	"compatibility_date": "2026-12-15",
+	"workers_dev": true,
+	"preview_urls": false,
+	"assets": {
+		"html_handling": "auto-trailing-slash",
+		"not_found_handling": "404-page"
+	}
+}
