@@ -23,6 +23,7 @@ import (
 type sink struct {
 	s     settings
 	meter meter
+	small small
 	ship  *shipper
 	stop  chan struct{}
 	// observing tells whether LLM Observability is running.
@@ -126,11 +127,16 @@ func (k *sink) poll() {
 	}
 }
 
-// Metric sends one value.
+// Metric sends one value. Very small counts wait until they add up to something.
 func (k *sink) Metric(name, kind string, value float64, tags map[string]string) {
 	list := make([]string, 0, len(tags))
 	for t, v := range tags {
 		list = append(list, t+":"+v)
+	}
+	if kind == "count" {
+		if value = k.small.add(name, list, value); value == 0 {
+			return
+		}
 	}
 	k.meter.add(name, kind, value, list)
 }
@@ -212,7 +218,7 @@ func failure(err error) []llmobs.FinishSpanOption {
 }
 
 // LLM records a model call that just ended, under the run or the answer that made it. It carries the numbers, never
-// the prompt or the answer.
+// the prompt or the answer. The names of the numbers are Datadog's own.
 func (k *sink) LLM(ctx context.Context, c telemetry.LLMCall) {
 	if !k.observing.Load() {
 		return
@@ -229,7 +235,7 @@ func (k *sink) LLM(ctx context.Context, c telemetry.LLMCall) {
 		"input_tokens": float64(input), "output_tokens": float64(c.OutputTokens),
 		"total_tokens":            float64(input + c.OutputTokens),
 		"cache_read_input_tokens": float64(c.CacheReadTokens), "cache_write_input_tokens": float64(c.CacheWriteTokens),
-		"argus.cost_usd": c.CostUSD}))
+		"total_cost": c.CostUSD}))
 	sp.Finish()
 }
 
@@ -240,6 +246,7 @@ func (k *sink) Close() {
 	if k.s.tracing || k.s.llmobs {
 		tracer.Stop()
 	}
+	k.small.each(func(name string, tags []string, value float64) { k.meter.add(name, "count", value, tags) })
 	k.meter.close()
 	if k.ship != nil {
 		k.ship.Close()

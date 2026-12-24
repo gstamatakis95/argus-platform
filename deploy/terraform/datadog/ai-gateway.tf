@@ -42,7 +42,7 @@ locals {
     "anthropic/claude-haiku-5.5" = [0.1, 0.5]
     "anthropic/claude-opus-5.5"  = [4, 20]
     "anthropic/claude-fable-5.2" = [8, 40]
-    "mistralai/mistral-5-flash"  = [0.084, 0.24]
+    "mistralai/mistral-5-flash"  = [0.105, 0.3]
   }
 
   # The part of argus.yaml that sends model calls through the gateway. deploy/aws/deploy.sh puts it into the chart.
