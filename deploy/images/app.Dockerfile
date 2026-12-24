@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=mirror.gcr.io/docker/dockerfile:1.7
 # The platform image: argus-platform, one static Go binary that holds argus-core (at the commit go.mod pins), the
 # workbench and the platform's adapters. One image, several processes:
 #   argus-platform serve | relay | worker | migrate      (the Helm chart picks the command per Deployment or Job)

@@ -32,6 +32,7 @@ import (
 	"github.com/gstamatakis95/argus-core/ports/telemetry"
 
 	"github.com/gstamatakis95/argus-platform/internal/app/config"
+	"github.com/gstamatakis95/argus-platform/internal/app/database"
 	"github.com/gstamatakis95/argus-platform/internal/app/datadog"
 )
 
@@ -120,6 +121,7 @@ func (p *process) begin(name string, add func(*flag.FlagSet)) (config.Config, er
 	if err != nil {
 		return cfg, err
 	}
+	cfg.DatabaseURL = database.Named(cfg.DatabaseURL, p.service)
 	if p.service != "" {
 		datadog.Register(p.service, version, cfg.Env, level)
 		telemetry.Configure(cfg.Telemetry)
