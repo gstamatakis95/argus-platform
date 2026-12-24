@@ -239,6 +239,15 @@ locals {
       ]
     },
     {
+      title = "Live documents", color = "ours"
+      rows = [[
+        {
+          title = "Sections by who wrote them and result", w = 12, display = "bars"
+          q     = "sum:argus.livedocs.sections{${local.e}} by {writer,outcome}.as_count()"
+        },
+      ]]
+    },
+    {
       title = "Keeping search up to date (relay)", color = "kept"
       rows = [
         [
