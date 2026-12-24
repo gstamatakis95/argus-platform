@@ -1,5 +1,5 @@
-import { type Env, isLocal } from "./env.ts";
-import { EdgeError } from "./errors.ts";
+import { type Env, isLocal } from "./env.ts"
+import { EdgeError } from "./errors.ts"
 
 /**
  * Edge authentication. Two secrets, two audiences:
@@ -15,36 +15,36 @@ import { EdgeError } from "./errors.ts";
  */
 
 export function bearerToken(request: Request): string | null {
-	const header = request.headers.get("authorization");
-	if (!header) return null;
-	const match = /^Bearer\s+([\x21-\x7e]+)\s*$/i.exec(header);
-	return match?.[1] ?? null;
+	const header = request.headers.get("authorization")
+	if (!header) return null
+	const match = /^Bearer\s+([\x21-\x7e]+)\s*$/i.exec(header)
+	return match?.[1] ?? null
 }
 
 export async function safeEqual(a: string, b: string): Promise<boolean> {
-	const enc = new TextEncoder();
+	const enc = new TextEncoder()
 	const [da, db] = await Promise.all([
 		crypto.subtle.digest("SHA-256", enc.encode(a)),
 		crypto.subtle.digest("SHA-256", enc.encode(b)),
-	]);
-	return crypto.subtle.timingSafeEqual(da, db);
+	])
+	return crypto.subtle.timingSafeEqual(da, db)
 }
 
 /** Throws 401/503 unless the request may write (or use /mcp). */
 export async function requireApiToken(request: Request, env: Env): Promise<void> {
-	const expected = env.EDGE_API_TOKEN;
+	const expected = env.EDGE_API_TOKEN
 	if (!expected) {
-		if (isLocal(env)) return;
-		throw new EdgeError(503, "misconfigured", "write routes are disabled: EDGE_API_TOKEN is not set");
+		if (isLocal(env)) return
+		throw new EdgeError(503, "misconfigured", "write routes are disabled: EDGE_API_TOKEN is not set")
 	}
-	const token = bearerToken(request);
+	const token = bearerToken(request)
 	if (token === null) {
-		throw new EdgeError(401, "unauthorized", "bearer token required", { "www-authenticate": 'Bearer realm="argus"' });
+		throw new EdgeError(401, "unauthorized", "bearer token required", { "www-authenticate": 'Bearer realm="argus"' })
 	}
 	if (!(await safeEqual(token, expected))) {
 		throw new EdgeError(401, "unauthorized", "invalid bearer token", {
 			"www-authenticate": 'Bearer realm="argus", error="invalid_token"',
-		});
+		})
 	}
 }
 
@@ -53,15 +53,15 @@ export async function requireApiToken(request: Request, env: Env): Promise<void>
  * /internal/*, which the Python side and operators call.
  */
 export async function requireInternal(request: Request, env: Env, allowApiToken = false): Promise<void> {
-	const secret = env.ORIGIN_SHARED_SECRET;
+	const secret = env.ORIGIN_SHARED_SECRET
 	if (!secret) {
-		if (isLocal(env)) return;
-		throw new EdgeError(503, "misconfigured", "internal routes are disabled: ORIGIN_SHARED_SECRET is not set");
+		if (isLocal(env)) return
+		throw new EdgeError(503, "misconfigured", "internal routes are disabled: ORIGIN_SHARED_SECRET is not set")
 	}
-	const presented = request.headers.get("x-argus-edge-auth") ?? bearerToken(request);
+	const presented = request.headers.get("x-argus-edge-auth") ?? bearerToken(request)
 	if (presented !== null) {
-		if (await safeEqual(presented, secret)) return;
-		if (allowApiToken && env.EDGE_API_TOKEN && (await safeEqual(presented, env.EDGE_API_TOKEN))) return;
+		if (await safeEqual(presented, secret)) return
+		if (allowApiToken && env.EDGE_API_TOKEN && (await safeEqual(presented, env.EDGE_API_TOKEN))) return
 	}
-	throw new EdgeError(401, "unauthorized", "internal route: shared secret required");
+	throw new EdgeError(401, "unauthorized", "internal route: shared secret required")
 }

@@ -5,7 +5,7 @@
 #
 # Build from the repository root (see /.dockerignore):
 #   docker build -f deploy/images/app.Dockerfile -t argus/app:dev .
-# Behind a TLS-intercepting proxy, pass its CA as a build secret; the Go module download uses it, no layer keeps it:
+# Behind a TLS-intercepting proxy, pass its CA as a build secret. The Go module download uses it, no layer keeps it:
 #   docker build --secret id=ca,src=$HOME/.ccr/ca-bundle.crt ...
 # Multi-arch: pure Go with CGO off (`docker buildx build --platform linux/amd64,linux/arm64`).
 ARG GO_IMAGE=mirror.gcr.io/library/golang:1.26.12-trixie

@@ -13,7 +13,7 @@ variable "allowed_regions" {
 variable "accounts" {
   description = <<-EOT
     Member accounts, by name. ou is a key of the OUs in accounts.tf (dev or prod). email is the account's root
-    address, which must be unique across AWS (plus addressing works); set in terraform.tfvars, never committed.
+    address, which must be unique across AWS (plus addressing works), set in terraform.tfvars, never committed.
   EOT
   type = map(object({
     email = string

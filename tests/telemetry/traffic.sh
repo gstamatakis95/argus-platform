@@ -12,7 +12,9 @@ export DD_ENV="${DD_ENV:-ci}"
 go build -o "$out/" ./cmd/argus-platform ./cmd/argus-access
 core="$(go list -m -f '{{.Dir}}' github.com/gstamatakis95/argus-core)"
 pids=()
-trap 'kill "${pids[@]}" 2>/dev/null || true; wait || true; tail -n 5 "$out"/*.log' EXIT
+trap 'kill "${pids[@]}" 2>/dev/null || true
+  wait || true
+  tail -n 5 "$out"/*.log' EXIT
 
 # up starts a program in the background: up <service> <command...>
 up() {
@@ -24,7 +26,8 @@ up() {
 
 # ready waits until an address answers.
 ready() {
-  for _ in $(seq 60); do
+  for _ in $(seq 60)
+  do
     curl -fs -o /dev/null "$1" && return
     sleep 1
   done
@@ -39,13 +42,18 @@ up argus-access env ARGUS_ACCESS_DATABASE_URL="$ARGUS_DATABASE_URL" "$out/argus-
 ready http://localhost:8790/healthz
 
 end=$((SECONDS + seconds))
-while ((SECONDS < end)); do
+while ((SECONDS < end))
+do
   for path in health documents entities ontology review/items "search?q=refund" "search?q=price&mode=lexical" \
-    "ask?q=Who+asked+for+a+refund" ui/queue nowhere; do
+    "ask?q=Who+asked+for+a+refund" ui/queue nowhere
+  do
     curl -s -o /dev/null "http://localhost:8000/$path"
   done
   curl -s -o /dev/null -X POST -H "content-type: application/json" -d "{}" \
     http://localhost:8790/argus.access.v1.AccessService/Me
   sleep 2
 done
-for pid in "${pids[@]}"; do kill -0 "$pid"; done
+for pid in "${pids[@]}"
+do
+  kill -0 "$pid"
+done

@@ -3,49 +3,49 @@
  *
  * Workers' built-in tracing neither adopts an inbound `traceparent` nor propagates one on outbound fetches, so the
  * edge does it: an inbound `traceparent` is continued (forwarded unchanged, so the origin's root span is a child of
- * the caller's span); without one a new trace is started. The Datadog headers carry the same ids so that a
+ * the caller's span). Without one a new trace is started. The Datadog headers carry the same ids so that a
  * ddtrace origin that only reads `x-datadog-*` joins the same trace.
  */
 
 export interface TraceContext {
 	/** 32 lowercase hex. */
-	traceId: string;
+	traceId: string
 	/** 16 lowercase hex: the span the origin's root span is parented to. */
-	parentSpanId: string;
+	parentSpanId: string
 	/** 2 lowercase hex trace-flags. */
-	flags: string;
-	tracestate: string | undefined;
-	continued: boolean;
+	flags: string
+	tracestate: string | undefined
+	continued: boolean
 }
 
-const TRACEPARENT_RE = /^([0-9a-f]{2})-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})(-.*)?$/;
-const ZERO_TRACE = "0".repeat(32);
-const ZERO_SPAN = "0".repeat(16);
+const TRACEPARENT_RE = /^([0-9a-f]{2})-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})(-.*)?$/
+const ZERO_TRACE = "0".repeat(32)
+const ZERO_SPAN = "0".repeat(16)
 
 function parseTraceparent(header: string | null | undefined): Omit<TraceContext, "tracestate" | "continued"> | null {
-	if (!header) return null;
-	const match = TRACEPARENT_RE.exec(header.trim());
-	if (!match) return null;
-	const [, version, traceId, parentSpanId, flags, rest] = match;
-	if (version === undefined || traceId === undefined || parentSpanId === undefined || flags === undefined) return null;
-	if (version === "ff") return null;
-	if (version === "00" && rest !== undefined) return null;
-	if (traceId === ZERO_TRACE || parentSpanId === ZERO_SPAN) return null;
-	return { traceId, parentSpanId, flags };
+	if (!header) return null
+	const match = TRACEPARENT_RE.exec(header.trim())
+	if (!match) return null
+	const [, version, traceId, parentSpanId, flags, rest] = match
+	if (version === undefined || traceId === undefined || parentSpanId === undefined || flags === undefined) return null
+	if (version === "ff") return null
+	if (version === "00" && rest !== undefined) return null
+	if (traceId === ZERO_TRACE || parentSpanId === ZERO_SPAN) return null
+	return { traceId, parentSpanId, flags }
 }
 
 function formatTraceparent(trace: Pick<TraceContext, "traceId" | "parentSpanId" | "flags">): string {
-	return `00-${trace.traceId}-${trace.parentSpanId}-${trace.flags}`;
+	return `00-${trace.traceId}-${trace.parentSpanId}-${trace.flags}`
 }
 
 /** Continues the inbound trace or starts a new, sampled one. */
 export function startOrContinueTrace(headers: Headers): TraceContext {
-	const inbound = parseTraceparent(headers.get("traceparent"));
+	const inbound = parseTraceparent(headers.get("traceparent"))
 	if (inbound) {
-		const tracestate = headers.get("tracestate") ?? undefined;
-		return { ...inbound, tracestate: tracestate && tracestate.length <= 512 ? tracestate : undefined, continued: true };
+		const tracestate = headers.get("tracestate") ?? undefined
+		return { ...inbound, tracestate: tracestate && tracestate.length <= 512 ? tracestate : undefined, continued: true }
 	}
-	return { traceId: randomHex(16), parentSpanId: randomHex(8), flags: "01", tracestate: undefined, continued: false };
+	return { traceId: randomHex(16), parentSpanId: randomHex(8), flags: "01", tracestate: undefined, continued: false }
 }
 
 /**
@@ -60,22 +60,22 @@ export function traceHeaders(trace: TraceContext): Record<string, string> {
 		"x-datadog-parent-id": BigInt(`0x${trace.parentSpanId}`).toString(10),
 		"x-datadog-sampling-priority": (Number.parseInt(trace.flags, 16) & 1) === 1 ? "1" : "0",
 		"x-datadog-tags": `_dd.p.tid=${trace.traceId.slice(0, 16)}`,
-	};
-	if (trace.tracestate) headers.tracestate = trace.tracestate;
-	return headers;
+	}
+	if (trace.tracestate) headers.tracestate = trace.tracestate
+	return headers
 }
 
 function randomHex(bytes: number): string {
-	const buf = crypto.getRandomValues(new Uint8Array(bytes));
-	let out = "";
-	for (const b of buf) out += b.toString(16).padStart(2, "0");
-	return /^0+$/.test(out) ? randomHex(bytes) : out;
+	const buf = crypto.getRandomValues(new Uint8Array(bytes))
+	let out = ""
+	for (const b of buf) out += b.toString(16).padStart(2, "0")
+	return /^0+$/.test(out) ? randomHex(bytes) : out
 }
 
-const REQUEST_ID_RE = /^[A-Za-z0-9._:-]{1,128}$/;
+const REQUEST_ID_RE = /^[A-Za-z0-9._:-]{1,128}$/
 
 /** The inbound `x-request-id` when it is well formed, else a new UUID. */
 export function requestIdOf(headers: Headers): string {
-	const inbound = headers.get("x-request-id");
-	return inbound && REQUEST_ID_RE.test(inbound) ? inbound : crypto.randomUUID();
+	const inbound = headers.get("x-request-id")
+	return inbound && REQUEST_ID_RE.test(inbound) ? inbound : crypto.randomUUID()
 }

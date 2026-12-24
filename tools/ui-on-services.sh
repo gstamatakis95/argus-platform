@@ -16,7 +16,8 @@ export UI_PG_URL=${ARGUS_UI_PG:-postgresql://argus_app:argus_app@localhost:5432/
 export NO_PROXY=${NO_PROXY:-localhost,127.0.0.1} ARGUS_TELEMETRY=${ARGUS_TELEMETRY:-none} ARGUS_ENV=test
 go mod download github.com/gstamatakis95/argus-core || exit 1
 core=$(go list -m -f '{{.Dir}}' github.com/gstamatakis95/argus-core) || exit 1
-if [ -z "${ARGUS_BIN:-}" ]; then
+if [ -z "${ARGUS_BIN:-}" ]
+then
   work=$(mktemp -d)
   trap 'rm -rf "$work"' EXIT
   export ARGUS_BIN=$work/argus-platform
@@ -31,9 +32,11 @@ run() {
   port=$((port + 1))
   UI_PORT=$port UI_RETRIES=0 ARGUS_SEARCH_URL="$os?prefix=ui$2" bash "$core/tools/ui-suites.sh" "$1"
 }
-for s in "${suites[@]}"; do
+for s in "${suites[@]}"
+do
   run "$s" "$s$$" && continue
-  if [ "${UI_RETRIES:-1}" -gt 0 ] && run "$s" "${s}retry$$"; then
+  if [ "${UI_RETRIES:-1}" -gt 0 ] && run "$s" "${s}retry$$"
+  then
     echo "$s passed on a second try with a fresh demo: flaky, see the first try above"
   else
     failed=$((failed + 1))

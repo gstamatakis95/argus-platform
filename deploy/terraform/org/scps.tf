@@ -105,7 +105,7 @@ data "aws_iam_policy_document" "deny_all" {
 
 locals {
   workload_scps = {
-    "argus-guardrails"   = { doc = data.aws_iam_policy_document.guardrails.minified_json, about = "No leaving, closing or account changes; audit services protected." }
+    "argus-guardrails"   = { doc = data.aws_iam_policy_document.guardrails.minified_json, about = "No leaving, closing or account changes, audit services protected." }
     "argus-no-iam-users" = { doc = data.aws_iam_policy_document.no_iam_users.minified_json, about = "No IAM users, access keys or passwords." }
     "argus-regions"      = { doc = data.aws_iam_policy_document.regions.minified_json, about = "Regional actions only in the Argus regions." }
   }

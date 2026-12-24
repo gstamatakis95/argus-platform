@@ -26,13 +26,22 @@ mkdir -p "$OUT"
 # shellcheck source=deploy/local/versions.env source-path=SCRIPTDIR/../..
 . "$REPO/deploy/local/versions.env"
 
-log() { printf '==> %s\n' "$*" >&2; }
-die() { printf 'xx %s\n' "$*" >&2; exit 1; }
+log() {
+  printf '==> %s\n' "$*" >&2
+}
+die() {
+  printf 'xx %s\n' "$*" >&2
+  exit 1
+}
 
 # mask <value>: GitHub hides it from the log from here on. Anywhere else the line would show it, so nothing is printed.
-mask() { [[ "${GITHUB_ACTIONS:-}" != "true" ]] || printf '::add-mask::%s\n' "$1"; }
+mask() {
+  [[ "${GITHUB_ACTIONS:-}" != "true" ]] || printf '::add-mask::%s\n' "$1"
+}
 # The base64 of macOS has no -w0.
-b64() { base64 | tr -d '\n'; }
+b64() {
+  base64 | tr -d '\n'
+}
 
 [[ "${GITHUB_ACTIONS:-}" == "true" && "${ARGUS_DEPLOY_ENVIRONMENT:-}" == "dev" ]] ||
   [[ "${ARGUS_OWNER_DEPLOY:-}" == "dev" ]] ||
@@ -43,20 +52,29 @@ TAG="${TAG:0:12}"
 # A letter first: a version part made of digits only may not start with a zero.
 CHART_VERSION="0.1.0-g$TAG"
 
-aws_out() { jq -er ".deploy.value.$1" "$OUT/aws.json" || die "the aws stack has no output deploy.$1: apply it first"; }
-cf_out() { jq -er ".$1.value" "$OUT/cloudflare.json" || die "the cloudflare stack has no output $1: apply it first"; }
+aws_out() {
+  jq -er ".deploy.value.$1" "$OUT/aws.json" || die "the aws stack has no output deploy.$1: apply it first"
+}
+cf_out() {
+  jq -er ".$1.value" "$OUT/cloudflare.json" || die "the cloudflare stack has no output $1: apply it first"
+}
 
 cmd_outputs() {
   local key value
   "$REPO/tools/tf.sh" aws output -json > "$OUT/aws.json"
   "$REPO/tools/tf.sh" cloudflare output -json > "$OUT/cloudflare.json"
-  for key in registry_host node_instance_id rds_host rds_master_secret opensearch_host uploads_bucket; do
+  for key in registry_host node_instance_id rds_host rds_master_secret opensearch_host uploads_bucket
+  do
     value="$(aws_out "$key")"
     [[ "$key" != registry_host ]] || mask "${value%%.*}"
   done
   # Without the login's two ids the Worker refuses everyone, so stop before anything changes.
-  for key in gateway_host vpc_service_id access_team_domain access_aud; do value="$(cf_out "$key")"; done
-  for key in access_client_id access_client_secret origin_shared_secret edge_api_token tunnel_token; do
+  for key in gateway_host vpc_service_id access_team_domain access_aud
+  do
+    value="$(cf_out "$key")"
+  done
+  for key in access_client_id access_client_secret origin_shared_secret edge_api_token tunnel_token
+  do
     value="$(cf_out "$key")"
     mask "$value"
   done
@@ -71,7 +89,8 @@ cmd_outputs() {
 current_secret() {
   local id
   id="$(aws_out secret_prefix)$1"
-  if ! aws secretsmanager get-secret-value --secret-id "$id" --query SecretString --output text 2>"$OUT/secret.err"; then
+  if ! aws secretsmanager get-secret-value --secret-id "$id" --query SecretString --output text 2>"$OUT/secret.err"
+  then
     grep -q ResourceNotFoundException "$OUT/secret.err" || die "cannot read $1"
     aws secretsmanager describe-secret --secret-id "$id" >/dev/null 2>&1 || die "there is no entry $1: apply the aws stack"
   fi
@@ -83,7 +102,11 @@ put_secret() {
   local id current
   [[ -n "$2" ]] || die "no value for $1"
   current="$(current_secret "$1")"
-  if [[ "$current" == "$2" ]]; then log "$1: unchanged"; return 0; fi
+  if [[ "$current" == "$2" ]]
+  then
+    log "$1: unchanged"
+    return 0
+  fi
   id="$(aws_out secret_prefix)$1"
   aws secretsmanager put-secret-value --secret-id "$id" --secret-string "file://"<(printf '%s' "$2") >/dev/null
   log "$1: written"
@@ -98,9 +121,14 @@ cmd_secrets() {
   put_secret datadog-api-key "${DD_API_KEY:?}"
   # Made once, kept from then on. Nobody needs to know them. To change a password, put a new value and deploy again.
   # secrets-key seals the keys of connections (Slack, web hooks): with another one they have to be typed in again.
-  for name in database-app-password database-datadog-password secrets-key; do
+  for name in database-app-password database-datadog-password secrets-key
+  do
     value="$(current_secret "$name")"
-    if [[ -n "$value" ]]; then log "$name: kept"; continue; fi
+    if [[ -n "$value" ]]
+    then
+      log "$name: kept"
+      continue
+    fi
     case "$name" in
       secrets-key) value="$(openssl rand -base64 32)" ;;
       *) value="$(openssl rand -hex 24)" ;;
@@ -114,7 +142,8 @@ cmd_images() {
   host="$(aws_out registry_host)"
   aws ecr get-login-password | docker login --username AWS --password-stdin "$host" >/dev/null 2>&1 ||
     die "registry sign-in failed"
-  for name in app access; do
+  for name in app access
+  do
     log "building $name for arm64"
     repository="$(aws_out "repositories.$name")"
     docker build --platform linux/arm64 -f "$REPO/deploy/images/$name.Dockerfile" --build-arg "GO_IMAGE=$GO_IMAGE" \
@@ -194,7 +223,8 @@ cmd_node() {
     commands: ["set -eu", "umask 077", "echo \($s) | base64 -d | gunzip > /root/argus-deploy.sh", "bash /root/argus-deploy.sh"], executionTimeout: ["1800"] }' > "$OUT/params.json"
 
   log "waiting for the node to answer"
-  for i in $(seq 60); do
+  for i in $(seq 60)
+  do
     status="$(aws ssm describe-instance-information --filters "Key=InstanceIds,Values=$id" \
       --query 'InstanceInformationList[0].PingStatus' --output text)"
     [[ "$status" != "Online" ]] || break
@@ -207,13 +237,15 @@ cmd_node() {
   # A read can fail for a moment (the command is not listed at once). One that keeps failing ends at the deadline.
   status=Pending
   deadline=$((SECONDS + 2100))
-  while [[ "$status" == Pending || "$status" == InProgress || "$status" == Delayed ]]; do
+  while [[ "$status" == Pending || "$status" == InProgress || "$status" == Delayed ]]
+  do
     ((SECONDS < deadline)) || die "no result from the node after 35 minutes: look at the command $command_id in Systems Manager"
     sleep 10
     status="$(invocation "$command_id" "$id" Status 2>"$OUT/ssm.err" || echo Pending)"
   done
   invocation "$command_id" "$id" StandardOutputContent
-  if [[ "$status" != "Success" ]]; then
+  if [[ "$status" != "Success" ]]
+  then
     invocation "$command_id" "$id" StandardErrorContent | tail -n 20
     die "the install on the node ended with $status"
   fi
@@ -240,9 +272,14 @@ cmd_edge() {
 expect() {
   local what="$1" want="$2" code="" i
   shift 2
-  for i in $(seq 24); do
+  for i in $(seq 24)
+  do
     code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$@" || true)"
-    if [[ "$code" =~ ^($want)$ ]]; then log "ok: $what ($code)"; return 0; fi
+    if [[ "$code" =~ ^($want)$ ]]
+    then
+      log "ok: $what ($code)"
+      return 0
+    fi
     [[ "$i" == 24 ]] || sleep 5
   done
   die "$what: got HTTP $code, expected $want"
@@ -269,7 +306,8 @@ cmd_verify() {
   jq -r '"header = \"CF-Access-Client-Id: \(.access_client_id.value)\"",
     "header = \"CF-Access-Client-Secret: \(.access_client_secret.value)\""' "$OUT/cloudflare.json" > "$OUT/machine.curl"
   expect "the edge is up" 200 "$url/healthz"
-  for path in / /app/index.html /health /access/config.json /mcp; do
+  for path in / /app/index.html /health /access/config.json /mcp
+  do
     expect "a stranger is refused at $path" '302|401|403' "$url$path"
   done
   expect "a made-up login is refused" '302|401|403' -H "cf-access-jwt-assertion: e30.e30.e30" "$url/health"
@@ -279,5 +317,7 @@ cmd_verify() {
 
 case "${1:-}" in
   outputs | secrets | images | node | edge | site | verify) "cmd_$1" ;;
-  *) sed -n '2,11p' "${BASH_SOURCE[0]}"; exit 2 ;;
+  *)
+    sed -n '2,11p' "${BASH_SOURCE[0]}"
+    exit 2 ;;
 esac

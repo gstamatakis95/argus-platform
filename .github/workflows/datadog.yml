@@ -70,7 +70,11 @@ jobs:
         run: |
           docker run -d --name agent --network host -e DD_API_KEY -e DD_ENV -e DD_SITE -e DD_HOSTNAME=argus-ci \
             -e DD_APM_ENABLED=true -e DD_DOGSTATSD_METRICS_STATS_ENABLE=true "$AGENT_IMAGE"
-          for _ in $(seq 60); do curl -fs -o /dev/null http://localhost:8126/info && exit 0; sleep 1; done
+          for _ in $(seq 60)
+          do
+            curl -fs -o /dev/null http://localhost:8126/info && exit 0
+            sleep 1
+          done
           docker logs agent | tail -n 30
           exit 1
         env: {AGENT_IMAGE: "public.ecr.aws/datadog/agent:7.86.3"}

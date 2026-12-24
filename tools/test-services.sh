@@ -14,13 +14,16 @@ cd "$(dirname "$0")/.."
 PG_PORT=${ARGUS_TEST_PG_PORT:-55433} OS_PORT=${ARGUS_TEST_OS_PORT:-59200} S3_PORT=${ARGUS_TEST_S3_PORT:-58333}
 
 # running <name>: is this container up?
-running() { [ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" = true ]; }
+running() {
+  [ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" = true ]
+}
 
 # wait_for <what> <command...>: up to two minutes.
 wait_for() {
   local what=$1
   shift
-  for _ in $(seq 120); do
+  for _ in $(seq 120)
+  do
     "$@" >/dev/null 2>&1 && return
     sleep 1
   done
@@ -28,7 +31,9 @@ wait_for() {
   exit 1
 }
 
-sql() { docker exec -i argus-test-pg psql -h 127.0.0.1 -U argus -d argus -v ON_ERROR_STOP=1 -qtA "$@"; }
+sql() {
+  docker exec -i argus-test-pg psql -h 127.0.0.1 -U argus -d argus -v ON_ERROR_STOP=1 -qtA "$@"
+}
 
 up() {
   running argus-test-pg || docker run -d --rm --name argus-test-pg -p "127.0.0.1:$PG_PORT:5432" \
@@ -53,5 +58,7 @@ SQL
 case "${1:-up}" in
   up) up ;;
   stop) docker stop argus-test-pg argus-test-os argus-test-s3 ;;
-  *) echo "usage: tools/test-services.sh up|stop" >&2; exit 2 ;;
+  *)
+    echo "usage: tools/test-services.sh up|stop" >&2
+    exit 2 ;;
 esac
