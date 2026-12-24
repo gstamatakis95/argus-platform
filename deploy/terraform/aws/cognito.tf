@@ -96,7 +96,7 @@ resource "aws_cognito_user_pool_domain" "main" {
 }
 
 # Cognito takes the sign-in settings only together with an address to come back to. Until access_callback_urls is set
-# the client exists (its id is in the output access) but nobody can sign in with it.
+# the client exists (its id is in the output config) but nobody can sign in with it.
 locals {
   sign_in_ready = length(var.access_callback_urls) > 0
 }

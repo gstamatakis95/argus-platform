@@ -9,7 +9,7 @@ People, agents, teams, roles, workspaces and invites are part of argus-core. Its
 
 Cognito is a [provider](https://github.com/gstamatakis95/argus-core/blob/main/docs/identity-providers.md) in core's sense: it says who somebody is, and core does the rest. It is in `internal/app/cognito`. Only a verified address counts.
 
-Whoever signs in with an address in `ARGUS_ACCESS_BOOTSTRAP_OWNERS` owns the workspace `default`, as long as it has no owner.
+Whoever signs in with an address in `sign_in.owners` owns the workspace `default`, as long as it has no owner.
 
 ## Who a request is from
 
@@ -20,7 +20,7 @@ Whoever signs in with an address in `ARGUS_ACCESS_BOOTSTRAP_OWNERS` owns the wor
 - **The gate** in the app (`internal/app/gate`) refuses what neither the edge, nor the API token, nor a sign-in vouches for.
 - **An agent** uses an access token, which somebody makes for it under **People and access**. It then has the rights that were given to it.
 
-Where people can sign in (`ARGUS_ACCESS_ISSUER` is set), everybody has to. **Until then whoever gets past the edge runs Argus**, and can name any member and read and change their alerts. On `dev` only people we know get past the edge.
+Where people can sign in (`cognito.issuer` is set), everybody has to. **Until then whoever gets past the edge runs Argus**, and can name any member and read and change their alerts. On `dev` only people we know get past the edge.
 
 ## Two engines decide
 
@@ -49,7 +49,7 @@ make up            # http://localhost:8787, sign in as owner@example.org
 make access-e2e    # the sign-in, an invite and an access token, driven by a browser
 ```
 
-On a laptop a stand-in replaces Google, and any address signs in. It is the issuer `stub`, and the service refuses to start with it unless `ARGUS_ENV` is `local` or `test`.
+On a laptop a stand-in replaces Google, and any address signs in. It is the issuer `stub`, and the service refuses to start with it unless `env` is `local` or `test`.
 
 ## Not there yet
 

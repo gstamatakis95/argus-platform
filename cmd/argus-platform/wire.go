@@ -3,6 +3,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -41,26 +42,14 @@ type app struct {
 	stub   *cognito.Stub
 }
 
-// flags parses a command's flags.
-func flags(name string, args []string, add func(*flag.FlagSet)) error {
-	fs := flag.NewFlagSet(name, flag.ContinueOnError)
-	add(fs)
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-	if fs.NArg() > 0 {
-		return fmt.Errorf("%s takes no argument %q", name, fs.Arg(0))
-	}
-	return nil
-}
-
-// open opens core. Without ARGUS_SEARCH_URL search runs in the process, and without ARGUS_UPLOADS_BUCKET dropped
-// files stay on the disk of the process that took them.
+// open opens core. Without search_url search runs in the process, and without uploads_bucket dropped files stay on
+// the disk of the process that took them.
 func open(ctx context.Context, cfg config.Config) (*app, error) {
 	a := &app{}
-	o := server.Options{DatabaseURL: cfg.DatabaseURL, Version: version, AccessLog: true, Guides: []server.Guides{
-		{Repository: "argus-core", Files: coredocs.Files},
-		{Folder: "platform", Repository: "argus-platform", Files: docs.Files}}}
+	o := server.Options{DatabaseURL: cfg.DatabaseURL, Config: cfg.Config, Version: version, AccessLog: true,
+		Guides: []server.Guides{
+			{Repository: "argus-core", Files: coredocs.Files},
+			{Folder: "platform", Repository: "argus-platform", Files: docs.Files}}}
 	if cfg.SearchURL != "" {
 		ix, err := opensearch.Open(ctx, cfg.SearchURL)
 		if err != nil {
@@ -112,12 +101,15 @@ func healthy(env string) http.HandlerFunc {
 }
 
 // serve serves everything. Without a bucket the process also reads the files dropped on its workbench.
-func serve(ctx context.Context, cfg config.Config, args []string, _ io.Writer) error {
-	if err := flags("serve", args, func(fs *flag.FlagSet) {
-		fs.StringVar(&cfg.Addr, "addr", cfg.Addr, "where to listen")
-	}); err != nil {
+func serve(ctx context.Context, p *process, _ io.Writer) error {
+	addr := ""
+	cfg, err := p.begin("serve", func(fs *flag.FlagSet) {
+		fs.StringVar(&addr, "addr", "", "where to listen (:8000)")
+	})
+	if err != nil {
 		return err
 	}
+	cfg.Addr = cmp.Or(addr, cfg.Addr)
 	if err := cfg.CheckAuth(); err != nil {
 		return err
 	}
@@ -167,7 +159,7 @@ func beside(ctx context.Context, wait time.Duration, serve, work func(ctx contex
 // followed. It returns when all of it has stopped.
 func (a *app) serve(ctx context.Context, cfg config.Config) error {
 	slog.Info("serving", "addr", cfg.Addr, "version", version, "search", cfg.SearchURL != "",
-		"bucket", cfg.Bucket != "", "sign_in", cfg.Issuer != "", "policy_store", cfg.PolicyStore != "")
+		"bucket", cfg.Bucket != "", "sign_in", cfg.Cognito.Issuer != "", "policy_store", cfg.PolicyStore != "")
 	ctx, stop := context.WithCancel(ctx)
 	var follow sync.WaitGroup
 	defer follow.Wait()
@@ -204,16 +196,20 @@ func (a *app) work(ctx context.Context) error {
 	return nil
 }
 
+// relayEvery is how often the relay looks for changes.
+const relayEvery = time.Second
+
 // relay keeps the search documents behind the rows.
-func relay(ctx context.Context, cfg config.Config, args []string, out io.Writer) error {
+func relay(ctx context.Context, p *process, out io.Writer) error {
 	once := false
-	if err := flags("relay", args, func(fs *flag.FlagSet) {
+	cfg, err := p.begin("relay", func(fs *flag.FlagSet) {
 		fs.BoolVar(&once, "once", false, "refresh every scope once and stop")
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
 	if cfg.SearchURL == "" {
-		return errors.New("the relay needs ARGUS_SEARCH_URL (opensearch+http://...)")
+		return errors.New("the relay needs search_url (opensearch+http://...)")
 	}
 	a, err := open(ctx, cfg)
 	if err != nil {
@@ -224,15 +220,16 @@ func relay(ctx context.Context, cfg config.Config, args []string, out io.Writer)
 		n, lag, err := a.core.RelayOnce(ctx)
 		return errors.Join(err, answer(out, map[string]any{"documents": n, "lag_s": lag}))
 	}
-	return a.core.Relay(ctx, cfg.RelayInterval)
+	return a.core.Relay(ctx, relayEvery)
 }
 
 // worker runs the jobs of the queue.
-func worker(ctx context.Context, cfg config.Config, args []string, out io.Writer) error {
+func worker(ctx context.Context, p *process, out io.Writer) error {
 	once := false
-	if err := flags("worker", args, func(fs *flag.FlagSet) {
+	cfg, err := p.begin("worker", func(fs *flag.FlagSet) {
 		fs.BoolVar(&once, "once", false, "run at most one batch and stop")
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
 	a, err := open(ctx, cfg)
@@ -253,11 +250,12 @@ func worker(ctx context.Context, cfg config.Config, args []string, out io.Writer
 
 // migrate creates and upgrades the tables and the search indexes. The search documents of a scope are built by
 // whoever first looks at it, --reindex builds all of them again now.
-func migrate(ctx context.Context, cfg config.Config, args []string, out io.Writer) error {
+func migrate(ctx context.Context, p *process, out io.Writer) error {
 	reindex := false
-	if err := flags("migrate", args, func(fs *flag.FlagSet) {
+	cfg, err := p.begin("migrate", func(fs *flag.FlagSet) {
 		fs.BoolVar(&reindex, "reindex", false, "build the search documents of every scope again")
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
 	if err := server.Migrate(ctx, cfg.DatabaseURL); err != nil {
@@ -305,14 +303,15 @@ func rebuild(ctx context.Context, cfg config.Config) (map[string]map[string]int,
 }
 
 // stdio serves MCP to an agent on the same machine, in the default tenant.
-func stdio(ctx context.Context, cfg config.Config, args []string, _ io.Writer) error {
+func stdio(ctx context.Context, p *process, _ io.Writer) error {
 	namespace := ""
-	if err := flags("mcp", args, func(fs *flag.FlagSet) {
+	cfg, err := p.begin("mcp", func(fs *flag.FlagSet) {
 		fs.StringVar(&namespace, "namespace", "", "the namespace to work in")
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
-	s, err := scope.New(cfg.DefaultTenant, namespace)
+	s, err := scope.New("", namespace)
 	if err != nil {
 		return err
 	}
@@ -325,17 +324,20 @@ func stdio(ctx context.Context, cfg config.Config, args []string, _ io.Writer) e
 }
 
 // jobsCommand shows the queue or sends dead jobs back.
-func jobsCommand(ctx context.Context, cfg config.Config, args []string, out io.Writer) error {
-	if len(args) == 0 || (args[0] != "stats" && args[0] != "requeue") {
+func jobsCommand(ctx context.Context, p *process, out io.Writer) error {
+	if len(p.args) == 0 || (p.args[0] != "stats" && p.args[0] != "requeue") {
 		return errors.New("usage: argus-platform jobs stats | jobs requeue [--id N,N] [--kind K]")
 	}
+	verb := p.args[0]
+	p.args = p.args[1:]
 	var list, kind string
-	if err := flags("jobs "+args[0], args[1:], func(fs *flag.FlagSet) {
-		if args[0] == "requeue" {
+	cfg, err := p.begin("jobs "+verb, func(fs *flag.FlagSet) {
+		if verb == "requeue" {
 			fs.StringVar(&list, "id", "", "only these jobs, separated by commas")
 			fs.StringVar(&kind, "kind", "", "only jobs of this kind")
 		}
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
 	q, err := jobs.Open(ctx, cfg.DatabaseURL)
@@ -343,7 +345,7 @@ func jobsCommand(ctx context.Context, cfg config.Config, args []string, out io.W
 		return err
 	}
 	defer q.Close()
-	if args[0] == "stats" {
+	if verb == "stats" {
 		st, err := q.Stats(ctx)
 		return errors.Join(err, answer(out, st))
 	}

@@ -27,7 +27,7 @@ import (
 func clean(t *testing.T) {
 	t.Helper()
 	for _, kv := range os.Environ() {
-		if k, _, _ := strings.Cut(kv, "="); strings.HasPrefix(k, "DD_") || strings.HasPrefix(k, "ARGUS_DD_") {
+		if k, _, _ := strings.Cut(kv, "="); strings.HasPrefix(k, "DD_") {
 			t.Setenv(k, "")
 		}
 	}
@@ -36,21 +36,14 @@ func clean(t *testing.T) {
 // TestMode picks how to reach Datadog.
 func TestMode(t *testing.T) {
 	clean(t)
-	for _, c := range []struct{ key, host, set, want string }{
-		{"", "", "", agent}, {"x", "", "", agentless}, {"x", "datadog-agent", "", agent},
-		{"", "", "agentless", agentless}, {"x", "", "agent", agent},
+	for _, c := range []struct{ key, host, want string }{
+		{"", "", agent}, {"x", "", agentless}, {"x", "datadog-agent", agent},
 	} {
 		t.Setenv("DD_API_KEY", c.key)
 		t.Setenv("DD_AGENT_HOST", c.host)
-		t.Setenv("ARGUS_DD_MODE", c.set)
 		if got := mode(); got != c.want {
 			t.Errorf("%+v gives %s", c, got)
 		}
-	}
-	t.Setenv("DD_API_KEY", "")
-	t.Setenv("ARGUS_DD_MODE", "agentless")
-	if _, err := load("argus-api", "1"); err == nil {
-		t.Error("agentless without a key was accepted")
 	}
 }
 
@@ -64,13 +57,11 @@ func TestAgentGetsClosedTags(t *testing.T) {
 	defer func() { _ = l.Close() }()
 	_, port, _ := net.SplitHostPort(l.LocalAddr().String())
 	for k, v := range map[string]string{"DD_AGENT_HOST": "localhost", "DD_DOGSTATSD_PORT": port, "DD_ENV": "test",
-		"DD_TRACE_ENABLED": "false", "ARGUS_DD_LLMOBS": "0", "ARGUS_DD_LOGS": "0"} {
+		"DD_TRACE_ENABLED": "false"} {
 		t.Setenv(k, v)
 	}
-	s, err := load("argus-api", "1.2.3")
-	if err != nil {
-		t.Fatal(err)
-	}
+	s := load("argus-api", "1.2.3", "local")
+	s.llmobs, s.logs = false, false
 	k, err := start(s, slog.LevelInfo, io.Discard)
 	if err != nil {
 		t.Fatal(err)
@@ -110,15 +101,12 @@ func TestAgentThatComesLater(t *testing.T) {
 	}
 	addr := l.Addr().String()
 	_ = l.Close()
-	for k, v := range map[string]string{"DD_TRACE_AGENT_URL": "http://" + addr, "ARGUS_DD_LOGS": "0",
-		"ARGUS_DD_PROFILING": "0", "ARGUS_DD_GAUGE_INTERVAL_S": "0.1",
+	for k, v := range map[string]string{"DD_TRACE_AGENT_URL": "http://" + addr,
 		"DD_INSTRUMENTATION_TELEMETRY_ENABLED": "false"} {
 		t.Setenv(k, v)
 	}
-	s, err := load("argus-api", "1")
-	if err != nil {
-		t.Fatal(err)
-	}
+	s := load("argus-api", "1", "local")
+	s.logs, s.profiling, s.gaugeEvery = false, false, 100*time.Millisecond
 	k, err := start(s, slog.LevelInfo, io.Discard)
 	if err != nil {
 		t.Fatalf("no telemetry at all without an Agent: %v", err)

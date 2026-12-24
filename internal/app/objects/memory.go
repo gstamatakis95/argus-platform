@@ -1,4 +1,4 @@
-// The bucket of tests (ARGUS_UPLOADS_BUCKET=memory): a map that keeps presigned policies as S3 does.
+// The bucket of tests (uploads_bucket: memory): a map that keeps presigned policies as S3 does.
 
 package objects
 

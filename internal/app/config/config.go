@@ -1,6 +1,7 @@
-// Package config is everything the platform's processes read from their environment. Core's own settings
-// (ARGUS_DATABASE_URL, the model and search settings) are read here only where the platform needs them too. Every
-// variable is listed in docs/configuration.md, which a test checks. Secrets have no default.
+// Package config is what an operator decides about the platform's processes, read once at the start. Most of it comes
+// from argus.yaml, which holds core's settings (server.Config) and the platform's own side by side. The environment
+// holds only secrets and the address of the database. docs/configuration.md lists both, which a test checks. Datadog's
+// and the AWS SDK's own variables are read by their packages.
 package config
 
 import (
@@ -8,143 +9,71 @@ import (
 	"fmt"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
-	"time"
+
+	"github.com/gstamatakis95/argus-core/server"
 )
 
-// Config are the settings of one process.
+// originSecret is the variable with the secret that the edge sends.
+const originSecret = "ARGUS_ORIGIN_SHARED_SECRET"
+
+// Config is everything an operator can decide about one process.
 type Config struct {
-	Env         string
-	Addr        string
-	DatabaseURL string
-	SearchURL   string
-	LogLevel    string
-	Telemetry   string
+	server.Config `yaml:",inline"`
 
-	EdgeSecret    string
-	APIToken      string
-	RequireAuth   bool
-	DefaultTenant string
+	Env           string  `yaml:"env"`             // local, test, or the name of a deployed environment
+	LogLevel      string  `yaml:"log_level"`       // debug, info, warn or error
+	SearchURL     string  `yaml:"search_url"`      // OpenSearch, search runs in the process without it
+	Bucket        string  `yaml:"uploads_bucket"`  // the S3 bucket browsers upload to, "memory" in tests
+	Open          bool    `yaml:"open"`            // requests need no secret, for local runs only
+	Cognito       Cognito `yaml:"cognito"`
+	PolicyStore   string  `yaml:"policy_store"` // Verified Permissions, Cedar decides in the process without it
 
-	Issuer      string
-	ClientID    string
-	PublicURL   string
-	Owners      []string
-	Creators    []string
-	PolicyStore string
-
-	RelayInterval time.Duration
-
-	JobsBatch     int
-	JobsLease     time.Duration
-	JobsAttempts  int
-	JobsTenantCap int
-	JobsKeepDone  time.Duration
-
-	Bucket       string
-	UploadMax    int64
-	UploadTTL    time.Duration
-	TapTenant    string
-	TapNamespace string
+	// These come from the environment.
+	DatabaseURL string `yaml:"-"`
+	EdgeSecret  string `yaml:"-"`
+	APIToken    string `yaml:"-"`
 }
 
-// reader collects the first unreadable value while settings are read.
-type reader struct{ err error }
-
-// text reads a variable with a default.
-func (r *reader) text(name, def string) string {
-	if v := strings.TrimSpace(os.Getenv(name)); v != "" {
-		return v
-	}
-	return def
-}
-
-// core reads a setting core has too, empty when unset.
-func (r *reader) core(name string) string {
-	return r.text("ARGUS_"+name, "")
-}
-
-// words reads several values with commas or spaces between them.
-func (r *reader) words(name, def string) []string {
-	return strings.FieldsFunc(r.text(name, def), func(c rune) bool { return c == ',' || c == ' ' })
-}
-
-// flag reads a yes or no.
-func (r *reader) flag(name string, def bool) bool {
-	v := strings.ToLower(r.text(name, strconv.FormatBool(def)))
-	return slices.Contains([]string{"1", "true", "yes", "on"}, v)
-}
-
-// number reads a number that must be positive.
-func (r *reader) number(name string, def float64) float64 {
-	v := r.text(name, "")
-	if v == "" {
-		return def
-	}
-	f, err := strconv.ParseFloat(v, 64)
-	if err != nil || f <= 0 {
-		if r.err == nil {
-			r.err = fmt.Errorf("%s must be a number above zero, not %q", name, v)
-		}
-		return def
-	}
-	return f
-}
-
-// seconds reads a duration in seconds.
-func (r *reader) seconds(name string, def float64) time.Duration {
-	return time.Duration(r.number(name, def) * float64(time.Second))
-}
-
-// Load reads the settings.
-func Load() (Config, error) {
-	r := &reader{}
-	c := Config{
-		Env: r.text("ARGUS_ENV", "local"), Addr: r.text("ARGUS_ADDR", ":8000"),
-		DatabaseURL: r.core("DATABASE_URL"), SearchURL: r.core("SEARCH_URL"),
-		LogLevel: r.text("ARGUS_LOG_LEVEL", "INFO"), Telemetry: r.text("ARGUS_TELEMETRY", "datadog"),
-		EdgeSecret: r.text("ARGUS_ORIGIN_SHARED_SECRET", ""), APIToken: r.text("ARGUS_API_TOKEN", ""),
-		RequireAuth:   r.flag("ARGUS_REQUIRE_AUTH", true),
-		DefaultTenant: r.text("ARGUS_DEFAULT_TENANT", "default"),
-		Issuer:        r.text("ARGUS_ACCESS_ISSUER", ""), ClientID: r.text("ARGUS_ACCESS_CLIENT_ID", ""),
-		PublicURL:     r.text("ARGUS_ACCESS_PUBLIC_URL", ""),
-		Owners:        r.words("ARGUS_ACCESS_BOOTSTRAP_OWNERS", ""),
-		Creators:      r.words("ARGUS_ACCESS_WORKSPACE_CREATORS", "*"),
-		PolicyStore:   r.text("ARGUS_ACCESS_POLICY_STORE_ID", ""),
-		RelayInterval: r.seconds("ARGUS_RELAY_INTERVAL_S", 1),
-		JobsBatch:     int(r.number("ARGUS_JOBS_BATCH", 4)), JobsLease: r.seconds("ARGUS_JOBS_LEASE_S", 300),
-		JobsAttempts:  int(r.number("ARGUS_JOBS_MAX_ATTEMPTS", 5)),
-		JobsTenantCap: int(r.number("ARGUS_JOBS_TENANT_CAP", 2)),
-		JobsKeepDone:  86400 * r.seconds("ARGUS_JOBS_KEEP_DONE_DAYS", 7),
-		Bucket:        r.text("ARGUS_UPLOADS_BUCKET", ""),
-		UploadMax:     int64(r.number("ARGUS_UPLOAD_MAX_BYTES", 50<<20)),
-		UploadTTL:     r.seconds("ARGUS_UPLOAD_URL_TTL_S", 900),
-		TapTenant:     r.text("ARGUS_TAP_TENANT", "default"),
-		TapNamespace:  r.text("ARGUS_TAP_NAMESPACE", "wikipedia"),
-	}
-	if r.err == nil && c.DatabaseURL == "" {
-		r.err = errors.New("ARGUS_DATABASE_URL must name the Postgres database")
-	}
-	if r.err == nil && strings.HasPrefix(c.DatabaseURL, "memory:") && !c.Local() {
-		r.err = errors.New("a database in memory ends with the process, so it needs ARGUS_ENV local or test")
-	}
-	if r.err == nil {
-		r.err = c.checkAccess()
-	}
-	return c, r.err
+// Cognito is the user pool that signs people in. With an issuer everybody has to, without one nobody can.
+type Cognito struct {
+	Issuer   string `yaml:"issuer"`
+	ClientID string `yaml:"client_id"`
 }
 
 // StubIssuer as the issuer is a stand-in for Cognito in the process, for a laptop and for tests.
 const StubIssuer = "stub"
 
-// checkAccess refuses settings about people and rights that would be unsafe or cannot work.
-func (c Config) checkAccess() error {
+// uploadMB is the largest upload when nobody decides otherwise.
+const uploadMB = 50
+
+// Load reads a file, argus.yaml when it has no name, puts the path=value pairs of set on top and adds the secrets.
+func Load(file string, set []string) (Config, error) {
+	c := Config{Env: "local", LogLevel: "info"}
+	c.Addr, c.Telemetry, c.SignIn.Creators = ":8000", "datadog", []string{"*"}
+	if err := server.ReadFile(file, set, &c); err != nil {
+		return c, err
+	}
+	s, err := c.Complete()
+	if err != nil {
+		return c, err
+	}
+	c.DatabaseURL, c.APIToken = s.DatabaseURL, s.APIToken
+	c.EdgeSecret = strings.TrimSpace(os.Getenv(originSecret))
+	return c, c.check()
+}
+
+// check refuses what would be unsafe or cannot work.
+func (c Config) check() error {
 	switch {
-	case c.Issuer == StubIssuer && !c.Local():
-		return errors.New("the stub issuer signs in anyone: it runs only with ARGUS_ENV local or test")
-	case c.Issuer != "" && c.Issuer != StubIssuer && c.ClientID == "":
-		return errors.New("ARGUS_ACCESS_ISSUER also needs ARGUS_ACCESS_CLIENT_ID")
+	case c.DatabaseURL == "":
+		return errors.New("ARGUS_DATABASE_URL must name the Postgres database")
+	case strings.HasPrefix(c.DatabaseURL, "memory:") && !c.Local():
+		return errors.New("a database in memory ends with the process, so env has to be local or test")
+	case c.Cognito.Issuer == StubIssuer && !c.Local():
+		return errors.New("the stub issuer signs in anyone, so env has to be local or test")
+	case c.Cognito.Issuer != "" && c.Cognito.Issuer != StubIssuer && c.Cognito.ClientID == "":
+		return errors.New("cognito.issuer also needs cognito.client_id")
 	}
 	return nil
 }
@@ -155,13 +84,21 @@ func (c Config) Local() bool {
 	return slices.Contains([]string{"local", "test"}, c.Env)
 }
 
+// MaxUpload is the size of the largest upload in bytes.
+func (c Config) MaxUpload() int64 {
+	if mb := c.Settings.GetUploads().GetMaxMb(); mb > 0 {
+		return int64(mb) << 20
+	}
+	return uploadMB << 20
+}
+
 // CheckAuth refuses to serve without protection anywhere but in a local run.
 func (c Config) CheckAuth() error {
-	if c.RequireAuth && c.EdgeSecret == "" && c.APIToken == "" {
-		return errors.New("ARGUS_REQUIRE_AUTH is on but neither ARGUS_ORIGIN_SHARED_SECRET nor ARGUS_API_TOKEN is set")
+	if !c.Open && c.EdgeSecret == "" && c.APIToken == "" {
+		return fmt.Errorf("set %s or ARGUS_API_TOKEN, or open: true for a local run", originSecret)
 	}
-	if !c.RequireAuth && !c.Local() {
-		return fmt.Errorf("auth may be off only when ARGUS_ENV is local or test, not %q", c.Env)
+	if c.Open && !c.Local() {
+		return fmt.Errorf("open is only for env local or test, not %q", c.Env)
 	}
 	return nil
 }

@@ -24,12 +24,12 @@ output "synthetics_test_id" {
 }
 
 output "rum_application_id" {
-  description = "RUM application id of the workbench (ARGUS_RUM_APPLICATION_ID)."
+  description = "RUM application id of the workbench (rum.application_id in argus.yaml)."
   value       = try(datadog_rum_application.workbench[0].id, null)
 }
 
 output "rum_client_token" {
-  description = "RUM client token of the workbench (ARGUS_RUM_CLIENT_TOKEN). Public by design, shipped to browsers."
+  description = "RUM client token of the workbench (rum.client_token in argus.yaml). Public by design, shipped to browsers."
   value       = try(datadog_rum_application.workbench[0].client_token, null)
 }
 

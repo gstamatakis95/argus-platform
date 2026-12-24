@@ -53,31 +53,32 @@ tags.datadoghq.com/version: {{ .ctx.Chart.AppVersion | quote }}
       optional: {{ .optional | default false }}
 {{- end -}}
 
-{{/* The environment of every pod of the app image (app, relay, worker, migrate): (dict "ctx" . "service" "argus-api") */}}
+{{/* argus.yaml, the settings of every pod of the app image: .Values.config over what the chart knows itself. */}}
+{{- define "argus.config" -}}
+{{- $own := dict "env" .Values.env "uploads_bucket" (include "argus.uploadsBucket" .) -}}
+{{- if .Values.local.enabled -}}
+{{- $_ := set $own "search_url" (printf "opensearch+http://%s-opensearch:9200" .Release.Name) -}}
+{{- /* Without an Agent in the cluster (up.sh installs one when DD_API_KEY is set) nothing would take the telemetry. */}}
+{{- if not .Values.datadog.enabled }}{{ $_ := set $own "telemetry" "none" }}{{ end -}}
+{{- end -}}
+{{- toYaml (mergeOverwrite $own (deepCopy .Values.config)) -}}
+{{- end -}}
+
+{{/* On the pods, so that they start again when the settings change. */}}
+{{- define "argus.configSum" -}}
+checksum/config: {{ include "argus.config" . | sha256sum }}
+{{- end -}}
+
+{{/* The environment of every pod of the app image (app, relay, worker, migrate), which is secrets, the database and the
+     standard variables of Datadog and the AWS SDK: (dict "ctx" . "service" "argus-api") */}}
 {{- define "argus.appEnv" -}}
 {{- $ctx := .ctx -}}
-- name: ARGUS_ENV
-  value: {{ $ctx.Values.env | quote }}
 - name: DD_ENV
   value: {{ $ctx.Values.env | quote }}
 - name: DD_SERVICE
   value: {{ .service | quote }}
 - name: DD_VERSION
   value: {{ $ctx.Chart.AppVersion | quote }}
-{{- range $k, $v := $ctx.Values.config }}
-- name: {{ $k }}
-  value: {{ $v | quote }}
-{{- end }}
-- name: ARGUS_UPLOADS_BUCKET
-  value: {{ include "argus.uploadsBucket" $ctx | quote }}
-{{- with $ctx.Values.access }}
-{{- range $k, $v := dict "ISSUER" .issuer "CLIENT_ID" .clientId "POLICY_STORE_ID" .policyStoreId "PUBLIC_URL" .publicUrl "BOOTSTRAP_OWNERS" .bootstrapOwners }}
-{{- if $v }}
-- name: ARGUS_ACCESS_{{ $k }}
-  value: {{ $v | quote }}
-{{- end }}
-{{- end }}
-{{- end }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_ORIGIN_SHARED_SECRET") }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_API_TOKEN" "optional" true) }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ANTHROPIC_API_KEY" "optional" true) }}
@@ -88,8 +89,6 @@ tags.datadoghq.com/version: {{ .ctx.Chart.AppVersion | quote }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "POSTGRES_APP_PASSWORD") }}
 - name: ARGUS_DATABASE_URL
   value: "postgresql://{{ $ctx.Values.local.postgres.appUser }}:$(POSTGRES_APP_PASSWORD)@{{ $ctx.Release.Name }}-postgres:5432/{{ $ctx.Values.local.postgres.database }}"
-- name: ARGUS_SEARCH_URL
-  value: "opensearch+http://{{ $ctx.Release.Name }}-opensearch:9200"
 # SeaweedFS stands in for R2/S3: the standard AWS SDK variables, so the SDK needs no Argus-specific setting.
 - name: AWS_ENDPOINT_URL_S3
   value: "http://{{ $ctx.Release.Name }}-seaweedfs:8333"
@@ -99,7 +98,6 @@ tags.datadoghq.com/version: {{ .ctx.Chart.AppVersion | quote }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "S3_SECRET_ACCESS_KEY" "name" "AWS_SECRET_ACCESS_KEY") }}
 {{- else }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_DATABASE_URL") }}
-{{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_SEARCH_URL") }}
 {{- with $ctx.Values.awsRegion }}
 # The AWS SDK (uploads, OpenSearch request signing) takes its credentials from the node's role and its region from here.
 - name: AWS_REGION
@@ -112,14 +110,21 @@ tags.datadoghq.com/version: {{ .ctx.Chart.AppVersion | quote }}
 {{- end }}
 {{- end -}}
 
-{{/* Volumes for the pods of the app image: a writable /tmp on a read-only root filesystem. */}}
+{{/* Volumes for the pods of the app image: a writable /tmp on a read-only root filesystem, and the folder with argus.yaml.
+     The containers work in that folder, which is where the program looks for the file. */}}
 {{- define "argus.appVolumeMounts" -}}
 - name: tmp
   mountPath: /tmp
+- name: config
+  mountPath: /etc/argus
+  readOnly: true
 {{- end -}}
 {{- define "argus.appVolumes" -}}
 - name: tmp
   emptyDir: {}
+- name: config
+  configMap:
+    name: {{ .Release.Name }}-config
 {{- end -}}
 
 {{/* Wait until Postgres and OpenSearch answer and, with migrated, until the migrate Job has made the tables:
@@ -132,11 +137,13 @@ tags.datadoghq.com/version: {{ .ctx.Chart.AppVersion | quote }}
   imagePullPolicy: {{ $ctx.Values.images.app.pullPolicy }}
   securityContext: {{- toYaml $ctx.Values.containerSecurityContext | nindent 4 }}
     readOnlyRootFilesystem: true
+  workingDir: /etc/argus
   args: ["wait"{{ if .migrated }}, "--migrated"{{ end }}]
   env: {{- include "argus.appEnv" (dict "ctx" $ctx "service" .service) | nindent 4 }}
   resources:
     requests: { cpu: 10m, memory: 32Mi }
     limits: { memory: 128Mi }
+  volumeMounts: {{- include "argus.appVolumeMounts" $ctx | nindent 4 }}
 {{- end }}
 {{- end -}}
 
@@ -196,11 +203,9 @@ imagePullSecrets: {{- toYaml . | nindent 2 }}
 {{- end }}
 {{- end -}}
 
-{{- /* Where a pod sends its telemetry: the Agent on its node, or nowhere on a local stack without one. */}}
+{{- /* Where a pod sends its telemetry: the Agent on its node. */}}
 {{- define "argus.telemetryEnv" }}
 {{- if .Values.datadog.enabled }}
-- name: ARGUS_TELEMETRY
-  value: datadog
 - name: DD_AGENT_HOST
   valueFrom:
     fieldRef:
@@ -209,9 +214,5 @@ imagePullSecrets: {{- toYaml . | nindent 2 }}
   value: "8125"
 - name: DD_TRACE_AGENT_PORT
   value: "8126"
-{{- else if .Values.local.enabled }}
-# No Agent in the cluster (up.sh installs one when DD_API_KEY is set), so nothing would take the telemetry.
-- name: ARGUS_TELEMETRY
-  value: none
 {{- end }}
 {{- end }}

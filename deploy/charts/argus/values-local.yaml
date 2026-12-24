@@ -4,8 +4,9 @@ local:
   enabled: true
 edge:
   enabled: true
-access:
-  # Through the edge Worker on the host (kind maps 8787). A stand-in for Cognito signs anyone in (ARGUS_ENV local).
-  issuer: stub
-  publicUrl: http://localhost:8787
-  bootstrapOwners: owner@example.org
+config:
+  # Through the edge Worker on the host (kind maps 8787). A stand-in for Cognito signs anyone in.
+  cognito: { issuer: stub }
+  sign_in:
+    public_url: http://localhost:8787
+    owners: [owner@example.org]

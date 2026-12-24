@@ -29,6 +29,8 @@ const (
 	// callerHeader is machine when the edge checked its own API token on the request.
 	callerHeader = "X-Argus-Edge-Caller"
 	machine      = "machine"
+	// homeTenant is the workspace of whoever names none.
+	homeTenant = "default"
 )
 
 // Gate guards one server.
@@ -84,11 +86,11 @@ func (g *Gate) Wrap(next http.Handler) http.Handler {
 			count("machine", "ok")
 			g.asRunner(r)
 		case signed:
-		case !edge && g.cfg.RequireAuth:
+		case !edge && !g.cfg.Open:
 			count("none", "refused")
 			Answer(w, http.StatusUnauthorized, map[string]string{"detail": "missing or wrong credentials"})
 			return
-		case g.cfg.Issuer == "":
+		case g.cfg.Cognito.Issuer == "":
 			count("machine", "ok")
 			g.asRunner(r)
 		}
@@ -100,7 +102,7 @@ func (g *Gate) Wrap(next http.Handler) http.Handler {
 func (g *Gate) asRunner(r *http.Request) {
 	r.Header.Set("Authorization", prefixed(g.run))
 	if r.Header.Get(tenantHeader)+r.Header.Get(webTenantHeader) == "" {
-		r.Header.Set(tenantHeader, g.cfg.DefaultTenant)
+		r.Header.Set(tenantHeader, homeTenant)
 	}
 }
 

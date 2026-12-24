@@ -14,6 +14,7 @@ spec:
     metadata:
       labels: {{- include "argus.selector" (dict "ctx" . "component" "worker") | nindent 8 }}
         {{- include "argus.ddLabels" (dict "ctx" . "service" "argus-worker") | nindent 8 }}
+      annotations: {{- include "argus.configSum" . | nindent 8 }}
     spec:
       securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
       enableServiceLinks: false
@@ -24,6 +25,7 @@ spec:
         - name: worker
           image: {{ include "argus.appImage" . }}
           imagePullPolicy: {{ .Values.images.app.pullPolicy }}
+          workingDir: /etc/argus
           args: ["worker"]
           env: {{- include "argus.appEnv" (dict "ctx" . "service" "argus-worker") | nindent 12 }}
           resources: {{- toYaml .Values.worker.resources | nindent 12 }}

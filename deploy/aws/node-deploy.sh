@@ -85,7 +85,6 @@ print(json.load(sys.stdin)["password"])')"
 
 apply_secret argus-secrets <<SECRET
 ARGUS_DATABASE_URL=postgresql://argus_app:$app_password@$RDS_HOST:$RDS_PORT/$RDS_DATABASE?sslmode=require
-ARGUS_SEARCH_URL=opensearch+https://$OPENSEARCH_HOST:443?aws=$REGION
 ARGUS_ORIGIN_SHARED_SECRET=$origin_secret
 ARGUS_SECRETS_KEY=$secrets_key
 SECRET

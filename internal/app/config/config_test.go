@@ -1,16 +1,25 @@
-// Tests for the settings: their guards, and that every variable the Go code reads is documented.
+// Tests for the settings: their guards, and that the guide shows the whole file and every variable.
 
 package config
 
 import (
-	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
-	"time"
 )
+
+// clean leaves only a database in the environment and works in an empty folder.
+func clean(t *testing.T) {
+	t.Helper()
+	t.Chdir(t.TempDir())
+	for _, name := range []string{originSecret, "ARGUS_API_TOKEN", "ANTHROPIC_API_KEY", "OPENAI_API_KEY"} {
+		t.Setenv(name, "")
+	}
+	t.Setenv("ARGUS_DATABASE_URL", "postgres://x")
+}
 
 // TestAuthGuards checks that an unprotected service starts only in a local run.
 func TestAuthGuards(t *testing.T) {
@@ -18,13 +27,13 @@ func TestAuthGuards(t *testing.T) {
 		cfg Config
 		ok  bool
 	}{
-		{Config{Env: "prod", RequireAuth: true, EdgeSecret: "s"}, true},
-		{Config{Env: "local", RequireAuth: true, APIToken: "t"}, true},
-		{Config{Env: "local"}, true},
-		{Config{Env: "local", RequireAuth: true}, false},
-		{Config{Env: "prod"}, false},
-		{Config{Env: "dev", RequireAuth: true, EdgeSecret: "s"}, true},
-		{Config{Env: "dev"}, false},
+		{Config{Env: "prod", EdgeSecret: "s"}, true},
+		{Config{Env: "local", APIToken: "t"}, true},
+		{Config{Env: "local", Open: true}, true},
+		{Config{Env: "local"}, false},
+		{Config{Env: "prod", Open: true}, false},
+		{Config{Env: "dev", EdgeSecret: "s"}, true},
+		{Config{Env: "dev", Open: true}, false},
 	} {
 		if err := c.cfg.CheckAuth(); (err == nil) != c.ok {
 			t.Errorf("%+v: %v", c.cfg, err)
@@ -32,48 +41,87 @@ func TestAuthGuards(t *testing.T) {
 	}
 }
 
-// TestLoad checks defaults, values from the environment and a bad number.
+// TestLoad checks the defaults, values of core and of the platform in one file.
 func TestLoad(t *testing.T) {
-	for _, kv := range os.Environ() {
-		if name, _, _ := strings.Cut(kv, "="); strings.HasPrefix(name, "ARGUS_") {
-			t.Setenv(name, "")
-		}
-	}
-	t.Setenv("ARGUS_DATABASE_URL", "postgres://x")
-	t.Setenv("ARGUS_JOBS_KEEP_DONE_DAYS", "2")
-	c, err := Load()
-	if err != nil || c.DatabaseURL != "postgres://x" || !c.RequireAuth ||
-		c.JobsKeepDone != 48*time.Hour || c.Telemetry != "datadog" || c.UploadMax != 50<<20 {
+	clean(t)
+	c, err := Load("", nil)
+	if err != nil || c.DatabaseURL != "postgres://x" || c.Env != "local" || c.Addr != ":8000" || c.Open ||
+		c.Telemetry != "datadog" || c.MaxUpload() != 50<<20 || !reflect.DeepEqual(c.SignIn.Creators, []string{"*"}) {
 		t.Fatalf("%+v %v", c, err)
 	}
-	t.Setenv("ARGUS_JOBS_BATCH", "many")
-	if _, err := Load(); err == nil {
-		t.Fatal("a bad number is refused")
+	file := "env: dev\nsearch_url: opensearch+http://os:9200\nsettings: {uploads: {max_mb: 5}}\n"
+	if err := os.WriteFile("argus.yaml", []byte(file), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err = Load("", []string{"sign_in.creators=[ann@example.org]"})
+	if err != nil || c.Env != "dev" || c.SearchURL == "" || c.MaxUpload() != 5<<20 || len(c.SignIn.Creators) != 1 {
+		t.Fatalf("%+v %v", c, err)
 	}
 }
 
-// TestEverySettingIsDocumented looks up every ARGUS_ variable of the Go code in docs/configuration.md.
-func TestEverySettingIsDocumented(t *testing.T) {
-	root := filepath.Join("..", "..", "..")
-	doc, err := os.ReadFile(filepath.Join(root, "docs", "configuration.md"))
+// TestRefused checks what stops the start of a deployed environment.
+func TestRefused(t *testing.T) {
+	clean(t)
+	if err := os.WriteFile("argus.yaml", []byte("env: dev\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, set := range []string{"cognito.issuer=stub", "cognito.issuer=https://pool", "nothing=1", "open=maybe"} {
+		if _, err := Load("", []string{set}); err == nil {
+			t.Errorf("%s is accepted", set)
+		}
+	}
+	t.Setenv("ARGUS_DATABASE_URL", "memory://")
+	if _, err := Load("", nil); err == nil {
+		t.Error("a deployed environment keeps its data in memory")
+	}
+}
+
+// TestTheGuideShowsEverything reads the example of docs/configuration.md as a file and looks up each setting in it.
+func TestTheGuideShowsEverything(t *testing.T) {
+	doc, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "configuration.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	name := regexp.MustCompile(`"(ARGUS_[A-Z0-9_]*[A-Z0-9])"`)
-	for _, dir := range []string{"cmd", "internal"} {
-		err := filepath.WalkDir(filepath.Join(root, dir), func(p string, _ fs.DirEntry, err error) error {
-			if err != nil || !strings.HasSuffix(p, ".go") {
+	clean(t)
+	m := regexp.MustCompile("(?s)```yaml\n(.*?)```").FindSubmatch(doc)
+	if m == nil {
+		t.Fatal("no file in the guide")
+	}
+	if err := os.WriteFile("argus.yaml", m[1], 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load("", nil); err != nil {
+		t.Error(err)
+	}
+	for _, f := range reflect.VisibleFields(reflect.TypeFor[Config]()) {
+		name := f.Tag.Get("yaml")
+		if len(f.Index) == 1 && !f.Anonymous && name != "-" && !regexp.MustCompile(`(?m)^`+name+`:`).Match(m[1]) {
+			t.Errorf("the guide does not show %s", name)
+		}
+	}
+	for _, name := range []string{originSecret, "ARGUS_DATABASE_URL", "ARGUS_API_TOKEN", "ARGUS_SECRETS_KEY"} {
+		if !strings.Contains(string(doc), "`"+name+"`") {
+			t.Errorf("the guide does not list %s", name)
+		}
+	}
+}
+
+// TestFewReadTheEnvironment keeps variables to this package and to Datadog's own.
+func TestFewReadTheEnvironment(t *testing.T) {
+	root, reads := filepath.Join("..", "..", ".."), regexp.MustCompile(`os\.(Getenv|LookupEnv|Environ|ExpandEnv)\(`)
+	for _, dir := range []string{"cmd", "internal", "tools"} {
+		if err := filepath.WalkDir(filepath.Join(root, dir), func(p string, _ os.DirEntry, err error) error {
+			own := strings.Contains(filepath.ToSlash(p), "internal/app/config/") ||
+				strings.Contains(filepath.ToSlash(p), "internal/app/datadog/")
+			if err != nil || own || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
 				return err
 			}
 			src, err := os.ReadFile(p)
-			for _, m := range name.FindAllStringSubmatch(string(src), -1) {
-				if !strings.Contains(string(doc), "`"+m[1]+"`") {
-					t.Errorf("%s reads %s, which docs/configuration.md does not list", p, m[1])
-				}
+			if reads.Match(src) {
+				t.Errorf("%s reads the environment, put it into Config", p)
 			}
 			return err
-		})
-		if err != nil {
+		}); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -22,8 +22,8 @@ make down    # removes it, with its data
 To run only the program, with sample data and a Postgres of your own:
 
 ```sh
-export ARGUS_DATABASE_URL=postgres://argus_app:argus_app@localhost:5432/argus ARGUS_TELEMETRY=none
-go run ./cmd/argus-platform demo --gold ../argus-core/benchmarks/gold     # http://127.0.0.1:8000
+export ARGUS_DATABASE_URL=postgres://argus_app:argus_app@localhost:5432/argus
+go run ./cmd/argus-platform demo --set telemetry=none --gold ../argus-core/benchmarks/gold     # http://127.0.0.1:8000
 ```
 
 ## Where things are

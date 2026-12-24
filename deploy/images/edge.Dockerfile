@@ -43,7 +43,7 @@ RUN --mount=type=secret,id=ca,required=false,uid=1000 \
     pnpm install --frozen-lockfile && ./node_modules/.bin/wrangler --version
 COPY --chown=node:node edge/ ./
 COPY --chown=node:node --from=core /core /srv/core-static
-RUN ARGUS_CORE_STATIC=/srv/core-static node scripts/sync-assets.mjs && mkdir -p .wrangler
+RUN node scripts/sync-assets.mjs /srv/core-static && mkdir -p .wrangler
 COPY --chown=node:node --chmod=0755 deploy/images/edge-entrypoint.sh /usr/local/bin/edge-entrypoint
 EXPOSE 8787
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/edge-entrypoint"]

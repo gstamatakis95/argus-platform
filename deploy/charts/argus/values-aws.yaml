@@ -1,7 +1,7 @@
 # k3s on the AWS node (docs/hosting.md): RDS and OpenSearch Service, the edge on Cloudflare, Datadog on.
 # deploy/aws/node-deploy.sh installs the chart with this file. It fills the Secret (secrets.name) from Secrets Manager:
-# ARGUS_DATABASE_URL (postgresql://argus_app:...@<rds endpoint>:5432/argus?sslmode=require), ARGUS_SEARCH_URL
-# (opensearch+https://<domain endpoint>:443?aws=<region>) and ARGUS_ORIGIN_SHARED_SECRET. The passwords of the
+# ARGUS_DATABASE_URL (postgresql://argus_app:...@<rds endpoint>:5432/argus?sslmode=require) and
+# ARGUS_ORIGIN_SHARED_SECRET. The passwords of the
 # db-roles step are in a Secret of their own (database.roles.secretName). Every empty value below is set by that script from the aws stack's output `deploy`.
 env: dev
 local:
@@ -24,10 +24,13 @@ images:
     repository: ""   # e.g. <account>.dkr.ecr.<region>.amazonaws.com/argus-app
     tag: ""
     pullPolicy: IfNotPresent
-# Sign-in through Cognito (Google only) and decisions by Verified Permissions. deploy/aws/deploy.sh fills these in from the
-# aws stack's output `access`. The issuer stays empty until Google sign-in is set up there.
-access:
-  publicUrl: ""       # https://<edge host>
-  issuer: ""          # https://cognito-idp.<region>.amazonaws.com/<pool id>
-  clientId: ""        # the Cognito app client id
-  policyStoreId: ""
+# deploy/aws/deploy.sh fills these in from the outputs of the aws stack. The issuer stays empty until Google sign-in is set
+# up there. Decisions about rights are made by Verified Permissions.
+config:
+  search_url: ""       # opensearch+https://<domain endpoint>:443?aws=<region>
+  policy_store: ""
+  cognito:
+    issuer: ""         # https://cognito-idp.<region>.amazonaws.com/<pool id>
+    client_id: ""      # the Cognito app client id
+  sign_in:
+    public_url: ""     # https://<edge host>

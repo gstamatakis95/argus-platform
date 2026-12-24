@@ -1,6 +1,6 @@
 # What Datadog shows
 
-The platform reports to Datadog by default. Set `ARGUS_TELEMETRY=none` to turn it off. Core alone reports nothing unless you ask it to.
+The platform reports to Datadog by default. `telemetry: none` in [`argus.yaml`](configuration.md#the-file) turns it off. Core alone reports nothing unless you ask it to.
 
 <picture><source media="(max-width: 1199px)" srcset="diagrams/telemetry-phone.svg">
 <img src="diagrams/telemetry.svg" alt="Where the numbers in Datadog come from"></picture>
@@ -63,7 +63,7 @@ There are also five promises (SLOs), such as "99.5% of requests do not fail". Ea
 | Metrics, logs, model calls | yes | yes |
 | Traces and profiles | yes | no |
 
-Argus picks the right one itself (`ARGUS_DD_MODE=auto`). If Datadog cannot be reached, the service carries on without it.
+Argus picks the right one itself, from the address of an Agent or the key in the environment. If Datadog cannot be reached, the service carries on without it.
 
 ## What stays private
 

@@ -29,14 +29,10 @@ type sink struct {
 	observing atomic.Bool
 }
 
-// Register makes the sink available as "datadog" for a process of this name and version.
-func Register(service, version string, level slog.Leveler) {
+// Register makes the sink available as "datadog" for a process of this name, version and environment.
+func Register(service, version, env string, level slog.Leveler) {
 	telemetry.Register("datadog", func() (telemetry.Sink, error) {
-		s, err := load(service, version)
-		if err != nil {
-			return nil, err
-		}
-		return start(s, level, os.Stdout)
+		return start(load(service, version, env), level, os.Stdout)
 	})
 }
 

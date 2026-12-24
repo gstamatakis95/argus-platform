@@ -29,6 +29,7 @@ spec:
         - name: migrate
           image: {{ include "argus.appImage" . }}
           imagePullPolicy: {{ .Values.images.app.pullPolicy }}
+          workingDir: /etc/argus
           args: {{- toYaml .Values.migrate.args | nindent 12 }}
           env: {{- include "argus.appEnv" (dict "ctx" . "service" "argus-migrate") | nindent 12 }}
           resources: {{- toYaml .Values.migrate.resources | nindent 12 }}

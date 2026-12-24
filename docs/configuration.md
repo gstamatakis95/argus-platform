@@ -1,77 +1,87 @@
 # Configuration
 
-Every setting is an environment variable. This page lists the platform's. `internal/app/config`'s tests fail when the Go code reads an `ARGUS_*` variable that is not listed here. Core's own settings (models, budgets, search, the namespace defaults) are read by the same processes and are listed in [argus-core's configuration](https://github.com/gstamatakis95/argus-core/blob/main/docs/configuration.md), `go.mod` names the commit in use. Every setting a namespace can have is also viewable and changeable per namespace and per request there. Nothing here holds a secret in the repository: credentials come from the environment the SDKs already read, from Secrets Manager or from Worker secrets, and every one has a copy in the 1Password vault `argus` ([hosting](hosting.md)).
+The platform reads one optional file, `argus.yaml`. Only secrets and the address of the database are in the environment.
 
-## Platform (`argus-platform`)
+| What | Where |
+| --- | --- |
+| Secrets, and the address of the database | the environment. On a cluster it comes from the Kubernetes Secret |
+| Everything else | `argus.yaml`. On a cluster it is `config` in the Helm values |
+| What changes from run to run, such as `--addr` | a flag, see `argus-platform <command> -h` |
 
-One binary, one process per subcommand: `serve`, `relay`, `worker`, `migrate`, `mcp`, `jobs`, `demo`, `wait`, `check` and `version`.
+Every process (`serve`, `relay`, `worker`, `migrate` and the other commands) reads the same file once, when it starts. A name that does not exist stops the start, so a typo cannot go unnoticed.
 
-| Variable | Default | What it does |
+## The environment
+
+| Variable | What it holds |
+| --- | --- |
+| `ARGUS_DATABASE_URL` | Postgres of every process, required. The role must not be a superuser or have `BYPASSRLS`. `memory://` keeps everything in the process and needs no server, for `env: local` and `test` only |
+| `ARGUS_ORIGIN_SHARED_SECRET` | The secret the edge Worker sends with each request (the Worker's `ORIGIN_SHARED_SECRET`) |
+| `ARGUS_API_TOKEN` | A bearer token for callers that do not come through the edge, such as scripts |
+| `ARGUS_SECRETS_KEY` | 32 bytes in base64 that seal the keys of [connections](https://github.com/gstamatakis95/argus-core/blob/main/docs/automations.md). `serve` and `worker` need the same one |
+| `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` | Each turns on its model provider |
+
+In the cloud they come from Secrets Manager, and every one has a copy in the 1Password vault `argus` ([hosting](hosting.md)). `make up` makes its own.
+
+Two kinds of standard variables stay as well, because the programs around Argus read them too: those of the AWS SDK (`AWS_REGION`, `AWS_ENDPOINT_URL_S3`), and those of Datadog:
+
+| Variable | Default |
+| --- | --- |
+| `DD_AGENT_HOST`, `DD_TRACE_AGENT_URL`, `DD_DOGSTATSD_URL`, `DD_DOGSTATSD_PORT` | an Agent on this machine |
+| `DD_API_KEY` | none. With it and no address of an Agent, the platform sends straight to Datadog |
+| `DD_SITE` | `datadoghq.eu` |
+| `DD_ENV`, `DD_SERVICE`, `DD_VERSION` | `env` of the file, the process (`argus-api`, `argus-relay` or `argus-worker`), the version of the build |
+| `DD_TRACE_ENABLED`, `DD_RUNTIME_METRICS_ENABLED`, `DD_LLMOBS_ML_APP` | on, on, `argus` |
+
+## The file
+
+`argus.yaml` is read from the folder that the program starts in. `--config <file>` names another one, and `--set path=value` changes one value for one run. These are the platform's settings:
+
+```yaml
+env: local                  # local, test, or the name of a deployed environment (today only dev)
+log_level: info             # debug, info, warn or error
+search_url: opensearch+http://localhost:9200 # add ?prefix=... or &aws=<region>, which signs the requests (none: search runs in the process)
+uploads_bucket: argus-uploads # the S3 bucket that browsers upload to (none: dropped files stay on the disk of serve)
+open: false                 # true: requests need no secret and no token. Only for env local and test
+
+cognito:                    # who signs people in. With an issuer everybody has to, see access.md (nobody signs in)
+  issuer: https://cognito-idp.eu-central-1.amazonaws.com/<pool id> # stub is a stand-in for local and test
+  client_id: my-app-client
+policy_store: ""            # the Verified Permissions policy store. Without it Cedar decides inside the app
+```
+
+Core's settings stand beside them in the same file. [Core's guide](https://github.com/gstamatakis95/argus-core/blob/main/docs/configuration.md#the-file) shows them all: models, budgets, search, sign-in, limits, and what every namespace starts with. Some have another default here:
+
+| Setting | Here | Why |
 | --- | --- | --- |
-| `ARGUS_DATABASE_URL` | none (required) | Postgres of every process: core's tables, the settings and the jobs queue, each in a schema of its own. The role must not be a superuser or have `BYPASSRLS`. `memory://` keeps everything in the process and needs no server. It is refused unless `ARGUS_ENV` is `local` or `test`. |
-| `ARGUS_SEARCH_URL` | none | OpenSearch, as `opensearch+http(s)://host:port[?prefix=...&aws=<region>]` (`aws` signs requests for OpenSearch Service). Without it, search runs inside the process and there is no relay. |
-| `ARGUS_ADDR` | `:8000` | Where `serve` listens (`--addr` wins). `demo` listens on `127.0.0.1:8000`. |
-| `ARGUS_ENV` | `local` | Where it runs: `local`, `test`, or the name of a deployed environment (today only `dev`). Tags telemetry, auth can be off only for `local` and `test`. |
-| `ARGUS_REQUIRE_AUTH` | `1` | Every request needs the edge secret or the API token, except health checks. `0` only for local runs. |
-| `ARGUS_ORIGIN_SHARED_SECRET` | none | The secret the edge Worker sends in `x-argus-edge-auth` (the Worker's `ORIGIN_SHARED_SECRET`). From Secrets Manager in the cloud. |
-| `ARGUS_API_TOKEN` | none | A bearer token for callers that do not come through the edge (scripts, the worker's own checks). |
-| `ARGUS_SECRETS_KEY` | none | Core's setting: 32 bytes in base64 that seal the keys of [connections](https://github.com/gstamatakis95/argus-core/blob/main/docs/automations.md). From Secrets Manager (`secrets-key`) in the cloud, made by `make up` locally. `serve` and `worker` need the same one. |
-| `ARGUS_LOG_LEVEL` | `INFO` | Log level of the platform processes (JSON lines on stderr, or on stdout with the Datadog sink). |
-| `ARGUS_RELAY_INTERVAL_S` | `1.0` | How often the relay follows the version log into OpenSearch. |
-| `ARGUS_JOBS_BATCH` | `4` | Jobs a worker claims at once (at most one per tenant). |
-| `ARGUS_JOBS_LEASE_S` | `300` | Lease of a claimed job, the worker's heartbeat renews it every third of it. |
-| `ARGUS_JOBS_MAX_ATTEMPTS` | `5` | Claims before a failing job is parked as dead. |
-| `ARGUS_JOBS_TENANT_CAP` | `2` | Jobs of one tenant running at once, over all workers (exact: claims are serialised). |
-| `ARGUS_JOBS_KEEP_DONE_DAYS` | `7` | Finished jobs are deleted after this many days. |
-| `ARGUS_UPLOADS_BUCKET` | none | S3 bucket the browser uploads to with a presigned POST (`memory` in tests). Locally `AWS_ENDPOINT_URL_S3` points the AWS SDK at SeaweedFS. Without it the workbench keeps dropped files on the disk of the `serve` process, which then reads them itself, and `/platform/uploads` answers 503. |
-| `ARGUS_UPLOAD_MAX_BYTES` | `52428800` | Largest upload, signed into each presigned POST and checked again on complete. |
-| `ARGUS_READ_MEMORY_MB` | `3000` | Core's setting: memory one uploaded file may take while it is read, in MB. A process reads one such file at a time. The chart sets `512`, for pods that may use 1 GB. |
-| `ARGUS_UPLOAD_URL_TTL_S` | `900` | Lifetime of a presigned POST. A job still waiting an hour after that is parked as dead. |
-| `ARGUS_DEFAULT_TENANT` | `default` | Tenant of callers the edge did not vouch for (`x-argus-tenant` counts only with the edge's shared secret). |
-| `ARGUS_TAP_TENANT` | `default` | Tenant the live change tap's jobs are filed in. |
-| `ARGUS_TAP_NAMESPACE` | `wikipedia` | Namespace the live change tap's jobs are filed in. |
-| `ARGUS_TEST_OS_URL` | none | Tests: an OpenSearch server. Tests that need one are skipped without it. |
-| `ARGUS_TEST_S3_BUCKET` | none | Tests: a bucket, with the AWS SDK's own variables naming the endpoint and the credentials. |
-| `ARGUS_UI_PG`, `ARGUS_UI_OS` | services on localhost, `make ui` sets both | `tools/ui-on-services.sh`: the Postgres (a role that may create databases) and the OpenSearch the browser suites use. |
+| `addr` | `:8000` | The service runs in a container |
+| `telemetry` | `datadog` | Every integration is on by default. `none` turns it off ([observability](observability.md)) |
+| `sign_in.creators` | `["*"]` | Whoever signs in may make a workspace |
+| `read_memory_mb` | `512` in the chart | The pods may use 1 GB |
+
+### On a cluster
+
+The chart writes `config` of its values into a ConfigMap, and the pods start again when it changes. It adds `env` and `uploads_bucket` itself. On the local stack it also adds the address of OpenSearch, and `telemetry: none` unless an Agent is installed (`DD_API_KEY=... make up`).
+
+```bash
+ARGUS_HELM_ARGS="--set config.log_level=debug" make deploy
+```
+
+For the cloud, `deploy/aws/deploy.sh` fills in what Terraform knows. The two ids of Datadog's browser monitoring go into the page that the edge serves, in the same step.
 
 ## Running without a model
 
-No language model is needed. With no provider key and the standard settings, core reads, searches and answers with rules. `ARGUS_LLM_OFF=true` makes sure that no model is called although a key is there. Core's guide [Without a model](https://github.com/gstamatakis95/argus-core/blob/main/docs/without-a-model.md) shows what stands in for it at each step, and what you give up.
+No language model is needed. With no provider key and the standard settings, core reads, searches and answers with rules. `settings: {llm: {off: true}}` makes sure that no model is called although a key is there. Core's guide [Without a model](https://github.com/gstamatakis95/argus-core/blob/main/docs/without-a-model.md) shows what stands in for it at each step, and what you give up.
 
-`ARGUS_RERANKER` picks what puts search results in order. The standard one, `words`, calls no model, and `none` turns it off.
+`settings.search.reranker` picks what puts search results in order. The standard one, `words`, calls no model, and `none` turns it off.
 
-## Signing in and rights
+## Tests
 
-[Who signs in, and what decides about rights](access.md). In the cloud the values marked *Terraform* come from the output `access` of the aws stack.
-
-| Variable | Default | What it does |
-| --- | --- | --- |
-| `ARGUS_ACCESS_ISSUER` | none (*Terraform*) | Who issues the sign-in tokens: `https://cognito-idp.<region>.amazonaws.com/<pool id>`. `stub` is a stand-in that lets any address in, for `local` and `test` only. With it [everybody has to sign in](access.md#who-a-request-is-from). Without it there is no sign-in button, and whoever gets past the edge runs Argus. |
-| `ARGUS_ACCESS_CLIENT_ID` | none (*Terraform*) | The app client the tokens are for (their audience). |
-| `ARGUS_ACCESS_PUBLIC_URL` | what the request says | The address browsers use. The sign-in comes back to it. |
-| `ARGUS_ACCESS_POLICY_STORE_ID` | none (*Terraform*) | The Verified Permissions policy store. Without it Cedar decides alone, inside the app. |
-| `ARGUS_ACCESS_BOOTSTRAP_OWNERS` | none | Addresses (comma separated) that own the workspace `default` once they sign in, while it has no owner. |
-| `ARGUS_ACCESS_WORKSPACE_CREATORS` | `*` | Who may create workspaces: `*`, addresses, or `@domain` entries. |
-| `ARGUS_TEST_DATABASE_URL` | none | Tests: a Postgres server for the Go tests (a plain role, so row-level security applies, that may create databases). Without it the tests run in memory. |
-
-## Telemetry (on by default here)
-
-Core alone: off unless `ARGUS_TELEMETRY` names a sink. The platform: every integration on by default, `ARGUS_TELEMETRY=none` turns it off. How it works: [observability](observability.md).
-
-| Variable | Default | What it does |
-| --- | --- | --- |
-| `ARGUS_TELEMETRY` | `none` for core alone, `datadog` for `argus-platform` | The sink of core's telemetry port (`none` opts out anywhere): `none` (also `off`), `log` (JSON lines), `memory` (tests), `datadog`. A sink that cannot start leaves telemetry off with one warning. On the local stack the chart sets `none` unless an Agent is installed (`DD_API_KEY=... make up`). |
-| `ARGUS_DD_MODE` | `auto` | `agent` (an Agent at `DD_AGENT_HOST` or `DD_TRACE_AGENT_URL`: APM, profiler, DogStatsD), `agentless` (straight to the Datadog API with `DD_API_KEY`: metrics, logs, LLM Observability, no APM traces), `auto` (agentless when there is a key and no Agent address). |
-| `ARGUS_DD_LLMOBS` | `1` | LLM Observability (ml app `DD_LLMOBS_ML_APP`, default `argus`). In agent mode it starts once the Agent answers. |
-| `ARGUS_DD_LOGS` | `1` | JSON logs on stdout with trace ids, agentless also posts them to the logs intake. |
-| `ARGUS_DD_PROFILING` | `1` | The continuous profiler (agent mode only). |
-| `ARGUS_DD_GAUGE_INTERVAL_S` | `60` | How often the knowledge base gauges (`argus.kb.*`) are sampled. |
-| `ARGUS_RUM_APPLICATION_ID` | none | With `ARGUS_RUM_CLIENT_TOKEN`: Real User Monitoring and Session Replay in the workbench (typed input masked). Both are public by design, the datadog Terraform stack outputs them, and the deploy puts them into the page the edge serves. The sessions belong to the service `argus-web`. |
-| `ARGUS_RUM_CLIENT_TOKEN` | none | See above. |
-| `ARGUS_RUM_SITE` | `datadoghq.eu` | Datadog site of the browser SDK. |
-| `ARGUS_RUM_REPLAY_RATE` | `100` | Percent of RUM sessions with Session Replay. |
-
-Datadog's own variables are read by the sink, dd-trace-go and the Agent: `DD_API_KEY` (agentless only, from Secrets Manager or 1Password, never committed), `DD_SITE` (default `datadoghq.eu`), `DD_ENV` (default `ARGUS_ENV`), `DD_SERVICE` (default `argus-api`, `argus-relay`, `argus-worker` or `argus-access`), `DD_VERSION`, `DD_AGENT_HOST`, `DD_TRACE_AGENT_URL`, `DD_DOGSTATSD_URL`, `DD_DOGSTATSD_PORT`, `DD_TRACE_ENABLED`, `DD_RUNTIME_METRICS_ENABLED`, `DD_LLMOBS_ML_APP`.
+| Variable | What it does |
+| --- | --- |
+| `ARGUS_TEST_DATABASE_URL` | A Postgres server for the Go tests (a plain role, so row-level security applies, that may create databases). Without it they run in memory |
+| `ARGUS_TEST_OS_URL` | An OpenSearch server. Tests that need one are skipped without it |
+| `ARGUS_TEST_S3_BUCKET` | A bucket, with the AWS SDK's own variables naming the endpoint and the credentials |
+| `ARGUS_UI_PG`, `ARGUS_UI_OS` | The Postgres and the OpenSearch of the browser suites. `make ui` sets both |
 
 ## The edge Worker
 
@@ -93,5 +103,7 @@ What `deploy/aws/deploy.sh` reads. GitHub holds these, and [the setup list](../d
 | `AWS_REGION`, `TF_STATE_BUCKET`, `TF_STATE_REGION`, `CLOUDFLARE_ACCOUNT_ID` | repository variables | Where Terraform's results are, and which accounts to use. |
 | `AWS_DEPLOY_ROLE_ARN` | variable of the environment `dev` | The role the deploy takes on, only after approval. |
 | `CLOUDFLARE_API_TOKEN`, `DD_API_KEY` | secrets of the environment `dev` | To publish the Worker, and to send numbers to Datadog. |
+
+They stay variables, because Terraform, Wrangler and the Datadog tools read them.
 
 The Helm values that only matter in the cloud are `awsRegion`, `ingress` and `database.roles`, explained in [values.yaml](../deploy/charts/argus/values.yaml).
