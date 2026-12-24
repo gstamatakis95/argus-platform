@@ -62,6 +62,33 @@ describe("auth", () => {
 		expect(origin.seen.map((r) => new URL(r.url).pathname)).toEqual(["/ingest", "/ui/entities"])
 	})
 
+	it("leaves a sign-in of the app to the origin", async () => {
+		const origin = fakeOrigin()
+		const o = { ORIGIN: origin.fetcher, EDGE_API_TOKEN: "s3cret" }
+		const status = async (path: string, headers: Record<string, string>) =>
+			(await call(new Request(`https://edge.test${path}`, { method: "POST", body: "{}", headers }), o)).status
+		const cookie = "theme=dark; argus_session=abc"
+		for (const path of ["/ingest", "/mcp", "/argus.access.v1.AccessService/Me", "/sign-out"]) {
+			expect(await status(path, { authorization: "Bearer argus_1_s" })).toBe(200)
+			expect(await status(path, { authorization: "Bearer aa.bb.cc" })).toBe(200)
+			expect(await status(path, { cookie, origin: "https://edge.test" })).toBe(200)
+			expect(await status(path, { cookie, origin: "https://evil.test" })).toBe(401)
+			expect(await status(path, { cookie })).toBe(401)
+			expect(await status(path, { cookie: "argus_session=", origin: "https://edge.test" })).toBe(401)
+			expect(await status(path, { cookie, origin: "https://edge.test", authorization: "Bearer no" })).toBe(401)
+		}
+		expect(origin.seen).toHaveLength(12)
+	})
+
+	it("opens the stand-in for the sign-in page in env local only", async () => {
+		const origin = fakeOrigin()
+		const page = () => new Request("https://edge.test/stub-idp/oauth2/authorize", { method: "POST", body: "email=a" })
+		expect((await call(page(), { ORIGIN: origin.fetcher, EDGE_API_TOKEN: "s3cret" })).status).toBe(200)
+		expect((await call(page(), { ORIGIN: origin.fetcher, EDGE_API_TOKEN: "s3cret", EDGE_ENV: "dev" })).status).not.toBe(
+			200,
+		)
+	})
+
 	it("tells the origin which caller showed the API token, whatever the caller says", async () => {
 		const origin = fakeOrigin()
 		const o = { ORIGIN: origin.fetcher, EDGE_API_TOKEN: "s3cret", ORIGIN_SHARED_SECRET: "edge-secret" }

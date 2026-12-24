@@ -192,13 +192,13 @@ variable "google_client_secret" {
 }
 
 variable "access_callback_urls" {
-  description = "Where Cognito may send people back after Google sign-in: https://<edge host>/access/."
+  description = "Where Cognito may send people back after Google sign-in: https://<edge host>/sign-in/cognito/callback."
   type        = list(string)
   default     = []
 }
 
 variable "access_logout_urls" {
-  description = "Where Cognito may send people after signing out: https://<edge host>/access/."
+  description = "Where Cognito may send people after signing out: https://<edge host>/."
   type        = list(string)
   default     = []
 }

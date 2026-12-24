@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	coredocs "github.com/gstamatakis95/argus-core/docs"
@@ -23,6 +24,7 @@ import (
 
 	"github.com/gstamatakis95/argus-platform/docs"
 	"github.com/gstamatakis95/argus-platform/internal/app/agents"
+	"github.com/gstamatakis95/argus-platform/internal/app/cognito"
 	"github.com/gstamatakis95/argus-platform/internal/app/config"
 	"github.com/gstamatakis95/argus-platform/internal/app/datadog"
 	"github.com/gstamatakis95/argus-platform/internal/app/gate"
@@ -36,6 +38,7 @@ import (
 type app struct {
 	core   *server.Server
 	bucket objects.Store
+	stub   *cognito.Stub
 }
 
 // flags parses a command's flags.
@@ -72,14 +75,23 @@ func open(ctx context.Context, cfg config.Config) (*app, error) {
 		}
 		a.bucket, o.Blobs = b, b
 	}
-	o.Operations = agents.Operations(cfg.AccessURL)
 	g := gate.New(cfg)
-	o.Scope, o.Authenticator, o.Authorizer = g.Scope, g, g
+	stub, err := signIn(cfg, &o)
+	if err != nil {
+		return nil, err
+	}
+	if err := rights(ctx, cfg, &o); err != nil {
+		return nil, err
+	}
+	a.stub, o.Token, o.Operations = stub, g.Token(), agents.Operations()
 	o.Wrap = func(next http.Handler) http.Handler {
 		mux := http.NewServeMux()
 		mux.Handle("/", next)
+		if stub != nil {
+			mux.Handle(cognito.StubPath+"/", http.StripPrefix(cognito.StubPath, stub.Handler()))
+		}
 		mux.HandleFunc("GET /healthz", healthy(cfg.Env))
-		up := &uploads.Uploads{Cfg: cfg, Gate: g, Queue: a.core.Queue(), Bucket: a.bucket}
+		up := &uploads.Uploads{Cfg: cfg, Guard: a.core.Guard, Queue: a.core.Queue(), Bucket: a.bucket}
 		up.Routes(mux)
 		return datadog.Wrap(g.Wrap(mux))
 	}
@@ -151,10 +163,16 @@ func beside(ctx context.Context, wait time.Duration, serve, work func(ctx contex
 	return err
 }
 
-// serve serves an open app until ctx ends or its worker fails. It returns when both have stopped.
+// serve serves an open app until ctx ends or its worker fails, and copies the changes of rights to where they are
+// followed. It returns when all of it has stopped.
 func (a *app) serve(ctx context.Context, cfg config.Config) error {
 	slog.Info("serving", "addr", cfg.Addr, "version", version, "search", cfg.SearchURL != "",
-		"bucket", cfg.Bucket != "")
+		"bucket", cfg.Bucket != "", "sign_in", cfg.Issuer != "", "policy_store", cfg.PolicyStore != "")
+	ctx, stop := context.WithCancel(ctx)
+	var follow sync.WaitGroup
+	defer follow.Wait()
+	defer stop()
+	follow.Go(func() { a.core.FollowGrants(ctx) })
 	return beside(ctx, drain, func(ctx context.Context) error {
 		telemetry.AddGaugeSource(func() {
 			if ctx.Err() != nil {

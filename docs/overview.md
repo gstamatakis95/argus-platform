@@ -14,7 +14,7 @@ There is one Go program, `argus-platform`, started in different roles.
 | `relay` | Copies what is new in Postgres to OpenSearch |
 | `migrate` | Brings the tables up to date, then stops |
 
-Next to it, `argus-access` knows who is in which workspace and what they may do. It is a program of its own.
+Who is in which workspace, and what they may do, is part of core. The service adds [the sign-in and a second engine for rights](access.md).
 
 ## What is core and what is platform
 
@@ -27,14 +27,11 @@ Nothing is tied to one product. Each outside service is behind an interface, wit
 
 | What | In the cloud | Without a server | Interface |
 | --- | --- | --- | --- |
-| Facts, documents, jobs | Postgres | `ARGUS_DATABASE_URL=memory://` | in core |
-| People, teams, roles, invites | Postgres | `ARGUS_ACCESS_DATABASE_URL=memory://` | `internal/access/store` |
+| Facts, documents, jobs, people, teams, roles | Postgres | `ARGUS_DATABASE_URL=memory://` | in core |
 | Uploaded files | S3 | `ARGUS_UPLOADS_BUCKET=memory` | `internal/app/objects` |
 | Search | OpenSearch | leave `ARGUS_SEARCH_URL` empty | core's `ports/search` |
-| Permission checks | Verified Permissions | `ARGUS_ACCESS_ENGINE=cedar-go` | `internal/access/authz` |
-| Sign-in | Cognito | the stub issuer | `internal/access/identity` |
-
-To keep people and roles in another database, write a second `store.Store` and run `storetest.Run` on it.
+| Permission checks | Verified Permissions | leave `ARGUS_ACCESS_POLICY_STORE_ID` empty | core's `ports/access` |
+| Sign-in | Cognito | `ARGUS_ACCESS_ISSUER=stub` | core's `ports/identity` |
 
 ## What happens to a request
 
@@ -69,9 +66,10 @@ The programs, the tables and the edge Worker are the same as in the cloud. Only 
 
 | Part | State |
 | --- | --- |
-| The service, the worker, the relay, access, uploads, the local stack | Built, and tested on every change |
+| The service, the worker, the relay, uploads, the local stack | Built, and tested on every change |
 | What core offers: agent suggestions, cloned namespaces, samples to explore, answer tests, fast reads of the ontology | Built, and part of the service |
 | Hosting on AWS and Cloudflare, with Datadog dashboards and alerts | Built, as Terraform and a [deploy script](hosting.md#a-deploy) |
 | The GitHub Pages address that forwards to the service | Built. The deploy workflow publishes it |
-| Checking the Google sign-in token at the edge | Not built yet |
+| People, teams, roles, invites, access tokens for agents | Built, in core |
+| Sign-in with Google | Built, not [set up](access.md#not-there-yet) yet |
 | Customers' own model keys, with a spend limit each | Not built yet |

@@ -23,7 +23,7 @@ text{font-family:"Argus Sans",system-ui,sans-serif;fill:var(--ink)}
 <rect class="sheet" width="960" height="320" rx="16"/>
 <rect class="box plain" x="30" y="40" width="204" height="116" rx="8"/>
 <text class="strong" x="44" y="71.5">Edge</text>
-<text class="body" x="44" y="93.5">Does a write carry the API</text>
+<text class="body" x="44" y="93.5">Does a write carry a</text>
 <text class="body" x="44" y="113.5">token? Is this caller too</text>
 <text class="body" x="44" y="133.5">fast?</text>
 <rect class="box quiet" x="30" y="220" width="204" height="40" rx="8"/>
@@ -33,9 +33,9 @@ text{font-family:"Argus Sans",system-ui,sans-serif;fill:var(--ink)}
 <text class="small" x="142" y="193">no</text>
 <rect class="box plain" x="262" y="40" width="204" height="116" rx="8"/>
 <text class="strong" x="276" y="71.5">Who is it?</text>
-<text class="body" x="276" y="93.5">The workspace comes</text>
-<text class="body" x="276" y="113.5">from the token, not from</text>
-<text class="body" x="276" y="133.5">the request.</text>
+<text class="body" x="276" y="93.5">A person or an agent that</text>
+<text class="body" x="276" y="113.5">signed in, or whoever runs</text>
+<text class="body" x="276" y="133.5">Argus.</text>
 <rect class="box quiet" x="262" y="220" width="204" height="40" rx="8"/>
 <text class="strong" x="276" y="245">401</text>
 <path class="flow dash" d="M364 156L364 213"/>
@@ -45,7 +45,7 @@ text{font-family:"Argus Sans",system-ui,sans-serif;fill:var(--ink)}
 <path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(262 98) rotate(0)"/>
 <rect class="box plain" x="494" y="40" width="204" height="116" rx="8"/>
 <text class="strong" x="508" y="81.5">May they?</text>
-<text class="body" x="508" y="103.5">The access service checks</text>
+<text class="body" x="508" y="103.5">Their roles have to allow</text>
 <text class="body" x="508" y="123.5">this action here.</text>
 <rect class="box quiet" x="494" y="220" width="204" height="40" rx="8"/>
 <text class="strong" x="508" y="245">403</text>

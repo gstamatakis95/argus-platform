@@ -7,8 +7,8 @@
 //	GET  /platform/jobs/{id}               a job of the caller's tenant, for the progress shown in the workbench
 //	POST /internal/jobs                    the edge tap files one event as a job (the edge's secret only)
 //
-// The tenant is the one the gate verified, never a field of the body. A namespace in the body, and the namespace of a
-// job read back, are asked about like the request's own.
+// Core says who asks and in which workspace, which is never a field of the body. A namespace in the body, and the
+// namespace of a job read back, are asked about like the request's own.
 package uploads
 
 import (
@@ -57,10 +57,11 @@ type Payload struct {
 	By          string `json:"by,omitempty"`
 }
 
-// Uploads serves the routes. Bucket is nil when no bucket is configured.
+// Uploads serves the routes. Guard is core's: it lets whoever has a right through and puts their scope in the context.
+// Bucket is nil when no bucket is configured.
 type Uploads struct {
 	Cfg    config.Config
-	Gate   *gate.Gate
+	Guard  func(action string, next http.Handler) http.Handler
 	Queue  *jobs.Queue
 	Bucket objects.Store
 }
@@ -81,36 +82,40 @@ func fail(code int, format string, args ...any) error {
 	return &failure{code: code, detail: fmt.Sprintf(format, args...)}
 }
 
-// Routes adds the routes to a mux.
+// Routes adds the routes to a mux. Those for people and agents need the right to open the workspace, and each asks for
+// more itself.
 func (u *Uploads) Routes(mux *http.ServeMux) {
 	for pattern, h := range map[string]func(*http.Request) (int, any, error){
 		"POST /platform/uploads":               u.presign,
 		"POST /platform/uploads/{id}/complete": u.complete,
 		"GET /platform/jobs/{id}":              u.job,
-		"POST /internal/jobs":                  u.event,
 	} {
-		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
-			server.SetRoute(r.Context(), pattern)
-			r.Body = http.MaxBytesReader(w, r.Body, maxBody)
-			code, body, err := h(r)
-			if err != nil {
-				refuse(w, err)
-				return
-			}
-			gate.Answer(w, code, body)
-		})
+		mux.Handle(pattern, u.Guard(access.WorkspaceRead, answering(pattern, h)))
 	}
+	const event = "POST /internal/jobs"
+	mux.Handle(event, answering(event, u.event))
+}
+
+// answering serves a route that returns its status and answer.
+func answering(pattern string, h func(*http.Request) (int, any, error)) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		server.SetRoute(r.Context(), pattern)
+		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+		code, body, err := h(r)
+		if err != nil {
+			refuse(w, err)
+			return
+		}
+		gate.Answer(w, code, body)
+	})
 }
 
 // refuse answers with an error. One nobody expected is not described to the caller.
 func refuse(w http.ResponseWriter, err error) {
 	var f *failure
-	var no *gate.Denied
 	switch {
 	case errors.As(err, &f):
 		gate.Answer(w, f.code, map[string]string{"detail": f.detail})
-	case errors.As(err, &no), errors.Is(err, gate.ErrUnavailable):
-		gate.RefuseError(w, err)
 	case errors.Is(err, jobs.ErrNotFound):
 		gate.Answer(w, http.StatusNotFound, map[string]string{"detail": "no such job"})
 	default:
@@ -195,16 +200,34 @@ func (u *Uploads) check(a ask) error {
 	return nil
 }
 
-// scope is the caller's scope, in the namespace the body picked when it names one, once the caller may use it.
-func (u *Uploads) scope(r *http.Request, namespace string) (scope.Scope, error) {
-	s, err := u.Gate.Scope(r)
-	if err == nil && namespace != "" {
+// allow asks core whether the caller has a right in a scope.
+func allow(ctx context.Context, action string, s scope.Scope) error {
+	ok, why, err := access.May(ctx, action, access.Resource{Tenant: s.Tenant, Namespace: s.Namespace})
+	if err == nil && !ok {
+		return fail(http.StatusForbidden, "%s", why)
+	}
+	return err
+}
+
+// target is the caller's scope, in the namespace the body picked when it names one, once they may upload there.
+func target(ctx context.Context, namespace string) (scope.Scope, error) {
+	s, err := scope.Of(ctx), error(nil)
+	if namespace != "" {
 		s, err = scope.New(s.Tenant, namespace)
 	}
 	if err != nil {
 		return s, fail(http.StatusBadRequest, "%s", err.Error())
 	}
-	return s, u.Gate.Allow(r.Context(), s, access.SourcesUpload)
+	return s, allow(ctx, access.SourcesUpload, s)
+}
+
+// caller is the name of whoever asks.
+func caller(r *http.Request) string {
+	if p, ok := access.PrincipalOf(r.Context()); ok && !p.Unverified {
+		return p.Subject
+	}
+	name := []rune(r.Header.Get("X-Argus-User"))
+	return string(name[:min(len(name), 120)])
 }
 
 // presign starts an upload.
@@ -219,12 +242,11 @@ func (u *Uploads) presign(r *http.Request) (int, any, error) {
 	if err := u.check(a); err != nil {
 		return 0, nil, err
 	}
-	s, err := u.scope(r, a.Namespace)
+	s, err := target(r.Context(), a.Namespace)
 	if err != nil {
 		return 0, nil, err
 	}
-	by := []rune(r.Header.Get("X-Argus-User"))
-	a.By = string(by[:min(len(by), 120)])
+	a.By = caller(r)
 	payload, err := json.Marshal(a.Payload)
 	if err != nil {
 		return 0, nil, err
@@ -258,15 +280,11 @@ func (u *Uploads) find(r *http.Request, action string) (jobs.Job, error) {
 	if err != nil {
 		return jobs.Job{}, jobs.ErrNotFound
 	}
-	s, err := u.Gate.Scope(r)
-	if err != nil {
-		return jobs.Job{}, fail(http.StatusBadRequest, "%s", err.Error())
-	}
-	j, err := u.Queue.Get(r.Context(), s.Tenant, id)
+	j, err := u.Queue.Get(r.Context(), scope.Of(r.Context()).Tenant, id)
 	if err != nil {
 		return j, err
 	}
-	return j, u.Gate.Allow(r.Context(), j.Scope, action)
+	return j, allow(r.Context(), action, j.Scope)
 }
 
 // job shows a job.
@@ -339,7 +357,7 @@ func (u *Uploads) verify(ctx context.Context, j jobs.Job) error {
 
 // event files one event of the edge tap (contracts/source-event.schema.json) as a job, once per event id.
 func (u *Uploads) event(r *http.Request) (int, any, error) {
-	if u.Cfg.RequireAuth && !gate.FromEdge(r) {
+	if u.Cfg.RequireAuth && !gate.FromEdge(r.Context()) {
 		return 0, nil, fail(http.StatusForbidden, "only the edge Worker files events")
 	}
 	raw, err := io.ReadAll(r.Body)

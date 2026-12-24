@@ -76,25 +76,18 @@ describe("edge metrics", () => {
 		expect(bodies[0]?.series[0]).toMatchObject({ metric: "argus.tap.last_event_age_seconds", points: [{ value: 42 }] })
 	})
 
-	it("reports which services behind the tunnel answer", async () => {
+	it("reports whether the app behind the tunnel is well", async () => {
 		const app = fakeOrigin(() => new Response("{}", { status: 503 }))
-		const access = fakeOrigin()
-		const urls = { ORIGIN_URL: "http://argus.internal", ACCESS_URL: "http://argus.internal/" }
-		await gaugeOrigin({ ...env, ...urls, ORIGIN: app.fetcher, ACCESS: access.fetcher }, log)
+		await gaugeOrigin({ ...env, ORIGIN_URL: "http://argus.internal/", ORIGIN: app.fetcher }, log)
 		expect(app.seen.map((r) => r.url)).toEqual(["http://argus.internal/readyz"])
-		expect(access.seen.map((r) => r.url)).toEqual(["http://argus.internal/access/config.json"])
-		const up = bodies[0]?.series.filter((s) => s.metric === "argus.edge.origin_up")
-		expect(up?.map((s) => [s.tags.at(-1), s.points[0]?.value])).toEqual([
-			["target:app", 0],
-			["target:access", 1],
-		])
-		expect(bodies[0]?.series.filter((s) => s.metric === "argus.edge.origin_seconds")).toHaveLength(2)
+		expect(bodies[0]?.series.map((s) => s.metric)).toEqual(["argus.edge.origin_up", "argus.edge.origin_seconds"])
+		expect(bodies[0]?.series[0]?.points[0]?.value).toBe(0)
+		expect(bodies[0]?.series[0]?.tags.at(-1)).toBe("target:app")
 	})
 
-	it("reports a tunnel that is gone, and leaves out a service that is not set up", async () => {
+	it("reports a tunnel that is gone", async () => {
 		const gone = fakeOrigin(() => Promise.reject(new Error("no tunnel")))
 		await gaugeOrigin({ ...env, ORIGIN_URL: "http://argus.internal", ORIGIN: gone.fetcher }, log)
-		expect(bodies[0]?.series.map((s) => s.metric)).toEqual(["argus.edge.origin_up", "argus.edge.origin_seconds"])
 		expect(bodies[0]?.series[0]?.points[0]?.value).toBe(0)
 	})
 

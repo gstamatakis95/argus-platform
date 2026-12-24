@@ -10,7 +10,7 @@ The running service shows these guides and core's at `/docs/`, on the local stac
 | Read this | To learn |
 | --- | --- |
 | [overview.md](overview.md) | **Start here.** What runs, what happens to a request and to a write, and how the laptop version differs |
-| [access.md](access.md) | Workspaces, teams, roles and invites, for people and their agents |
+| [access.md](access.md) | Signing in with Google, who a request is from, and what decides about rights |
 | [jobs.md](jobs.md) | How an upload becomes facts, and how the work is shared out |
 | [hosting.md](hosting.md) | AWS, Cloudflare, Terraform, credentials and cost |
 | [observability.md](observability.md) | What Datadog shows, and how to turn it off |

@@ -38,17 +38,17 @@ A number on a dashboard turns red at the same value that alerts, because both re
 | Models | calls fail, get slow, cost more than the daily limit, or their cost could not be written down |
 | Automations | a run fails, or stops to ask a person |
 | The browser | the page runs into many errors |
-| Access | the service fails, the two permission engines disagree, or a policy change is not copied |
+| Access | calls about people and rights fail, the two engines disagree, or a policy change is not copied |
 | Postgres and OpenSearch | disk, memory, CPU or connections run out |
 | Programs | they restart, leak or log many errors. 30 minutes of silence alert too, unless `live = false`, which is for an environment that is not deployed yet |
 | Public address | it does not answer from two places in Europe, asked every 5 minutes |
-| Behind the address | the app or the access service does not answer the edge for 15 minutes |
+| Behind the address | the app, or a database behind it, does not answer the edge for 15 minutes |
 | Tests | one fails on main |
 
 Two checks run every 5 minutes. A stranger may only see that the edge is up, so the edge asks the rest itself.
 
 <picture><source media="(max-width: 1199px)" srcset="diagrams/checks-phone.svg">
-<img src="diagrams/checks.svg" alt="Datadog asks the edge, and the edge asks the app and the access service through the tunnel"></picture>
+<img src="diagrams/checks.svg" alt="Datadog asks the edge, and the edge asks the app and its databases through the tunnel"></picture>
 
 The urgent ones (priority 1 and 2) and the broken promises below are also sent by e-mail to the owner. The rest show in Datadog only.
 

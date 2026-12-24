@@ -54,7 +54,6 @@ async function call(path: string, init: RequestInit = {}, overrides: Partial<Env
 		ACCESS_TEAM_DOMAIN: TEAM,
 		ACCESS_AUD: AUD,
 		ORIGIN: origin.fetcher,
-		ACCESS: origin.fetcher,
 		...overrides,
 	} as Env
 	const response = await handle(new Request(`${EDGE}${path}`, init), dev, ctx)
@@ -78,7 +77,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 describe("login", () => {
-	const paths = ["/ui/entities", "/health", "/mcp", "/access/", "/internal/tap/status"]
+	const paths = ["/ui/entities", "/health", "/mcp", "/sign-in", "/internal/tap/status"]
 
 	it("refuses a stranger on every route but /healthz", async () => {
 		for (const path of paths) expect(await call(path)).toEqual({ status: 401, reached: 0 })
@@ -123,11 +122,6 @@ describe("login", () => {
 		expect(await write({ origin: "https://evil.test" })).toEqual({ status: 401, reached: 0 })
 		expect((await write({})).status).toBe(401)
 		expect((await write({ authorization: "Bearer api" })).status).toBe(200)
-	})
-
-	it("hides the stub issuer outside env local, even from a signed-in person", async () => {
-		const headers = { [LOGIN_HEADER]: await token() }
-		expect(await call("/stub-idp/oauth2/authorize", { headers })).toEqual({ status: 404, reached: 0 })
 	})
 
 	it("lets a machine read, and write only with the API token", async () => {

@@ -51,18 +51,18 @@ answers 503. The column *Auth* says what is needed on top of that.
 | GET | `/internal/tap/status` | connected, last event id and time, lag, counts, tracked totals, next alarm | shared secret or API token |
 | GET, PUT | `/internal/tap/pages` | read or replace the tracked set: JSON list of `{wiki, title, page_id?}` or `"Q123"` | shared secret or API token |
 | POST | `/internal/tap/start`, `/internal/tap/stop` | start or stop the tap's alarm chain | shared secret or API token |
-| any | `/mcp`, `/mcp/*` | pass-through to the origin, body and response streamed unchanged, never cached | API token |
-| any | `/access/*`, `/argus.access.v1.AccessService/*` | pass-through to the access service (`ACCESS_URL`, docs/access.md): the access screens and their Connect/gRPC API, 404 while `ACCESS_URL` is unset | the person's sign-in token, checked by the access service |
-| any | `/stub-idp/*` | pass-through to the access service's stub sign-in issuer, env `local` only (404 elsewhere) | none (local only) |
+| any | `/mcp`, `/mcp/*` | pass-through to the origin, body and response streamed unchanged, never cached | a sign-in of the app, or the API token |
 | GET, HEAD | anything else | proxied, never cached | none at the edge |
-| other | anything else | proxied | a signed-in person on our own pages (`Origin` is the edge itself), or the API token |
+| other | anything else | proxied | a signed-in person on our own pages (`Origin` is the edge itself), a sign-in of the app, or the API token |
+
+*Sign-in of the app* = an access token (`argus_…`) or an ID token as `Authorization: Bearer`, or the session cookie on our
+own pages. The edge only sees that it is there. The app checks it, and [what the person may do](../docs/access.md).
 
 *API token* = `Authorization: Bearer <EDGE_API_TOKEN>`, off in env `local` while the secret is unset, 503 elsewhere
 while it is unset. *Shared secret* = `x-argus-edge-auth: <ORIGIN_SHARED_SECRET>` or
 `Authorization: Bearer <ORIGIN_SHARED_SECRET>`, open in env `local` while unset. The login token and the caller's own
 `Authorization` are forwarded to the origin unchanged. A request with the API token also gets
-`x-argus-edge-caller: machine`, so that the app lets it name whom it acts for when `ARGUS_REQUIRE_SIGN_IN` is on
-([access](../docs/access.md#whose-name-a-request-carries)). The edge removes that header from every other request.
+`x-argus-edge-caller: machine`, so that the app takes it for whoever runs Argus. The edge removes that header from every other request.
 
 **No cache.** The edge keeps no answer, not even one about the past. What a caller may read depends on who they are, the
 workspace and the namespace, and a source that is deleted takes its past with it.
@@ -106,12 +106,11 @@ origin stores it as the job's payload, deduplicated by `event_id`. A `raw` that 
 
 ## Configuration
 
-Vars (wrangler.jsonc): `EDGE_ENV`, `ORIGIN_URL`, `ACCESS_URL` (the access service, local default `http://127.0.0.1:8790`, `make access`), `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` (the login), `WIKI_STREAM_URL`, `WIKI_USER_AGENT`, `DEBOUNCE_SECONDS`,
+Vars (wrangler.jsonc): `EDGE_ENV`, `ORIGIN_URL`, `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` (the login), `WIKI_STREAM_URL`, `WIKI_USER_AGENT`, `DEBOUNCE_SECONDS`,
 `TAP_INCLUDE_BOTS`, `TAP_AUTOSTART`, `TAP_SESSION_SECONDS`, `RATE_LIMIT_PER_MINUTE`.
 Secrets: `EDGE_API_TOKEN`, `ORIGIN_SHARED_SECRET`, `WIKI_CONTACT`, `DD_API_KEY`. Bindings: `ASSETS`,
 `TAP`, `PAGE`, `RAW` (R2), `RL` (rate limiting), and optionally
-`ORIGIN` and `ACCESS` (a Workers VPC service to the Tunnel, then `ORIGIN_URL` and `ACCESS_URL` only supply the path base
-and Host). env `dev` is `argus-edge-dev` on workers.dev.
+`ORIGIN` (a Workers VPC service to the Tunnel, then `ORIGIN_URL` only supplies the path base and Host). env `dev` is `argus-edge-dev` on workers.dev.
 
 The workflow `deploy` publishes it ([a deploy](../docs/hosting.md#a-deploy)). No account id is committed:
 `scripts/deploy-config.mjs` writes the git-ignored `wrangler.deploy.json` with the ids from Terraform. Nothing else here

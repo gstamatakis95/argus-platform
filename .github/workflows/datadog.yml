@@ -5,7 +5,7 @@
 #
 #   code-security  static analysis and secret scanning plus Software Composition Analysis of the dependencies, for when
 #                  Datadog's own scanning is off.
-#   telemetry      runs the API on sample data, a worker and the access service next to a Datadog Agent for a minute, so
+#   telemetry      runs the API on sample data and a worker next to a Datadog Agent for a minute, so
 #                  the dashboards have real data under env:ci and a renamed metric shows up as an empty widget.
 #
 # Opt-in: with no DD_API_KEY secret every step is skipped and the jobs pass. Results go to the EU site (datadoghq.eu).

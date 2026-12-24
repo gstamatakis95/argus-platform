@@ -10,8 +10,6 @@ export interface Env {
 	EDGE_ENV?: string
 	/** Base URL of the Python origin. With an ORIGIN binding it only gives the path base and Host. */
 	ORIGIN_URL?: string
-	/** Base URL of the access service (argus-access): /access/, its API and locally /stub-idp/. Unset: those 404. */
-	ACCESS_URL?: string
 	/** Cloudflare Access: the team's address (https://<team>.cloudflareaccess.com), which signs the login tokens. */
 	ACCESS_TEAM_DOMAIN?: string
 	/** Cloudflare Access: the audience tag of the application in front of this Worker. */
@@ -43,8 +41,6 @@ export interface Env {
 	ASSETS?: Fetcher | undefined
 	/** Workers VPC service (or any service binding) in front of the origin, absent locally. */
 	ORIGIN?: Fetcher | undefined
-	/** Optional service binding in front of the access service (tests, or a VPC service in the cloud). */
-	ACCESS?: Fetcher | undefined
 	RL?: RateLimit | undefined
 	TAP: DurableObjectNamespace<WikiTap>
 	PAGE: DurableObjectNamespace<PageDebouncer>

@@ -55,8 +55,8 @@ text{font-family:"Argus Sans",system-ui,sans-serif;fill:var(--ink)}
 <text class="strong" x="600" y="375">Cognito with Google</text>
 <text class="strong" x="30" y="431">Permissions</text>
 <rect class="box agent" x="216" y="402" width="340" height="46" rx="8"/>
-<text class="strong" x="230" y="430">cedar-go</text>
+<text class="strong" x="230" y="430">Cedar, in the app</text>
 <rect class="box plain" x="586" y="402" width="344" height="46" rx="8"/>
-<text class="strong" x="600" y="430">Verified Permissions</text>
+<text class="strong" x="600" y="430">Cedar and Verified Permissions</text>
 <text class="small" x="30" y="474">make up starts the left side. It needs Docker and no cloud account.</text>
 </svg>

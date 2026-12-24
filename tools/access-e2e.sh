@@ -1,23 +1,22 @@
 #!/usr/bin/env bash
-# The access screens end to end: builds argus-access, starts it with the stub issuer on a port of its own, and runs
-# tests/ui/access.mjs against it in Chromium. NODE_PATH must reach playwright.
-#
-#   ARGUS_ACCESS_DATABASE_URL=postgres://... tools/access-e2e.sh    # default: in memory
+# Signing in end to end: builds argus-platform, starts it in memory with the stand-in for Cognito on a port of its own,
+# and runs tests/ui/signin.mjs against it in Chromium. NODE_PATH must reach playwright.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-port=${ACCESS_PORT:-8791}
+port=8791
 work=$(mktemp -d)
-go build -o "$work/argus-access" ./cmd/argus-access
-ARGUS_TELEMETRY=none ARGUS_ACCESS_ADDR=":$port" ARGUS_ACCESS_DATABASE_URL="${ARGUS_ACCESS_DATABASE_URL:-memory://}" \
-  "$work/argus-access" > "$work/access.log" 2>&1 &
+go build -o "$work/argus-platform" ./cmd/argus-platform
+ARGUS_ENV=test ARGUS_TELEMETRY=none ARGUS_DATABASE_URL=memory:// ARGUS_REQUIRE_AUTH=0 \
+  ARGUS_ACCESS_ISSUER=stub ARGUS_ACCESS_BOOTSTRAP_OWNERS=owner@example.org \
+  "$work/argus-platform" serve --addr "127.0.0.1:$port" > "$work/serve.log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 for _ in $(seq 60)
 do
-  curl -fs -o /dev/null "http://localhost:$port/healthz" && break
+  curl -fs -o /dev/null "http://127.0.0.1:$port/healthz" && break
   sleep 1
 done
-ACCESS_URL="http://localhost:$port" node tests/ui/access.mjs || {
-  tail -n 30 "$work/access.log"
+node tests/ui/signin.mjs "http://127.0.0.1:$port" || {
+  tail -n 30 "$work/serve.log"
   exit 1
 }

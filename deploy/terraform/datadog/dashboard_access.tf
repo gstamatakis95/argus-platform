@@ -1,5 +1,5 @@
-# "Argus · Access": who gets in and what they may do. argus.auth.* is the API's gate, argus.access.* the access service
-# (internal/access), aws.cognito.* the sign-in itself. No widget names a person: that is the audit log's job, in the app.
+# "Argus · Access": who gets in and what they may do. argus.auth.* is the gate and the sign-in, argus.access.* core's work
+# on people and rights, aws.cognito.* the sign-in itself. No widget names a person: that is the audit log's job, in the app.
 
 locals {
   access_dashboard_groups = [
@@ -117,8 +117,8 @@ locals {
     {
       title = "Latest warnings"
       rows = [[
-        { title  = "Warnings and errors of the access service", kind = "stream", w = 12, h = 4
-          search = "service:${local.services.access} status:(error OR warn) ${local.e}"
+        { title  = "Warnings and errors about people, rights and sign-in", kind = "stream", w = 12, h = 4
+          search = "service:${local.services.api} status:(error OR warn) (access OR permissions OR signing) ${local.e}"
         },
       ]]
     },

@@ -12,5 +12,5 @@ env        = "dev"
 # Sign-in (README, "Google sign-in"). The client secret goes only in the GitHub secret TFVARS_AWS, never here.
 # cognito_domain_prefix = "argus-signin"
 # google_client_id      = "<client id from 1Password google/oauth-argus>"
-# access_callback_urls  = ["https://<edge host>/access/"]
-# access_logout_urls    = ["https://<edge host>/access/"]
+# access_callback_urls  = ["https://<edge host>/sign-in/cognito/callback"]
+# access_logout_urls    = ["https://<edge host>/"]
