@@ -37,7 +37,7 @@ When the gateway refuses a call, argus does this:
 
 ## Turn it on
 
-1. In Datadog, open [AI Gateway, Providers](https://app.datadoghq.eu/llm/gateway/providers) and add two providers. Paste each key there and nowhere else. Use a key made for the platform, with a cap of its own.
+1. In Datadog, open [AI Gateway, Providers](https://app.datadoghq.eu/llm/gateway/providers) and add two providers. Paste each key there and nowhere else. This is by hand because Datadog has no API that takes these two keys. Use a key made for the platform, with a cap of its own.
 
    | Provider | Slug, which can never change | Address |
    | --- | --- | --- |
