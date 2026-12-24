@@ -22,6 +22,7 @@ import (
 	"github.com/gstamatakis95/argus-core/server"
 
 	"github.com/gstamatakis95/argus-platform/docs"
+	"github.com/gstamatakis95/argus-platform/internal/app/agents"
 	"github.com/gstamatakis95/argus-platform/internal/app/config"
 	"github.com/gstamatakis95/argus-platform/internal/app/datadog"
 	"github.com/gstamatakis95/argus-platform/internal/app/gate"
@@ -71,6 +72,7 @@ func open(ctx context.Context, cfg config.Config) (*app, error) {
 		}
 		a.bucket, o.Blobs = b, b
 	}
+	o.Operations = agents.Operations(cfg.AccessURL)
 	g := gate.New(cfg)
 	o.Scope, o.Authenticator, o.Authorizer = g.Scope, g, g
 	o.Wrap = func(next http.Handler) http.Handler {

@@ -35,7 +35,7 @@ func naming(f *fake, signIn bool) http.Handler {
 
 // signedIn are the headers of a request the edge passes on for the person of a token.
 func signedIn(token string, more ...string) []string {
-	return append([]string{edgeHeader, "edge", personHeader, token}, more...)
+	return append([]string{edgeHeader, "edge", PersonHeader, token}, more...)
 }
 
 // TestWhoAsks checks the name every sort of caller gets, on every sort of path, when callers through the edge must be

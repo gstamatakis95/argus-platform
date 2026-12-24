@@ -54,11 +54,11 @@ locals {
     "argus.search.results"          = ["mode"]
     "argus.search.rerank.latency"   = ["reranker", "outcome"]
     "argus.rules.action.latency"    = ["action", "outcome"]
-    "argus.mcp.latency"             = ["tool", "operation", "outcome", "agent"]
     "argus.ask.latency"             = ["outcome"]
     "argus.relay.batch.duration"    = []
     "argus.jobs.duration"           = ["kind"]
     "argus.rpc.latency"             = ["rpc_service", "method", "code"]
+    "argus.mcp.latency"             = ["tool", "operation", "outcome", "agent"]
     "argus.access.latency"          = ["method"]
     "argus.access.decision.latency" = ["engine"]
   }

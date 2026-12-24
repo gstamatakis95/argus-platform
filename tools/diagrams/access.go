@@ -130,3 +130,28 @@ func whoAsksPhone(p *phone) {
 			[2]string{"Reaches", r.reach + ", " + r.how})
 	}
 }
+
+// agentRights shows where the work of an agent is checked and done.
+func agentRights() *canvas {
+	c := draw.New(960, 310, "An agent has the rights of the person it works for")
+	agent := c.Box(30, 105, 190, 100, draw.Agent, "An agent", "with the token of the person it works for")
+	graph := c.Box(300, 40, 270, 86, draw.Plain, "Work on the graph", "the gate checks each step, then core does it")
+	people := c.Box(300, 184, 270, 86, draw.Plain, "Work on people and rights", "the access service does it")
+	c.Box(660, 105, 270, 100, draw.People, "What may the person do?", "their roles and those of their teams decide")
+	c.Arrow("", agent.Right(0), pt{X: 260, Y: 155}, pt{X: 260, Y: 83}, graph.Left(0))
+	c.Arrow("", agent.Right(0), pt{X: 260, Y: 155}, pt{X: 260, Y: 227}, people.Left(0))
+	c.Arrow("", graph.Right(0), pt{X: 615, Y: 83}, pt{X: 615, Y: 135}, pt{X: 660, Y: 135})
+	c.Arrow("", people.Right(0), pt{X: 615, Y: 227}, pt{X: 615, Y: 175}, pt{X: 660, Y: 175})
+	return c
+}
+
+// agentRightsPhone is agentRights for a phone.
+func agentRightsPhone(p *phone) {
+	p.Box(draw.Agent, "An agent", "with the token of the person it works for")
+	p.Branch(func() {
+		p.Box(draw.Plain, "Work on the graph", "the gate checks each step, then core does it")
+		p.Box(draw.Plain, "Work on people and rights", "the access service does it")
+	})
+	p.Down("both ask")
+	p.Box(draw.People, "What may the person do?", "their roles and those of their teams decide")
+}

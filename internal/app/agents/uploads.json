@@ -1,0 +1,77 @@
+{
+ "areas": [
+  {
+   "name": "large_files",
+   "about": "Files that are too large for upload_file.",
+   "operations": [
+    {
+     "name": "start_file_upload",
+     "at": "POST /platform/uploads",
+     "does": "Upload a file that is too large for upload_file. The answer has a form: post its fields and then the file, as multipart/form-data, to its url, and call finish_file_upload.",
+     "input": {
+      "type": "object",
+      "properties": {
+       "filename": {
+        "type": "string"
+       },
+       "content_type": {
+        "type": "string",
+        "description": "Such as application/pdf."
+       },
+       "size": {
+        "type": "integer",
+        "description": "Bytes."
+       },
+       "modified": {
+        "type": "string",
+        "description": "The day the file was last changed, such as 2026-12-31."
+       }
+      },
+      "required": [
+       "filename",
+       "content_type",
+       "size"
+      ]
+     }
+    },
+    {
+     "name": "finish_file_upload",
+     "at": "POST /platform/uploads/{id}/complete",
+     "does": "Say that the form was sent. The file is checked and then read in the background, see get_job.",
+     "input": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "integer",
+        "description": "The id of the job from start_file_upload."
+       }
+      },
+      "required": [
+       "id"
+      ]
+     }
+    },
+    {
+     "name": "get_job",
+     "at": "GET /platform/jobs/{id}",
+     "does": "How far the job of a file is, and what came out of it.",
+     "input": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "id"
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "same": {},
+ "left_out": {
+  "POST /internal/jobs": "Only the edge files events."
+ }
+}

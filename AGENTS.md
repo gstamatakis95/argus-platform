@@ -13,6 +13,7 @@ How to change argus-platform without breaking it. [README.md](README.md) says wh
 - **No queue service.** The queue is the Postgres jobs table (`argus_ops.jobs`, defined by argus-core's `internal/kit/jobs` migrations, change it only with a new numbered migration there) and S3 holds the bytes ([docs/jobs.md](docs/jobs.md)). Platform-only metrics go in `internal/app/metrics`, whose tests want a widget or a monitor for each.
 - **Integrations are on by default** (Datadog, Cloudflare, AWS). `ARGUS_TELEMETRY=none` turns telemetry off.
 - **Every managed service is Terraform** under `deploy/terraform`. Where a provider lacks a resource, a Terraform-driven API call, documented next to it.
+- **Agents reach everything.** A new call of the access service or route of the platform gets its entry in a catalogue in `internal/app/agents`, else a test there fails. Core's own are in core.
 - **Every setting is documented** in [docs/configuration.md](docs/configuration.md) (`internal/app/config` tests).
 - **No secrets, account ids or personal e-mail addresses in the repository.** Inputs are rendered from the 1Password vault `argus` (`op inject`, `tools/tf.sh`). GitHub secrets hold only the copies CI needs.
 - **The cloud is changed only from GitHub Actions**, and only on a person's instruction. While Actions is not available, the owner may allow a deploy from their own machine with `deploy/aws/from-machine.sh`, which runs the same steps on the same state. There is one deployed environment, `dev`.

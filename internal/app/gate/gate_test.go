@@ -111,7 +111,7 @@ func TestTenantNeedsAPerson(t *testing.T) {
 	if _, got := send(guarded(f), "GET", "/ontology", edge...); got != "default/default default default" {
 		t.Errorf("without a person: %q", got)
 	}
-	person := append(edge, personHeader, "jwt", namespaceHeader, "calls")
+	person := append(edge, PersonHeader, "jwt", namespaceHeader, "calls")
 	if _, got := send(guarded(f), "GET", "/ontology", person...); got != "acme/calls acme acme" {
 		t.Errorf("a person of acme: %q", got)
 	}
@@ -125,7 +125,7 @@ func TestSameScopeIsAskedAndServed(t *testing.T) {
 	for _, c := range [][]string{{"/ontology", namespaceHeader, "x"}, {"/ontology", "Cookie", "argus_ns=x"},
 		{"/ontology?ns=x"}} {
 		f := &fake{allow: []string{"ontology.read"}}
-		h := append([]string{edgeHeader, "edge", personHeader, "jwt"}, c[1:]...)
+		h := append([]string{edgeHeader, "edge", PersonHeader, "jwt"}, c[1:]...)
 		if _, got := send(guarded(f), "GET", c[0], h...); got != "default/x default default" ||
 			f.seen[0].scope != "default/x" {
 			t.Errorf("%v: served %q, asked %v", c, got, f.seen)
@@ -136,7 +136,7 @@ func TestSameScopeIsAskedAndServed(t *testing.T) {
 // TestDecisions checks refusals, the cache and an access service that is down.
 func TestDecisions(t *testing.T) {
 	f := &fake{allow: []string{"ontology.read"}}
-	h, who := guarded(f), []string{edgeHeader, "edge", personHeader, "jwt"}
+	h, who := guarded(f), []string{edgeHeader, "edge", PersonHeader, "jwt"}
 	for range 2 {
 		if code, _ := send(h, "GET", "/ontology", who...); code != 200 {
 			t.Fatal(code)
@@ -189,7 +189,7 @@ func TestActionFor(t *testing.T) {
 		{"DELETE", "/ui/automations/rules/sources", "rules.manage"},
 		{"PUT", "/ui/automations/connections/ask", "settings.manage"},
 		{"POST", "/ui/automations/connections/tools", "settings.manage"},
-		{"POST", "/mcp", "ontology.edit"}, {"POST", "/ui/team/pulse", "ontology.read"},
+		{"POST", "/ui/team/pulse", "ontology.read"},
 		{"POST", "/ui/team/members", "members.manage"}, {"PATCH", "/ui/team/members/m1", "members.manage"},
 		{"POST", "/runs/population", "sources.upload"}, {"POST", "/runs/discovery", "ontology.edit"},
 		{"PUT", "/entities/a%2Fask/summary", "review.decide"}, {"PUT", "/entities/x%2Fsparql", "ontology.edit"},
@@ -260,7 +260,7 @@ func TestALostRightEndsAnOpenRequest(t *testing.T) {
 				case <-time.After(300 * time.Millisecond):
 				}
 			}))
-			send(h, "GET", "/ontology", edgeHeader, "edge", personHeader, "jwt")
+			send(h, "GET", "/ontology", edgeHeader, "edge", PersonHeader, "jwt")
 			if ended != c.ends {
 				t.Errorf("ended %v, want %v", ended, c.ends)
 			}
@@ -287,31 +287,19 @@ func (leaving) Name(context.Context, string) (string, error) {
 	return "ann@example.com", nil
 }
 
-// TestAgentsMaySuggestWithoutEditing checks who reaches the agent tools: whoever may edit, and whoever may read, ask
-// and suggest. The right to suggest opens nothing else.
-func TestAgentsMaySuggestWithoutEditing(t *testing.T) {
-	who := []string{edgeHeader, "edge", personHeader, "jwt"}
-	for _, c := range []struct {
-		allow []string
-		path  string
-		code  int
-	}{
-		{[]string{"ontology.edit"}, "/mcp", 200},
-		{agentRights, "/mcp", 200},
-		{agentRights, "/ontology", 403},
-		{agentRights, "/review/suggestions/sug_1/decision", 403},
-		{agentRights, "/mcpx", 403},
-		{[]string{"facts.suggest"}, "/mcp", 403},
-		{[]string{"ontology.read", "ask.query"}, "/mcp", 403},
-	} {
-		if code, got := send(guarded(&fake{allow: c.allow}), "POST", c.path, who...); code != c.code {
-			t.Errorf("%v on %s: %d %s", c.allow, c.path, code, got)
+// TestWhoeverSignedInReachesTheAgentTools checks that the tools themselves need no right, since core asks for each of
+// them, and that this opens nothing else.
+func TestWhoeverSignedInReachesTheAgentTools(t *testing.T) {
+	who := []string{edgeHeader, "edge", PersonHeader, "jwt"}
+	for path, want := range map[string]int{"/mcp": 200, "/mcp/x": 403, "/mcpx": 403, "/ontology": 403,
+		"/review/suggestions/sug_1/decision": 403} {
+		if code, got := send(guarded(&fake{}), "POST", path, who...); code != want {
+			t.Errorf("%s without a right: %d %s", path, code, got)
 		}
 	}
-	for _, a := range agentRights {
-		if _, ok := policy.ActionByID(a); !ok {
-			t.Errorf("%s is not a right people can be given", a)
-		}
+	if code, _ := send(guarded(&fake{nameErr: &Denied{Reason: "sign in again", Expired: true}}), "POST", "/mcp",
+		who...); code != http.StatusForbidden {
+		t.Errorf("a token nobody accepts reached the tools: %d", code)
 	}
 }
 
@@ -321,7 +309,7 @@ func TestARefusedPersonIsCounted(t *testing.T) {
 	mem := &telemetry.Memory{}
 	telemetry.Use(mem)
 	defer telemetry.Use(telemetry.Null{})
-	person := []string{edgeHeader, "edge", personHeader, "token", tenantHeader, "acme"}
+	person := []string{edgeHeader, "edge", PersonHeader, "token", tenantHeader, "acme"}
 	send(guarded(&fake{err: &Denied{Reason: "sign in again", Expired: true}}), "GET", "/ontology", person...)
 	send(guarded(&fake{}), "GET", "/ontology", person...)
 	for outcome, want := range map[string]float64{"refused": 1, "ok": 1} {
