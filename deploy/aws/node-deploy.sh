@@ -18,8 +18,13 @@ export PATH="/usr/local/bin:$PATH"
 export HOME="${HOME:-/root}"
 NS=argus
 
-log() { printf '==> %s\n' "$*"; }
-die() { printf 'xx %s\n' "$*" >&2; exit 1; }
+log() {
+  printf '==> %s\n' "$*"
+}
+die() {
+  printf 'xx %s\n' "$*" >&2
+  exit 1
+}
 
 work="$(mktemp -d)"
 trap 'rm -rf "${work:?}"' EXIT
@@ -51,14 +56,16 @@ apply_secret() {
 
 log "waiting for k3s"
 cloud-init status --wait >/dev/null 2>&1 || true
-for _ in $(seq 60); do
+for _ in $(seq 60)
+do
   [[ "$(kubectl get nodes --no-headers 2>/dev/null || true)" != *' Ready '* ]] || break
   sleep 5
 done
 kubectl wait --for=condition=Ready node --all --timeout=60s >/dev/null || die "the k3s node is not ready"
 kubectl get ns "$NS" >/dev/null 2>&1 || kubectl create ns "$NS" >/dev/null
 
-if [[ "$(helm version --template '{{.Version}}' 2>/dev/null || true)" != "$HELM_VERSION" ]]; then
+if [[ "$(helm version --template '{{.Version}}' 2>/dev/null || true)" != "$HELM_VERSION" ]]
+then
   log "installing helm $HELM_VERSION"
   curl -fsSL --retry 3 -o "$work/helm.tgz" "https://get.helm.sh/helm-$HELM_VERSION-linux-arm64.tar.gz"
   echo "$HELM_SHA256  $work/helm.tgz" | sha256sum -c - >/dev/null || die "helm: wrong checksum"
@@ -73,7 +80,8 @@ origin_secret="$(need origin-shared-secret)"
 datadog_key="$(need datadog-api-key)"
 secrets_key="$(need secrets-key)"
 # RDS makes and rotates this one. It is used by the step that sets up the database roles, and by nothing else.
-admin_password="$(secret "$RDS_MASTER_SECRET" | python3 -c 'import json, sys; print(json.load(sys.stdin)["password"])')"
+admin_password="$(secret "$RDS_MASTER_SECRET" | python3 -c 'import json, sys
+print(json.load(sys.stdin)["password"])')"
 
 apply_secret argus-secrets <<SECRET
 ARGUS_DATABASE_URL=postgresql://argus_app:$app_password@$RDS_HOST:$RDS_PORT/$RDS_DATABASE?sslmode=require
@@ -102,26 +110,35 @@ base64 -d <<<"$DATADOG_CHECKS_B64" > "$work/datadog-checks.json"
 
 # An interrupted earlier run leaves the release pending, and helm then refuses every upgrade.
 status="$(helm -n "$NS" status argus -o json 2>/dev/null |
-  python3 -c 'import json, sys; print(json.load(sys.stdin)["info"]["status"])' 2>/dev/null || true)"
+  python3 -c 'import json, sys
+print(json.load(sys.stdin)["info"]["status"])' 2>/dev/null || true)"
 case "$status" in
-  pending-install) log "the release is stuck in $status: removing it"; helm -n "$NS" uninstall argus --wait >/dev/null ;;
-  pending-*) log "the release is stuck in $status: rolling back"; helm -n "$NS" rollback argus --wait >/dev/null ;;
+  pending-install)
+    log "the release is stuck in $status: removing it"
+    helm -n "$NS" uninstall argus --wait >/dev/null ;;
+  pending-*)
+    log "the release is stuck in $status: rolling back"
+    helm -n "$NS" rollback argus --wait >/dev/null ;;
 esac
 
 log "installing Argus (waits for the database setup)"
 if ! helm upgrade --install argus "$work/chart/argus" -n "$NS" -f "$work/chart/argus/values-aws.yaml" \
-  -f "$work/values.json" --timeout 15m >/dev/null 2>&1; then
+  -f "$work/values.json" --timeout 15m >/dev/null 2>&1
+then
   kubectl -n "$NS" get pods || true
   die "helm upgrade failed. Open a session on the node and run: kubectl -n $NS logs job/argus-migrate --all-containers"
 fi
 # Pods read their Secret when they start, so running ones need a restart to see a new value.
-if [[ "$settings_changed" == 1 && -n "$status" ]]; then
+if [[ "$settings_changed" == 1 && -n "$status" ]]
+then
   kubectl -n "$NS" rollout restart deployment -l app.kubernetes.io/part-of=argus >/dev/null
 fi
 
 log "waiting for the services"
-for d in argus-access argus-app argus-relay argus-worker; do
-  if ! kubectl -n "$NS" rollout status "deployment/$d" --timeout=10m; then
+for d in argus-access argus-app argus-relay argus-worker
+do
+  if ! kubectl -n "$NS" rollout status "deployment/$d" --timeout=10m
+  then
     kubectl -n "$NS" get pods || true
     die "$d did not become ready"
   fi

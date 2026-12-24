@@ -34,7 +34,7 @@ variable "enable_interface_endpoints" {
 }
 
 variable "rds_engine_version" {
-  description = "PostgreSQL engine version (a major version takes the newest minor; auto minor upgrades are on)."
+  description = "PostgreSQL engine version (a major version takes the newest minor, auto minor upgrades are on)."
   type        = string
   default     = "17"
 }
@@ -136,7 +136,7 @@ variable "bedrock_model_ids" {
 }
 
 variable "secret_names" {
-  description = "Secrets Manager entries created empty, as argus/<env>/<name>; the node may read exactly these."
+  description = "Secrets Manager entries created empty, as argus/<env>/<name>. The node may read exactly these."
   type        = list(string)
   default = [
     "cloudflare-tunnel-token",
@@ -180,7 +180,7 @@ variable "google_client_id" {
 }
 
 variable "google_client_secret" {
-  description = "Client secret of the Google OAuth client (1Password google/oauth-argus; CI: secret TFVARS_AWS)."
+  description = "Client secret of the Google OAuth client (1Password google/oauth-argus, CI: secret TFVARS_AWS)."
   type        = string
   default     = ""
   sensitive   = true

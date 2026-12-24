@@ -3,7 +3,7 @@ name: argus
 description: >-
   Argus platform on Kubernetes: the app (argus-platform serve), the relay, the jobs worker, the migrate Job and,
   locally, the edge Worker under workerd. With local.enabled it also runs Postgres, OpenSearch and SeaweedFS (S3, for
-  R2) as simple StatefulSets, for kind; without it the app uses RDS and OpenSearch Service URLs from the Secret (k3s on AWS).
+  R2) as simple StatefulSets, for kind. Without it the app uses RDS and OpenSearch Service URLs from the Secret (k3s on AWS).
 type: application
 version: 0.1.0
 appVersion: "0.1.0"

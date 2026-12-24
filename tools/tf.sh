@@ -41,8 +41,14 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "${HERE}/.." && pwd)"
 TF="${TERRAFORM:-terraform}"
 
-die() { printf 'tf.sh: %s\n' "$*" >&2; exit 1; }
-usage() { sed -n '2,32p' "${BASH_SOURCE[0]}"; exit 2; }
+die() {
+  printf 'tf.sh: %s\n' "$*" >&2
+  exit 1
+}
+usage() {
+  sed -n '2,32p' "${BASH_SOURCE[0]}"
+  exit 2
+}
 
 STACK="${1:-}"
 CMD="${2:-}"
@@ -57,12 +63,19 @@ DIR="${REPO}/deploy/terraform/${STACK}"
 KEY="${STACK}.tfstate"
 
 # --- The apply guard --------------------------------------------------------------------------------------------------
-owner_stack() { [[ "${STACK}" == "org" || "${STACK}" == "bootstrap" ]]; }
-from_owner() { [[ "${ARGUS_OWNER_DEPLOY:-}" == "dev" ]]; }
-in_deploy_job() { [[ "${GITHUB_ACTIONS:-}" == "true" && "${ARGUS_DEPLOY_ENVIRONMENT:-}" == "dev" ]]; }
+owner_stack() {
+  [[ "${STACK}" == "org" || "${STACK}" == "bootstrap" ]]
+}
+from_owner() {
+  [[ "${ARGUS_OWNER_DEPLOY:-}" == "dev" ]]
+}
+in_deploy_job() {
+  [[ "${GITHUB_ACTIONS:-}" == "true" && "${ARGUS_DEPLOY_ENVIRONMENT:-}" == "dev" ]]
+}
 case "${CMD}" in
   apply|migrate)
-    if ! owner_stack && ! in_deploy_job && ! from_owner; then
+    if ! owner_stack && ! in_deploy_job && ! from_owner
+    then
       die "${CMD} on ${STACK} runs only in GitHub Actions, in the environment dev (.github/workflows/terraform.yml)," \
         "or on the owner's machine through deploy/aws/from-machine.sh"
     fi ;;
@@ -83,11 +96,13 @@ export TF_IN_AUTOMATION=1 TF_INPUT=0 CHECKPOINT_DISABLE=1
 # backend_override.tf switches it to the bucket on every run.
 BACKEND_ARGS=()
 backend_args() {
-  if owner_stack; then
+  if owner_stack
+  then
     [[ -f "${DIR}/backend.hcl" ]] || return 0
     printf 'terraform {\n  backend "s3" {}\n}\n' >"${DIR}/backend_override.tf"
   fi
-  if [[ -f "${DIR}/backend.hcl" ]]; then
+  if [[ -f "${DIR}/backend.hcl" ]]
+  then
     BACKEND_ARGS=(-backend-config="${DIR}/backend.hcl")
     return 0
   fi
@@ -99,7 +114,8 @@ backend_args() {
     -backend-config="encrypt=true"
     -backend-config="use_lockfile=true"
   )
-  if [[ -n "${TF_STATE_ENDPOINT:-}" ]]; then
+  if [[ -n "${TF_STATE_ENDPOINT:-}" ]]
+  then
     BACKEND_ARGS+=(
       -backend-config="endpoints={s3=\"${TF_STATE_ENDPOINT}\"}"
       -backend-config="use_path_style=true"
@@ -111,12 +127,15 @@ backend_args() {
   fi
 }
 
-remote_backend() { ! owner_stack || [[ -f "${DIR}/backend.hcl" ]]; }
+remote_backend() {
+  ! owner_stack || [[ -f "${DIR}/backend.hcl" ]]
+}
 
 # State bucket and endpoint for history copies, read back from the backend arguments.
 state_location() {
   local bucket="" endpoint="${TF_STATE_ENDPOINT:-}"
-  if [[ -f "${DIR}/backend.hcl" ]]; then
+  if [[ -f "${DIR}/backend.hcl" ]]
+  then
     bucket="$(sed -n -E 's/^[[:space:]]*bucket[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "${DIR}/backend.hcl" |
       head -n1)"
     endpoint="$(sed -n -E 's/.*s3[[:space:]]*=[[:space:]]*"(https:[^"]+)".*/\1/p' "${DIR}/backend.hcl" | head -n1)"
@@ -132,7 +151,8 @@ provider_env() {
       [[ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]] || export TF_VAR_account_id="${CLOUDFLARE_ACCOUNT_ID}"
       [[ -z "${DD_API_KEY:-}" ]] || export TF_VAR_datadog_api_key="${DD_API_KEY}"
       # The account's workers.dev name is part of the edge's address. Nobody has to copy it: Cloudflare is asked.
-      if [[ "${CMD}" == "plan" && -z "${TF_VAR_workers_subdomain:-}" && -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]]; then
+      if [[ "${CMD}" == "plan" && -z "${TF_VAR_workers_subdomain:-}" && -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]]
+      then
         TF_VAR_workers_subdomain="$(printf 'header = "Authorization: Bearer %s"\n' "${CLOUDFLARE_API_TOKEN}" |
           curl -sSf --max-time 20 --config - \
             "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" |
@@ -142,10 +162,12 @@ provider_env() {
       fi
       unset DD_APP_KEY ;;
     datadog)
-      if [[ "${CMD}" != "output" ]]; then
+      if [[ "${CMD}" != "output" ]]
+      then
         [[ -n "${DD_API_KEY:-}" && -n "${DD_APP_KEY:-}" ]] || die "DD_API_KEY / DD_APP_KEY are not set"
       fi
-      if [[ -n "${CLOUDFLARE_DATADOG_TOKEN:-}" ]]; then
+      if [[ -n "${CLOUDFLARE_DATADOG_TOKEN:-}" ]]
+      then
         export TF_VAR_cloudflare_integration_token="${CLOUDFLARE_DATADOG_TOKEN}"
       fi
       unset CLOUDFLARE_API_TOKEN ;;
@@ -172,12 +194,20 @@ tf_init() {
   provider_env
   backend_args
   cd "${DIR}" || die "cannot enter ${DIR}"
-  if [[ "${1:-}" == "force" || ! -f "${TF_DATA_DIR}/terraform.tfstate" ]]; then
+  if [[ "${1:-}" == "force" || ! -f "${TF_DATA_DIR}/terraform.tfstate" ]]
+  then
     "${TF}" init -lockfile=readonly -input=false -reconfigure "${BACKEND_ARGS[@]+"${BACKEND_ARGS[@]}"}" >/dev/null
   fi
 }
 
-lock_flag() { if [[ "${TF_LOCK:-true}" == "false" ]]; then printf -- '-lock=false'; else printf -- '-lock=true'; fi; }
+lock_flag() {
+  if [[ "${TF_LOCK:-true}" == "false" ]]
+  then
+    printf -- '-lock=false'
+  else
+    printf -- '-lock=true'
+  fi
+}
 
 # Addresses and actions only: `terraform show -json` holds every value of the plan, so it goes straight into jq.
 write_summary() {
@@ -199,17 +229,22 @@ backup() {
   sha="${sha:0:12}"
   tmp="$(mktemp)"
   "${TF}" state pull >"${tmp}"
-  if ! { [[ -s "${tmp}" ]] && jq -e '.serial' "${tmp}" >/dev/null 2>&1; }; then
+  if ! {
+    [[ -s "${tmp}" ]] && jq -e '.serial' "${tmp}" >/dev/null 2>&1
+  }
+  then
     printf 'tf.sh: %s has no state yet: nothing to copy\n' "${STACK}" >&2
     rm -f "${tmp}"
     return 0
   fi
-  if remote_backend; then
+  if remote_backend
+  then
     command -v aws >/dev/null 2>&1 || die "aws CLI not found (needed for the state history copy)"
     read -r bucket endpoint < <(state_location)
     [[ -n "${bucket}" ]] || die "cannot tell the state bucket for the history copy"
     local dest="s3://${bucket}/history/${KEY}/${stamp}-${sha}.tfstate"
-    if [[ -n "${endpoint}" ]]; then
+    if [[ -n "${endpoint}" ]]
+    then
       aws s3 cp --only-show-errors --endpoint-url "${endpoint}" "${tmp}" "${dest}"
     else
       aws s3 cp --only-show-errors --sse aws:kms "${tmp}" "${dest}"
@@ -235,17 +270,22 @@ case "${CMD}" in
     cat "${SUMMARY}" ;;
   guard)
     [[ -f "${SUMMARY}" ]] || die "no saved plan for ${STACK}: run plan first"
-    if grep -qE '(^|,)delete' "${SUMMARY}" && [[ "${TF_ALLOW_DESTROY:-0}" != "1" ]]; then
+    if grep -qE '(^|,)delete' "${SUMMARY}" && [[ "${TF_ALLOW_DESTROY:-0}" != "1" ]]
+    then
       grep -E '(^|,)delete' "${SUMMARY}" >&2
-      die "the plan for ${STACK} deletes or replaces resources; re-run with allow_destroy"
+      die "the plan for ${STACK} deletes or replaces resources, re-run with allow_destroy"
     fi ;;
   apply)
     [[ -f "${PLAN}" ]] || die "no saved plan for ${STACK}: run plan first"
     tf_init
     "${TF}" apply -input=false -lock=true "${PLAN}"
     backup ;;
-  backup) tf_init; backup ;;
-  output) tf_init; "${TF}" output "$@" ;;
+  backup)
+    tf_init
+    backup ;;
+  output)
+    tf_init
+    "${TF}" output "$@" ;;
   migrate)
     [[ -f "${DIR}/backend.hcl" ]] || die "copy ${STACK}/backend.hcl.example to ${STACK}/backend.hcl first"
     provider_env

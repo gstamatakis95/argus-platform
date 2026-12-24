@@ -55,8 +55,8 @@ with `apply`, which waits for the owner's approval of the `dev` environment.
 ## Day to day
 
 ```sh
-tools/check-terraform.sh          # fmt, validate, tflint of every stack; no credentials
-tools/tf.sh aws plan              # with read credentials and TF_STATE_BUCKET set; TF_LOCK=false to skip the lock
+tools/check-terraform.sh          # fmt, validate, tflint of every stack, no credentials
+tools/tf.sh aws plan              # with read credentials and TF_STATE_BUCKET set, TF_LOCK=false to skip the lock
 tools/check-action-pins.sh        # every workflow action pinned to a commit SHA
 ```
 

@@ -3,8 +3,13 @@
 # The built images stay in Docker, `docker image rm argus/app argus/edge` removes them.
 # shellcheck source=deploy/local/lib.sh source-path=SCRIPTDIR
 . "$(dirname "$0")/lib.sh"
-if ! command -v kind >/dev/null 2>&1; then log "kind is not installed: nothing to delete"; exit 0; fi
-if cluster_exists; then
+if ! command -v kind >/dev/null 2>&1
+then
+  log "kind is not installed: nothing to delete"
+  exit 0
+fi
+if cluster_exists
+then
   log "deleting kind cluster $CLUSTER"
   kind delete cluster --name "$CLUSTER" --kubeconfig "$KUBECONFIG"
 else

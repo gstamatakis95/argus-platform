@@ -11,8 +11,14 @@ target="${1%/}"
 repository="$2"
 out="$3"
 
-[[ "${target}" =~ ^https://[a-z0-9.-]+$ ]] || { echo "build.sh: not an https address without a path: ${target}" >&2; exit 2; }
-[[ "${repository}" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "build.sh: not a repository name: ${repository}" >&2; exit 2; }
+[[ "${target}" =~ ^https://[a-z0-9.-]+$ ]] || {
+  echo "build.sh: not an https address without a path: ${target}" >&2
+  exit 2
+}
+[[ "${repository}" =~ ^[A-Za-z0-9._-]+$ ]] || {
+  echo "build.sh: not a repository name: ${repository}" >&2
+  exit 2
+}
 
 mkdir -p "${out}"
 sed -e "s|__TARGET__|${target}|g" -e "s|__REPOSITORY__|${repository//./\\\\.}|g" \

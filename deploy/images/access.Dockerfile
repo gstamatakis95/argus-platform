@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1.7
 # The access service (argus-access, Go): workspaces, members, teams, roles, grants, invites, the audit log and the
-# access screens, one static binary (docs/access.md). The Helm chart runs `argus-access serve`; it migrates its schema at start.
+# access screens, one static binary (docs/access.md). The Helm chart runs `argus-access serve`, it migrates its schema at start.
 #
 # Build from the repository root (see /.dockerignore):
 #   docker build -f deploy/images/access.Dockerfile -t argus/access:dev .
-# Behind a TLS-intercepting proxy, pass its CA as a build secret; the Go module download uses it, no layer keeps it:
+# Behind a TLS-intercepting proxy, pass its CA as a build secret. The Go module download uses it, no layer keeps it:
 #   docker build --secret id=ca,src=$HOME/.ccr/ca-bundle.crt ...
 # Multi-arch: pure Go with CGO off (`docker buildx build --platform linux/amd64,linux/arm64`).
 ARG GO_IMAGE=mirror.gcr.io/library/golang:1.26.12-trixie

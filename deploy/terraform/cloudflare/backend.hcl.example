@@ -5,7 +5,7 @@ region       = "eu-central-1"
 encrypt      = true
 use_lockfile = true
 
-# Alternative: the R2 bucket argus-tfstate on the Cloudflare account (S3-compatible; R2 supports the conditional
+# Alternative: the R2 bucket argus-tfstate on the Cloudflare account (S3-compatible, R2 supports the conditional
 # writes use_lockfile needs). AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY must then be an R2 API token's S3 pair.
 # bucket                      = "argus-tfstate"
 # key                         = "cloudflare.tfstate"
