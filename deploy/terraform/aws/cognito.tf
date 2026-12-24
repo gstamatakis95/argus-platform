@@ -1,6 +1,6 @@
 # Sign-in (docs/access.md): a Cognito user pool that federates Google and nothing else. People never get a Cognito
 # password: self-service sign-up is off, the app client offers only the Google identity provider, and its only flow
-# is the authorization code flow with PKCE from the browser (a public client, no secret). The access service checks
+# is the authorization code flow with PKCE from the browser (a public client, no secret). The app checks
 # the ID token's issuer, audience and email_verified. Who may do what is decided by Verified Permissions
 # (verified_permissions.tf), never by Cognito groups.
 #
@@ -17,7 +17,6 @@
 locals {
   google_enabled = var.google_client_id != ""
   cognito_issuer = "https://cognito-idp.${var.aws_region}.amazonaws.com/${aws_cognito_user_pool.main.id}"
-  cognito_domain = "https://${aws_cognito_user_pool_domain.main.domain}.auth.${var.aws_region}.amazoncognito.com"
 }
 
 resource "aws_cognito_user_pool" "main" {
@@ -97,7 +96,7 @@ resource "aws_cognito_user_pool_domain" "main" {
 }
 
 # Cognito takes the sign-in settings only together with an address to come back to. Until access_callback_urls is set
-# the client exists (its id is in access_env) but nobody can sign in with it.
+# the client exists (its id is in the output access) but nobody can sign in with it.
 locals {
   sign_in_ready = length(var.access_callback_urls) > 0
 }

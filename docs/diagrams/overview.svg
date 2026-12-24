@@ -31,25 +31,22 @@ text{font-family:"Argus Sans",system-ui,sans-serif;fill:var(--ink)}
 <text class="strong" x="46" y="149">Cloudflare</text>
 <rect class="box plain" x="50" y="156" width="860" height="60" rx="8"/>
 <text class="strong" x="64" y="179.5">Edge Worker</text>
-<text class="body" x="64" y="201.5">serves the web UI, asks writes for the API token, limits the rate</text>
+<text class="body" x="64" y="201.5">serves the web UI, asks writes for a token or a sign-in, limits the rate</text>
 <path class="flow" d="M247 90L247 117"/>
 <path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(247 124) rotate(90)"/>
 <path class="flow" d="M712 90L712 117"/>
 <path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(712 124) rotate(90)"/>
 <rect class="area" x="30" y="268" width="900" height="150" rx="14"/>
-<text class="strong" x="46" y="293">One Go program, argus-platform, and the access service next to it</text>
-<rect class="box agent" x="50" y="312" width="206" height="84" rx="8"/>
+<text class="strong" x="46" y="293">One Go program, argus-platform, started in three roles</text>
+<rect class="box agent" x="50" y="312" width="278" height="84" rx="8"/>
 <text class="strong" x="64" y="347.5">serve</text>
 <text class="body" x="64" y="369.5">answers every request</text>
-<rect class="box agent" x="268" y="312" width="206" height="84" rx="8"/>
-<text class="strong" x="282" y="347.5">worker</text>
-<text class="body" x="282" y="369.5">reads files, runs the agents</text>
-<rect class="box agent" x="486" y="312" width="206" height="84" rx="8"/>
-<text class="strong" x="500" y="347.5">relay</text>
-<text class="body" x="500" y="369.5">keeps search up to date</text>
-<rect class="box people" x="704" y="312" width="206" height="84" rx="8"/>
-<text class="strong" x="718" y="347.5">argus-access</text>
-<text class="body" x="718" y="369.5">who may do what</text>
+<rect class="box agent" x="341" y="312" width="278" height="84" rx="8"/>
+<text class="strong" x="355" y="347.5">worker</text>
+<text class="body" x="355" y="369.5">reads files, runs the agents</text>
+<rect class="box agent" x="632" y="312" width="278" height="84" rx="8"/>
+<text class="strong" x="646" y="347.5">relay</text>
+<text class="body" x="646" y="369.5">keeps search up to date</text>
 <path class="flow" d="M153 228L153 261"/>
 <path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(153 268) rotate(90)"/>
 <text class="small" x="163" y="253">through a private tunnel</text>

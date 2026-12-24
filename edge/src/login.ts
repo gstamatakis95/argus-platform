@@ -13,7 +13,7 @@ import { isReadMethod } from "./http.ts"
  *  - A token without one stands for a machine (an Access service token). It may read, and still needs
  *    EDGE_API_TOKEN to write.
  */
-type Caller = { kind: "local" } | { kind: "person" } | { kind: "machine" }
+export type Caller = { kind: "local" } | { kind: "person" } | { kind: "machine" }
 
 export const LOGIN_HEADER = "cf-access-jwt-assertion"
 const KEYS_TTL_MS = 60 * 60 * 1000

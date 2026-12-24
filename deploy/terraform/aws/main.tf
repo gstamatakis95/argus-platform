@@ -9,7 +9,7 @@
 #   node.tf        the k3s node (EC2 t4g.medium), its instance role and user data
 #   cognito.tf     the sign-in user pool, Google only (docs/access.md)
 #   verified_permissions.tf  the access policy store and its Cedar schema (docs/access.md)
-#   registry.tf    the private image registry (ECR) for the two service images and the Helm chart
+#   registry.tf    the private image registry (ECR) for the app image and the Helm chart
 #   secrets.tf     Secrets Manager entries, created empty: the deploy workflow and the owner put the values
 #   audit.tf       CloudTrail, IAM Access Analyzer, safe defaults for the account
 

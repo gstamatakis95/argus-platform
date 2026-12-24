@@ -32,20 +32,17 @@ text{font-family:"Argus Sans",system-ui,sans-serif;fill:var(--ink)}
 <text class="strong" x="716" y="49">Behind the tunnel</text>
 <rect class="box agent" x="716" y="62" width="198" height="62" rx="8"/>
 <text class="strong" x="730" y="98">The app</text>
-<rect class="box people" x="716" y="214" width="198" height="62" rx="8"/>
-<text class="strong" x="730" y="250">Access service</text>
-<rect class="box store" x="716" y="150" width="198" height="40" rx="8"/>
-<text class="strong" x="730" y="175">Postgres, OpenSearch</text>
-<path class="flow" d="M815 124L815 143"/>
-<path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(815 150) rotate(90)"/>
+<rect class="box store" x="716" y="214" width="198" height="62" rx="8"/>
+<text class="strong" x="730" y="250">Postgres, OpenSearch</text>
+<path class="flow" d="M815 124L815 207"/>
+<path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(815 214) rotate(90)"/>
+<text class="small" x="825" y="174">and you?</text>
 <path class="flow" d="M230 82L363 82"/>
 <path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(370 82) rotate(0)"/>
 <text class="small" x="300" y="73" text-anchor="middle">are you up?</text>
 <path class="flow" d="M570 93L709 93"/>
 <path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(716 93) rotate(0)"/>
 <text class="small" x="643" y="84" text-anchor="middle">and you?</text>
-<path class="flow" d="M520 124L520 235Q520 245 530 245L709 245"/>
-<path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(716 245) rotate(0)"/>
 <path class="flow" d="M420 124L420 190Q420 200 410 200L140 200Q130 200 130 190L130 131"/>
 <path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(130 124) rotate(-90)"/>
 <text class="small" x="275" y="191" text-anchor="middle">what it heard</text>

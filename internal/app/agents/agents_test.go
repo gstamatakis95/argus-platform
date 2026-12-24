@@ -1,5 +1,5 @@
-// Agents can do what people can: every call of the access service and every route of the platform is an operation or is
-// left out for a reason that is written down.
+// Agents can do what people can: every route of the platform is an operation or is left out for a reason that is
+// written down, and every change says how to undo it.
 
 package agents
 
@@ -7,30 +7,28 @@ import (
 	"os"
 	"regexp"
 	"testing"
-
-	accessv1 "github.com/gstamatakis95/argus-platform/gen/go/argus/access/v1"
 )
 
-// TestAgentsReachEverything fails when a call or a route is added and no catalogue names it, and when a catalogue names
+// TestAgentsReachEverything fails when a route is added and no catalogue names it, and when a catalogue names
 // one that is gone.
 func TestAgentsReachEverything(t *testing.T) {
 	served := map[string]bool{}
-	svc := accessv1.File_argus_access_v1_access_proto.Services().ByName("AccessService")
-	for i := range svc.Methods().Len() {
-		served[string(svc.FullName())+"/"+string(svc.Methods().Get(i).Name())] = true
-	}
 	src, err := os.ReadFile("../uploads/uploads.go")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, m := range regexp.MustCompile(`"([A-Z]+ /[^"]+)":`).FindAllStringSubmatch(string(src), -1) {
+	route := regexp.MustCompile(`"([A-Z]+ /(?:platform|internal)/[^"]+)"`)
+	for _, m := range route.FindAllStringSubmatch(string(src), -1) {
 		served[m[1]] = true
 	}
 	known := map[string]bool{}
-	for _, c := range Operations("") {
+	for _, c := range Operations() {
 		for _, a := range c.Areas {
 			for _, o := range a.Operations {
 				known[o.At] = true
+				if o.Reads != (!o.Tries && o.Undo == "") {
+					t.Errorf("%s: a change needs either tries or undo, and what only reads needs neither", o.Name)
+				}
 			}
 		}
 		for at, why := range c.LeftOut {
@@ -47,7 +45,7 @@ func TestAgentsReachEverything(t *testing.T) {
 			t.Errorf("a catalogue names %s, which is not served", at)
 		}
 	}
-	if len(served) < 30 {
-		t.Errorf("only %d calls and routes were looked at", len(served))
+	if len(served) < 4 {
+		t.Errorf("only %d routes were looked at", len(served))
 	}
 }

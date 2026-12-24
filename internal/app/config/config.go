@@ -25,10 +25,14 @@ type Config struct {
 	EdgeSecret    string
 	APIToken      string
 	RequireAuth   bool
-	RequireSignIn bool
-	AccessURL     string
-	AccessCache   time.Duration
 	DefaultTenant string
+
+	Issuer      string
+	ClientID    string
+	PublicURL   string
+	Owners      []string
+	Creators    []string
+	PolicyStore string
 
 	RelayInterval time.Duration
 
@@ -59,6 +63,11 @@ func (r *reader) text(name, def string) string {
 // core reads a setting core has too, empty when unset.
 func (r *reader) core(name string) string {
 	return r.text("ARGUS_"+name, "")
+}
+
+// words reads several values with commas or spaces between them.
+func (r *reader) words(name, def string) []string {
+	return strings.FieldsFunc(r.text(name, def), func(c rune) bool { return c == ',' || c == ' ' })
 }
 
 // flag reads a yes or no.
@@ -96,9 +105,13 @@ func Load() (Config, error) {
 		DatabaseURL: r.core("DATABASE_URL"), SearchURL: r.core("SEARCH_URL"),
 		LogLevel: r.text("ARGUS_LOG_LEVEL", "INFO"), Telemetry: r.text("ARGUS_TELEMETRY", "datadog"),
 		EdgeSecret: r.text("ARGUS_ORIGIN_SHARED_SECRET", ""), APIToken: r.text("ARGUS_API_TOKEN", ""),
-		RequireAuth: r.flag("ARGUS_REQUIRE_AUTH", true), RequireSignIn: r.flag("ARGUS_REQUIRE_SIGN_IN", false),
-		AccessURL:   strings.TrimRight(r.text("ARGUS_ACCESS_URL", ""), "/"),
-		AccessCache: r.seconds("ARGUS_ACCESS_CACHE_S", 5), DefaultTenant: r.text("ARGUS_DEFAULT_TENANT", "default"),
+		RequireAuth:   r.flag("ARGUS_REQUIRE_AUTH", true),
+		DefaultTenant: r.text("ARGUS_DEFAULT_TENANT", "default"),
+		Issuer:        r.text("ARGUS_ACCESS_ISSUER", ""), ClientID: r.text("ARGUS_ACCESS_CLIENT_ID", ""),
+		PublicURL:     r.text("ARGUS_ACCESS_PUBLIC_URL", ""),
+		Owners:        r.words("ARGUS_ACCESS_BOOTSTRAP_OWNERS", ""),
+		Creators:      r.words("ARGUS_ACCESS_WORKSPACE_CREATORS", "*"),
+		PolicyStore:   r.text("ARGUS_ACCESS_POLICY_STORE_ID", ""),
 		RelayInterval: r.seconds("ARGUS_RELAY_INTERVAL_S", 1),
 		JobsBatch:     int(r.number("ARGUS_JOBS_BATCH", 4)), JobsLease: r.seconds("ARGUS_JOBS_LEASE_S", 300),
 		JobsAttempts:  int(r.number("ARGUS_JOBS_MAX_ATTEMPTS", 5)),
@@ -116,7 +129,24 @@ func Load() (Config, error) {
 	if r.err == nil && strings.HasPrefix(c.DatabaseURL, "memory:") && !c.Local() {
 		r.err = errors.New("a database in memory ends with the process, so it needs ARGUS_ENV local or test")
 	}
+	if r.err == nil {
+		r.err = c.checkAccess()
+	}
 	return c, r.err
+}
+
+// StubIssuer as the issuer is a stand-in for Cognito in the process, for a laptop and for tests.
+const StubIssuer = "stub"
+
+// checkAccess refuses settings about people and rights that would be unsafe or cannot work.
+func (c Config) checkAccess() error {
+	switch {
+	case c.Issuer == StubIssuer && !c.Local():
+		return errors.New("the stub issuer signs in anyone: it runs only with ARGUS_ENV local or test")
+	case c.Issuer != "" && c.Issuer != StubIssuer && c.ClientID == "":
+		return errors.New("ARGUS_ACCESS_ISSUER also needs ARGUS_ACCESS_CLIENT_ID")
+	}
+	return nil
 }
 
 // Local tells whether this is a run on somebody's machine or in a test. The deployed environment is called dev, so
@@ -132,9 +162,6 @@ func (c Config) CheckAuth() error {
 	}
 	if !c.RequireAuth && !c.Local() {
 		return fmt.Errorf("auth may be off only when ARGUS_ENV is local or test, not %q", c.Env)
-	}
-	if c.RequireSignIn && c.AccessURL == "" {
-		return errors.New("ARGUS_REQUIRE_SIGN_IN is on but ARGUS_ACCESS_URL does not name who signs people in")
 	}
 	return nil
 }

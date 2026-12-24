@@ -44,8 +44,8 @@ locals {
     }
     "access-availability" = {
       name        = "Access answers"
-      description = "Share of calls to the access service that did not fail on our side."
-      service     = local.services.access
+      description = "Share of calls about people and rights that did not fail on our side."
+      service     = local.services.api
       target      = 99.5
       warning     = 99.8
       good = join("", [

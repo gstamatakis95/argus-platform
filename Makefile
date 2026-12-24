@@ -14,10 +14,7 @@ export KUBECONFIG := $(CURDIR)/.argus/kubeconfig
 
 # The checking tools, at the versions every machine uses. They go to .argus/bin, again whenever this file changes.
 TOOLS := .argus/bin/ready
-TOOL_MODULES := github.com/bufbuild/buf/cmd/buf@v1.76.0 \
-	google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12 \
-	connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.21.1 \
-	github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 \
+TOOL_MODULES := github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 \
 	gotest.tools/gotestsum@v1.13.0
 CORE := github.com/gstamatakis95/argus-core
 # Every file git knows, so that build output in edge/ is not read.
@@ -36,7 +33,7 @@ TEST_ENV := ARGUS_TEST_DATABASE_URL="$(TEST_PG)" ARGUS_TEST_OS_URL=opensearch+ht
 	ARGUS_TEST_S3_BUCKET=argus-test AWS_ENDPOINT_URL_S3=http://localhost:58333 AWS_REGION=us-east-1 \
 	AWS_ACCESS_KEY_ID=test-only AWS_SECRET_ACCESS_KEY=test-only
 
-.PHONY: help up down smoke logs images kind-load deploy services services-stop test race ui lint lint-go generated docs edge check full access access-e2e diagrams site site-serve site-dir
+.PHONY: help up down smoke logs images kind-load deploy services services-stop test race ui lint lint-go generated docs edge check full access-e2e diagrams site site-serve site-dir
 
 help: ## List the targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z][a-z0-9-]+:.*## / {printf "  \033[1m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -57,10 +54,10 @@ logs: ## Follow the logs of the app, relay, worker and edge (COMPONENT=app|relay
 	  kubectl --context kind-argus -n argus logs -f --all-containers --prefix -l app.kubernetes.io/component=$$COMPONENT --max-log-requests 10; \
 	else \
 	  kubectl --context kind-argus -n argus logs -f --all-containers --prefix --max-log-requests 20 \
-	    -l 'app.kubernetes.io/component in (app,relay,worker,edge,access)'; \
+	    -l 'app.kubernetes.io/component in (app,relay,worker,edge)'; \
 	fi
 
-images: ## Build argus/app, argus/edge and argus/access (deploy/images) from the repository root
+images: ## Build argus/app and argus/edge (deploy/images) from the repository root
 	$(LOCAL)/up.sh images
 
 kind-load: ## Load the built images and the pinned dependency images into the kind node
@@ -69,12 +66,7 @@ kind-load: ## Load the built images and the pinned dependency images into the ki
 deploy: ## helm upgrade --install into the existing kind cluster (no build), then wait
 	$(LOCAL)/up.sh deploy
 
-ACCESS_URL ?= http://localhost:8790
-
-access: ## The access service alone with the stub issuer on :8790 (in memory, or ARGUS_ACCESS_DATABASE_URL: a Postgres, plain role)
-	ARGUS_ENV=local ARGUS_ACCESS_DATABASE_URL=$${ARGUS_ACCESS_DATABASE_URL:-memory://} ARGUS_ACCESS_BOOTSTRAP_OWNERS=$${ARGUS_ACCESS_BOOTSTRAP_OWNERS:-owner@example.org} go run ./cmd/argus-access serve
-
-access-e2e: ## The access screens end to end in Chromium, on a server of their own (NODE_PATH reaches playwright)
+access-e2e: ## The sign-in end to end in Chromium, on a server of its own (NODE_PATH reaches playwright)
 	tools/access-e2e.sh
 
 services: ## Postgres, OpenSearch and S3 for the tests, in Docker on ports of their own
@@ -99,10 +91,7 @@ $(TOOLS): Makefile
 	for m in $(TOOL_MODULES); do GOBIN="$(CURDIR)/.argus/bin" go install "$$m"; done
 	touch $@
 
-generated: $(TOOLS) ## The code made from proto/, go.mod and the event schema are current
-	buf lint
-	now() { git status --porcelain -- gen; git diff -- gen; }; before="$$(now)"; buf generate; \
-	  [ "$$before" = "$$(now)" ] || { echo "gen/ was out of date. It is current now, commit it."; exit 1; }
+generated: ## go.mod and the event schema are current
 	go mod tidy -diff
 	go mod download $(CORE)
 	diff -u "$$(go list -m -f '{{.Dir}}' $(CORE))/contracts/source-event.schema.json" contracts/source-event.schema.json
@@ -131,7 +120,7 @@ check: generated lint-go docs edge ## The short check, a few minutes with Go, No
 
 full: check lint ## Everything, before a merge: check, then real services, the browsers and the stack on kind (needs Docker, psql, Playwright)
 	$(MAKE) race
-	ARGUS_ACCESS_DATABASE_URL="$(TEST_PG)" $(MAKE) access-e2e
+	$(MAKE) access-e2e
 	$(MAKE) ui
 	$(MAKE) services-stop
 	$(MAKE) up
@@ -151,7 +140,6 @@ lint: lint-go ## The Go code, the Helm chart, the shell scripts and the edge Wor
 	helm lint deploy/charts/argus -f deploy/charts/argus/values-local.yaml --set images.app.tag=lint
 	helm template argus deploy/charts/argus -f deploy/charts/argus/values-aws.yaml \
 	  --set images.app.repository=registry.invalid/argus-app --set images.app.tag=lint \
-	  --set images.access.repository=registry.invalid/argus-access --set images.access.tag=lint \
 	  --set uploadsBucket=lint-bucket --set awsRegion=eu-central-1 --set database.roles.host=db.invalid >/dev/null
 	for f in $(LOCAL)/*.sh deploy/aws/*.sh tools/*.sh; do bash -n "$$f" || exit 1; done
 	bash -n deploy/images/edge-entrypoint.sh && bash -n tests/telemetry/traffic.sh

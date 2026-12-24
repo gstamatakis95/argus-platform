@@ -24,7 +24,7 @@ then
   go build -o "$ARGUS_BIN" ./cmd/argus-platform || exit 1
 fi
 suites=("$@")
-[ ${#suites[@]} -eq 0 ] && suites=(alerts ask automations graph knowledge learning namespaces reasoner samples smoke standards suggestions team temporal tests timeline uploads)
+[ ${#suites[@]} -eq 0 ] && suites=(alerts ask automations graph knowledge learning methods namespaces people reasoner samples smoke standards suggestions team temporal tests timeline uploads)
 failed=0
 port=${UI_PORT:-8790}
 # Core's own retry would keep the first try's index prefix: turn it off and retry here once, on a prefix of its own.
