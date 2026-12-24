@@ -66,7 +66,7 @@ func wait(ctx context.Context, p *process, _ io.Writer) error {
 	defer cancel()
 	if err := until(ctx, "Postgres", func(ctx context.Context) error {
 		return database.Up(ctx, cfg.DatabaseURL, migrated)
-	}); err != nil || cfg.SearchURL == "" {
+	}); err != nil || !cfg.SearchOutside() {
 		return err
 	}
 	ix, err := opensearch.Open(ctx, cfg.SearchURL)

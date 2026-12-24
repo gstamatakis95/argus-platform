@@ -33,7 +33,7 @@ go run ./cmd/argus-platform demo --set telemetry=none --gold ../argus-core/bench
 | `cmd/argus-platform` | The program: `serve`, `worker`, `relay`, `migrate` and a few helpers |
 | `internal/app/cognito`, `internal/app/cedar` | Sign-in with Google, and who may do what ([guide](docs/access.md)) |
 | `internal/app/gate` | The check in front of every request |
-| `internal/app/opensearch` | Search |
+| `internal/app/opensearch` | Search on AWS: signs the requests of core's index |
 | `internal/app/objects`, `uploads`, `work` | Files, the upload API and the worker ([guide](docs/jobs.md)) |
 | `internal/app/datadog`, `metrics` | Telemetry ([guide](docs/observability.md)) |
 | `edge` | The Cloudflare Worker ([guide](edge/README.md)) |
