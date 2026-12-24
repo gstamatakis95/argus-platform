@@ -1,6 +1,6 @@
 # What Datadog shows
 
-The platform reports to Datadog by default. `telemetry: none` in [`argus.yaml`](configuration.md#the-file) turns it off. Core alone reports nothing unless you ask it to.
+The platform reports to Datadog by default. `telemetry: none` in [`argus.yaml`](configuration.md#the-file) turns it off. Everything about Datadog is in this repository. Core alone reports nothing unless you ask it to, and then to any service that takes [OpenTelemetry](https://github.com/gstamatakis95/argus-core/blob/main/docs/telemetry.md).
 
 <picture><source media="(max-width: 1199px)" srcset="diagrams/telemetry-phone.svg">
 <img src="diagrams/telemetry.svg" alt="Where the numbers in Datadog come from"></picture>
