@@ -92,6 +92,31 @@ locals {
       ]]
     },
     {
+      title = "The server they run on", color = "ours"
+      rows = [
+        [
+          { title = "Memory still free (share)", w = 4
+            q     = "min:system.mem.pct_usable{${local.e}} by {host}"
+            crit  = var.node_free_memory_critical
+          },
+          { title = "Stopped by the kernel for lack of memory", w = 4, display = "bars"
+            q     = "sum:oom_kill.oom_process.count{${local.e}} by {kube_container_name}.as_count()"
+          },
+          { title = "CPU not in use (%)", w = 4
+            q     = "avg:system.cpu.idle{${local.e}} by {host}"
+          },
+        ],
+        [
+          { title = "HTTP requests the kernel saw arrive", w = 6, display = "bars"
+            q     = "sum:universal.http.server.hits{${local.e}} by {service}.as_count()"
+          },
+          { title = "HTTP requests the kernel saw leave", w = 6, display = "bars"
+            q     = "sum:universal.http.client.hits{${local.e}} by {service}.as_count()"
+          },
+        ],
+      ]
+    },
+    {
       title = "Logs"
       rows = [
         [

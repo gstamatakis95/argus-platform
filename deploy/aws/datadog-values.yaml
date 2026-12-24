@@ -25,10 +25,40 @@ datadog:
     containerCollectAll: true
   # k3s ships CoreDNS without the optional files it looks for, and it warns about them every few seconds.
   containerExcludeLogs: "name:^coredns$"
+  # The processes on the node, without their arguments: a password could stand in one.
   processAgent:
-    enabled: false
+    enabled: true
+    processCollection: true
+    stripProcessArguments: true
+  # Read from the kernel by the container system-probe: who talks to whom, the HTTP requests of every program with or
+  # without a tracer, and what the kernel stops for lack of memory.
   networkMonitoring:
-    enabled: false
+    enabled: true
+  serviceMonitoring:
+    enabled: true
+  systemProbe:
+    enableOOMKill: true
+    enableTCPQueueLength: true
+  # Known vulnerabilities in the images that run here, read in place from the store of k3s (agents.volumes below), so
+  # the Agent does not need the right to mount.
+  sbom:
+    containerImage:
+      enabled: true
+      uncompressedLayersSupport: false
+      overlayFSDirectScan: true
+  # Security: the settings of Kubernetes, and what programs do. It reports and never stops a program. Both run in
+  # system-probe, so there is no third container. The benchmark of the host needs 160 MB more, so it is off.
+  securityAgent:
+    compliance:
+      enabled: true
+      runInSystemProbe: true
+      host_benchmarks:
+        enabled: false
+    runtime:
+      enabled: true
+      directSendFromSystemProbe: true
+      enforcement:
+        enabled: false
   operator:
     enabled: false
   # Lets a check's settings name a key of a Secret, ENC[k8s_secret@<namespace>/<name>/<key>], so no password is in the
@@ -46,11 +76,28 @@ clusterAgent:
     requests: { cpu: 50m, memory: 128Mi }
     limits: { memory: 384Mi }
 agents:
+  # The chart mounts only the usual place of containerd. k3s has its own.
+  volumes:
+    - name: k3s-containerd
+      hostPath:
+        path: /var/lib/rancher/k3s/agent/containerd
+  volumeMounts:
+    - name: k3s-containerd
+      mountPath: /host/var/lib/rancher/k3s/agent/containerd
+      readOnly: true
   containers:
     agent:
       resources:
         requests: { cpu: 50m, memory: 256Mi }
-        limits: { memory: 512Mi }
+        limits: { memory: 768Mi }      # reading the packages of an image takes more for a moment
+    systemProbe:
+      resources:
+        requests: { cpu: 50m, memory: 256Mi }
+        limits: { memory: 640Mi }
+    processAgent:
+      resources:
+        requests: { cpu: 20m, memory: 64Mi }
+        limits: { memory: 192Mi }
     traceAgent:
       resources:
         requests: { cpu: 20m, memory: 64Mi }

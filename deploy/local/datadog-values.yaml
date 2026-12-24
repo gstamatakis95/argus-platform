@@ -21,8 +21,12 @@ datadog:
   logs:
     enabled: true
     containerCollectAll: true
+  # The processes on the node, without their arguments, as in the cloud. What the cloud reads from the kernel (network,
+  # HTTP, security: deploy/aws/datadog-values.yaml) stays off: many laptops refuse the rights it needs.
   processAgent:
-    enabled: false
+    enabled: true
+    processCollection: true
+    stripProcessArguments: true
   networkMonitoring:
     enabled: false
   # The chart enables the Datadog Operator sub-chart by default (3.2xx), plain Agent DaemonSet is enough locally.

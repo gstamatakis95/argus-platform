@@ -431,3 +431,34 @@ func modelGatewayPhone(p *phone) {
 	p.Down("straight to the provider")
 	p.Box(draw.Store, "Their provider", "no Datadog in between")
 }
+
+// watched is what the Agent asks on the server, and the questions each answers.
+var watched = [][3]string{
+	{"Kubernetes", "asked for its state", "Which pods run, what changed, is it set up safely?"},
+	{"Images and processes", "read where they lie", "Any known vulnerability? What else runs here?"},
+	{"The kernel", "seen as it happens", "Who talks to whom, what answers HTTP, what is strange?"},
+}
+
+// kubernetes shows what the Datadog Agent looks at on the server.
+func kubernetes() *canvas {
+	c := draw.New(960, 310, "The Datadog Agent on the server asks three sources, and each answers other questions")
+	agent := c.Box(30, 103, 200, 90, draw.People, "The Agent", "watches, and changes nothing")
+	for i, w := range watched {
+		y := 30 + float64(i)*84
+		b := c.Box(310, y, 250, 68, draw.Store, w[0], w[1])
+		c.Arrow("", agent.Right(0), pt{X: 270, Y: 148}, pt{X: 270, Y: y + 34}, b.Left(0))
+		r := c.Box(630, y, 300, 68, draw.Agent, w[2])
+		c.Across("", b.Right(0), r.X)
+	}
+	return c
+}
+
+// kubernetesPhone is kubernetes for a phone.
+func kubernetesPhone(p *phone) {
+	p.Box(draw.People, "The Agent", "watches, and changes nothing")
+	p.Branch(func() {
+		for _, w := range watched {
+			p.Box(draw.Store, w[0], w[1], w[2])
+		}
+	})
+}

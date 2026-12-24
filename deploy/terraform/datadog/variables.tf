@@ -350,6 +350,12 @@ variable "container_restarts_critical" {
   default     = 3
 }
 
+variable "node_free_memory_critical" {
+  description = "Share of the server's memory still free below which it alerts (0 to 1)."
+  type        = number
+  default     = 0.1
+}
+
 variable "goroutines_critical" {
   description = "Goroutines in one process that alert (a leak)."
   type        = number
