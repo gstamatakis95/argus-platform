@@ -6,6 +6,7 @@
 #   deploy/aws/deploy.sh images    build the two service images and the chart, and push them to our registry
 #   deploy/aws/deploy.sh node      install them on the k3s node, through AWS Systems Manager
 #   deploy/aws/deploy.sh edge      deploy the edge Worker with its secrets and account ids
+#   deploy/aws/deploy.sh site      build the public site and publish it, only on request: a full deploy leaves it out
 #   deploy/aws/deploy.sh verify    a stranger is refused, a machine with a token gets an answer from the services
 #
 # Runs in the GitHub environment dev, after a person approved the run, or on the owner's machine through
@@ -247,6 +248,21 @@ expect() {
   die "$what: got HTTP $code, expected $want"
 }
 
+# The site has a workers.dev address of its own, next to the edge's.
+cmd_site() {
+  local host files
+  host="$(cf_out gateway_host)"
+  host="argus-docs.${host#*.}"
+  SITE_URL="https://$host" make -C "$REPO" site
+  files="$(make -s --no-print-directory -C "$REPO" site-dir)"
+  cd "$REPO/edge"
+  pnpm install --frozen-lockfile
+  WRANGLER_SEND_METRICS=false WRANGLER_HIDE_BANNER=true npx wrangler deploy --config "$REPO/deploy/site/wrangler.jsonc" \
+    --assets "$files" --message "argus $TAG"
+  expect "the site is up" 200 "https://$host/"
+  expect "the program of the live demo is there" 200 "https://$host/live/argus.wasm.gz"
+}
+
 cmd_verify() {
   local url path
   url="https://$(cf_out gateway_host)"
@@ -262,6 +278,6 @@ cmd_verify() {
 }
 
 case "${1:-}" in
-  outputs | secrets | images | node | edge | verify) "cmd_$1" ;;
-  *) sed -n '2,10p' "${BASH_SOURCE[0]}"; exit 2 ;;
+  outputs | secrets | images | node | edge | site | verify) "cmd_$1" ;;
+  *) sed -n '2,11p' "${BASH_SOURCE[0]}"; exit 2 ;;
 esac

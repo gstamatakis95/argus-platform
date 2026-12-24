@@ -13,7 +13,7 @@ You need Docker. You do not need a cloud account.
 
 ```sh
 make up      # everything on a local cluster, at http://localhost:8787
-make smoke   # checks it end to end
+make smoke   # checks it end to end, open http://localhost:8787/docs/ for the guides
 make down    # removes it, with its data
 ```
 
@@ -40,6 +40,7 @@ go run ./cmd/argus-platform demo --gold ../argus-core/benchmarks/gold     # http
 | `deploy/local`, `deploy/charts` | The local cluster and the Helm chart |
 | `deploy/aws` | Installs it in the cloud, run by the `deploy` workflow ([guide](docs/hosting.md#a-deploy)) |
 | `deploy/terraform` | Everything in the cloud ([guide](deploy/terraform/README.md)) |
+| `deploy/site` | Settings of the public site with the guides ([guide](docs/hosting.md#the-public-site)) |
 | `deploy/pages` | The page on GitHub Pages that forwards to the service ([guide](docs/hosting.md#the-github-pages-address)) |
 | `examples/temper` | A demo of an app that acts on what argus knows, with approvals kept in memory or on Temper ([guide](examples/temper/README.md)) |
 | `tests/telemetry`, `tests/ui` | Traffic for the dashboards, and browser tests of the access screens |
@@ -52,6 +53,7 @@ go run ./cmd/argus-platform demo --gold ../argus-core/benchmarks/gold     # http
 | `make full` | all of that, then real services, the browser suites and the whole stack. Run it before you merge |
 | `make race` | the Go code on Postgres, OpenSearch and S3, which Docker starts for you (`make services-stop` stops them) |
 | `make ui` | the workbench in a browser, on this program |
+| `make site` | builds the public site, `make site-serve` shows it |
 | `make diagrams` | redraws the diagrams, then checks the docs |
 
 The role `argus_app` is a plain one on purpose. An administrator would see through the wall between workspaces, and the tests would prove nothing.

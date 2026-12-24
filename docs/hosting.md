@@ -77,6 +77,18 @@ The management account runs nothing, so a mistake in the running system cannot r
 - Our machine accepts no connections from outside. It opens a tunnel to Cloudflare, and requests arrive through that.
 - The edge signs each request it passes on, and the program refuses any other.
 
+## The public site
+
+The guides of this repository and of argus-core are also a [website](https://github.com/gstamatakis95/argus-core/blob/main/site/README.md) with search, interactive examples and a demo that runs in the reader's browser. It is files only and never touches the service or its data.
+
+| Command | What it does |
+| --- | --- |
+| `make site` | Builds the whole site from this checkout and the argus-core pinned in `go.mod` |
+| `make site-serve` | Shows it on `http://localhost:4321` |
+| `deploy/aws/from-machine.sh deploy site` | Publishes it as the Worker `argus-docs`, at an address of its own that **anyone can open** |
+
+A full deploy leaves the site alone. In the workflow `deploy`, tick "Publish the public site" to include it. The menu of our guides is [site.json](site.json), so a new guide needs a line there.
+
 ## The GitHub Pages address
 
 `https://<owner>.github.io/<repository>/` is one static page that forwards to the edge, and links to a page of the app keep their path. The workflow [`pages`](../.github/workflows/pages.yml) publishes it as the last step of a deploy, and only after the edge has answered. The page itself is in [deploy/pages](../deploy/pages/redirect.html).

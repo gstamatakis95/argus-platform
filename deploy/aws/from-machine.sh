@@ -6,7 +6,7 @@
 #   deploy/aws/from-machine.sh plan <aws|cloudflare|datadog>    plan, save it, and list what would change
 #   deploy/aws/from-machine.sh apply <aws|cloudflare|datadog>   apply exactly the saved plan (it may not delete anything
 #                                                               unless TF_ALLOW_DESTROY=1)
-#   deploy/aws/from-machine.sh deploy [step...]                 the steps of deploy.sh (default: all, in order).
+#   deploy/aws/from-machine.sh deploy [step...]                 the steps of deploy.sh (default: all but site).
 #                                                               outputs always runs first, the others read its files
 #
 # Needs terraform, the AWS CLI, docker, jq, go, node, pnpm and a signed-in `op`. AWS credentials come from AWS_PROFILE,

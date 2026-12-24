@@ -15,11 +15,13 @@ import (
 	"strings"
 	"time"
 
+	coredocs "github.com/gstamatakis95/argus-core/docs"
 	"github.com/gstamatakis95/argus-core/ports/jobs"
 	"github.com/gstamatakis95/argus-core/ports/scope"
 	"github.com/gstamatakis95/argus-core/ports/telemetry"
 	"github.com/gstamatakis95/argus-core/server"
 
+	"github.com/gstamatakis95/argus-platform/docs"
 	"github.com/gstamatakis95/argus-platform/internal/app/config"
 	"github.com/gstamatakis95/argus-platform/internal/app/datadog"
 	"github.com/gstamatakis95/argus-platform/internal/app/gate"
@@ -52,7 +54,9 @@ func flags(name string, args []string, add func(*flag.FlagSet)) error {
 // files stay on the disk of the process that took them.
 func open(ctx context.Context, cfg config.Config) (*app, error) {
 	a := &app{}
-	o := server.Options{DatabaseURL: cfg.DatabaseURL, Version: version, AccessLog: true}
+	o := server.Options{DatabaseURL: cfg.DatabaseURL, Version: version, AccessLog: true, Guides: []server.Guides{
+		{Repository: "argus-core", Files: coredocs.Files},
+		{Folder: "platform", Repository: "argus-platform", Files: docs.Files}}}
 	if cfg.SearchURL != "" {
 		ix, err := opensearch.Open(ctx, cfg.SearchURL)
 		if err != nil {
