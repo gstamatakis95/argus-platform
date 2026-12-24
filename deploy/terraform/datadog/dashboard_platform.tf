@@ -36,16 +36,32 @@ locals {
     },
     {
       title = "Tools for agents (MCP)", color = "outside"
-      rows = [[
-        {
-          title = "Tool calls by tool", w = 6, display = "bars"
-          q     = "sum:argus.mcp.calls{${local.e}} by {tool}.as_count()"
-        },
-        {
-          title = "Tool calls by result", w = 6, display = "bars"
-          q     = "sum:argus.mcp.calls{${local.e}} by {outcome}.as_count()"
-        },
-      ]]
+      rows = [
+        [
+          {
+            title = "Calls by tool", w = 4, display = "bars"
+            q     = "sum:argus.mcp.calls{${local.e}} by {tool}.as_count()"
+          },
+          {
+            title = "Calls by result", w = 4, display = "bars"
+            q     = "sum:argus.mcp.calls{${local.e}} by {outcome}.as_count()"
+          },
+          {
+            title = "Calls by agent", w = 4, display = "bars"
+            q     = "sum:argus.mcp.calls{${local.e}} by {agent}.as_count()"
+          },
+        ],
+        [
+          {
+            title = "Operations agents run most", w = 6, kind = "toplist"
+            q     = "sum:argus.mcp.calls{${local.e}} by {operation}.as_count()"
+          },
+          {
+            title = "Time of a call by tool, slowest 5% (s)", w = 6
+            q     = "p95:argus.mcp.latency{${local.e}} by {tool}"
+          },
+        ],
+      ]
     },
     {
       title = "Uploads (S3)", color = "kept"

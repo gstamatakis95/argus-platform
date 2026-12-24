@@ -40,6 +40,7 @@ variable "distributions_never_sent" {
   default = [
     "argus.llm.latency", "argus.jobs.duration", "argus.rpc.latency", "argus.relay.batch.duration",
     "argus.access.decision.latency", "argus.search.rerank.latency", "argus.rules.action.latency",
+    "argus.mcp.latency",
   ]
 }
 
@@ -53,6 +54,7 @@ locals {
     "argus.search.results"          = ["mode"]
     "argus.search.rerank.latency"   = ["reranker", "outcome"]
     "argus.rules.action.latency"    = ["action", "outcome"]
+    "argus.mcp.latency"             = ["tool", "operation", "outcome", "agent"]
     "argus.ask.latency"             = ["outcome"]
     "argus.relay.batch.duration"    = []
     "argus.jobs.duration"           = ["kind"]

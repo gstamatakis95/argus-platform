@@ -214,7 +214,7 @@ locals {
       message         = <<-EOT
         {{#is_alert}}{{value}} MCP tool calls failed in 15 minutes.{{/is_alert}}
         {{#is_recovery}}Tool calls succeed again.{{/is_recovery}}
-        "Argus · Platform" shows which tool.
+        "Argus · Platform" shows which tool, which operation and which agent.
       EOT
       on_missing_data = "resolve"
     }
