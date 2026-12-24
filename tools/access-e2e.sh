@@ -12,8 +12,12 @@ ARGUS_TELEMETRY=none ARGUS_ACCESS_ADDR=":$port" ARGUS_ACCESS_DATABASE_URL="${ARG
   "$work/argus-access" > "$work/access.log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
-for _ in $(seq 60); do
+for _ in $(seq 60)
+do
   curl -fs -o /dev/null "http://localhost:$port/healthz" && break
   sleep 1
 done
-ACCESS_URL="http://localhost:$port" node tests/ui/access.mjs || { tail -n 30 "$work/access.log"; exit 1; }
+ACCESS_URL="http://localhost:$port" node tests/ui/access.mjs || {
+  tail -n 30 "$work/access.log"
+  exit 1
+}

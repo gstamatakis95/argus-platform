@@ -9,7 +9,7 @@
 // is routed by tenant, it carries f_tenant and f_namespace, and every read, count and delete filters on both. The
 // scope comes from the caller's context in core, never from a request body.
 //
-// The URL is opensearch+http://host:9200 or opensearch+https://user:password@host; ?aws=<region> signs requests with
+// The URL is opensearch+http://host:9200 or opensearch+https://user:password@host, ?aws=<region> signs requests with
 // the process's IAM role (Amazon OpenSearch Service), ?prefix= names the indexes (argus).
 package opensearch
 

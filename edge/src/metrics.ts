@@ -17,7 +17,10 @@ interface Series {
 	metric: string
 	type: 1 | 3
 	interval?: number
-	points: { timestamp: number, value: number }[]
+	points: {
+		timestamp: number
+		value: number
+	}[]
 	tags: string[]
 }
 

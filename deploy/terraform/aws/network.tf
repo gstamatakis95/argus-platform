@@ -81,17 +81,22 @@ resource "aws_route_table_association" "private" {
 
 resource "aws_security_group" "node" {
   name        = "${local.name}-node"
-  description = "k3s node: no inbound rules; outbound only (Tunnel, AWS APIs, packages)."
+  description = "k3s node: no inbound rules, outbound only (Tunnel, AWS APIs, packages)."
   vpc_id      = aws_vpc.main.id
 
   tags = { Name = "${local.name}-node" }
+
+  # AWS replaces a security group to change its description, so a group that exists keeps the text it was made with.
+  lifecycle {
+    ignore_changes = [description]
+  }
 }
 
 # Outbound: HTTPS (AWS APIs, Cloudflare, Datadog, package mirrors), QUIC to Cloudflare's edge (UDP 7844, which
 # Workers VPC requires), DNS and NTP through the VPC resolver, and the data tier.
 resource "aws_vpc_security_group_egress_rule" "node_all" {
   security_group_id = aws_security_group.node.id
-  description       = "All outbound; the node has no inbound rule."
+  description       = "All outbound, the node has no inbound rule."
   ip_protocol       = "-1"
   cidr_ipv4         = "0.0.0.0/0"
 }

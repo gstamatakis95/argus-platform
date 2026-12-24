@@ -6,7 +6,13 @@ import { fakeOrigin } from "./helpers.ts"
 
 const log = createLogger()
 const env = { EDGE_ENV: "dev", DD_API_KEY: "test-only" } as Env
-let bodies: { series: { metric: string, points: { value: number }[], tags: string[] }[] }[] = []
+let bodies: {
+	series: {
+		metric: string
+		points: { value: number }[]
+		tags: string[]
+	}[]
+}[] = []
 let urls: string[] = []
 
 beforeEach(() => {

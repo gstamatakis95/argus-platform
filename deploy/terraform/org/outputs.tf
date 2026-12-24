@@ -21,6 +21,6 @@ output "trail_bucket" {
 }
 
 output "sso_start_url_hint" {
-  description = "Identity store id; the start URL is https://<this or its alias>.awsapps.com/start."
+  description = "Identity store id, the start URL is https://<this or its alias>.awsapps.com/start."
   value       = local.identity_store_id
 }

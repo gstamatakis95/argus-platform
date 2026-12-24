@@ -54,7 +54,7 @@ spec:
               value: {{ . | quote }}
             {{- end }}
             {{- if .Values.local.enabled }}
-            {{- /* The app role (row-level security applies), as for the app; see argus.dbRoles. */}}
+            {{- /* The app role (row-level security applies), as for the app, see argus.dbRoles. */}}
             {{- include "argus.secretEnv" (dict "ctx" . "key" "POSTGRES_APP_PASSWORD") | nindent 12 }}
             - name: ARGUS_ACCESS_DATABASE_URL
               value: "postgresql://{{ .Values.local.postgres.appUser }}:$(POSTGRES_APP_PASSWORD)@{{ .Release.Name }}-postgres:5432/{{ .Values.local.postgres.database }}"

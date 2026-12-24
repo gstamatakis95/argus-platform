@@ -1,19 +1,19 @@
 // The signed-in person's invites: accept to join, reject to decline. Nothing is e-mailed. This is where invites land.
-import { html, useState, useAsync, Avatar, Time, Loading, Failure, Empty, Icon, act, abs, plural } from "./components.js";
-import { call, stateName } from "./api.js";
-import { go } from "./main.js";
+import { html, useState, useAsync, Avatar, Time, Loading, Failure, Empty, Icon, act, abs, plural } from "./components.js"
+import { call, stateName } from "./api.js"
+import { go } from "./main.js"
 
 function InviteCard({ inv, onDone }) {
-  const [busy, setBusy] = useState(null);
-  const [asking, setAsking] = useState(false);
-  const pending = inv.state === "INVITE_STATE_PENDING";
+  const [busy, setBusy] = useState(null)
+  const [asking, setAsking] = useState(false)
+  const pending = inv.state === "INVITE_STATE_PENDING"
   const decide = async (method, label) => {
-    setBusy(method);
-    const r = await act(() => call(method, { tenant: inv.tenant, id: inv.id }), label);
-    setBusy(null);
-    if (r) onDone(method, inv);
-  };
-  const days = inv.expiresAt ? Math.ceil((new Date(inv.expiresAt) - Date.now()) / 86400000) : null;
+    setBusy(method)
+    const r = await act(() => call(method, { tenant: inv.tenant, id: inv.id }), label)
+    setBusy(null)
+    if (r) onDone(method, inv)
+  }
+  const days = inv.expiresAt ? Math.ceil((new Date(inv.expiresAt) - Date.now()) / 86400000) : null
   return html`<article class=${"invite-card" + (pending ? "" : " decided")} data-testid="invite-card" data-workspace=${inv.workspaceName} data-state=${stateName(inv.state)}>
     <div class="ic-top">
       <span class="ws-mark lg">${(inv.workspaceName || inv.tenant || "?")[0]}</span>
@@ -34,23 +34,23 @@ function InviteCard({ inv, onDone }) {
         : html`<button class="btn" data-testid="reject-invite" disabled=${!!busy} onClick=${() => setAsking(true)}>Reject</button>
           <button class="btn primary" data-testid="accept-invite" disabled=${!!busy} onClick=${() => decide("AcceptInvite", "Welcome to " + (inv.workspaceName || inv.tenant))}>${busy === "AcceptInvite" ? "Joining…" : "Accept and join"}</button>`) : null}
     </div>
-  </article>`;
+  </article>`
 }
 
 export function InboxView({ me, refreshMe }) {
-  const [showDecided, setShowDecided] = useState(false);
-  const q = useAsync(() => call("ListMyInvites", showDecided ? { includeDecided: true } : {}), [showDecided]);
-  const invites = q.data?.invites || [];
-  const pending = invites.filter(i => i.state === "INVITE_STATE_PENDING");
+  const [showDecided, setShowDecided] = useState(false)
+  const q = useAsync(() => call("ListMyInvites", showDecided ? { includeDecided: true } : {}), [showDecided])
+  const invites = q.data?.invites || []
+  const pending = invites.filter(i => i.state === "INVITE_STATE_PENDING")
   const onDone = async (method, inv) => {
-    q.reload();
-    const m = await refreshMe();
-    if (method === "AcceptInvite" && m?.workspaces?.some(w => w.id === inv.tenant)) go("#/w/" + encodeURIComponent(inv.tenant) + "/members");
-  };
-  const none = !q.loading && !q.error && invites.length === 0;
+    q.reload()
+    const m = await refreshMe()
+    if (method === "AcceptInvite" && m?.workspaces?.some(w => w.id === inv.tenant)) go("#/w/" + encodeURIComponent(inv.tenant) + "/members")
+  }
+  const none = !q.loading && !q.error && invites.length === 0
   return html`<div class="page" data-testid="inbox">
     <div class="page-head"><div class="grow"><h1>Invites</h1>
-      <p class="lede">Workspaces that want you in. They are addressed to <b>${me.user?.email}</b>; accept one to join with the role it offers.</p></div>
+      <p class="lede">Workspaces that want you in. They are addressed to <b>${me.user?.email}</b>. Accept one to join with the role it offers.</p></div>
       <label class="toggle small"><input type="checkbox" checked=${showDecided} onChange=${e => setShowDecided(e.currentTarget.checked)}/> Show past invites</label>
     </div>
     ${q.loading ? html`<${Loading}/>` : q.error ? html`<${Failure} error=${q.error} retry=${q.reload}/>` : null}
@@ -62,5 +62,5 @@ export function InboxView({ me, refreshMe }) {
         <p class="dim">Ask a colleague to invite <b>${me.user?.email}</b>, and the invite shows up right here, or start your own workspace and invite your team.</p>
         ${me.canCreateWorkspace !== false ? html`<button class="btn primary" data-testid="first-run-create" onClick=${() => go("#/new")}>${Icon.plus} Create a workspace</button>` : null}
       </div>` : none ? html`<${Empty} title="No invites waiting" icon=${Icon.inbox} testid="inbox-empty">When someone invites <b>${me.user?.email}</b> to a workspace, it shows up here. Nothing is sent by e-mail.</${Empty}>` : null}
-  </div>`;
+  </div>`
 }

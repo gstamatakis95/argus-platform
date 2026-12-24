@@ -1,40 +1,43 @@
 // The "Invite people" panel: Google account addresses, a workspace role, teams and optional namespace roles.
-import { html, useState, Drawer, RoleSelect, Icon, toast, explain, EMAIL_RE, splitEmails, plural } from "./components.js";
-import { call } from "./api.js";
+import { html, useState, Drawer, RoleSelect, Icon, toast, explain, EMAIL_RE, splitEmails, plural } from "./components.js"
+import { call } from "./api.js"
 
 export function InvitePanel({ tenant, ws, onClose, onSent, members = [] }) {
-  const roles = ws.roles || [];
-  const [text, setText] = useState("");
-  const [role, setRole] = useState("viewer");
-  const [teamIds, setTeamIds] = useState([]);
-  const [grants, setGrants] = useState([]);
-  const [message, setMessage] = useState("");
-  const [days, setDays] = useState(14);
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState(null);
-  const emails = splitEmails(text);
-  const bad = emails.filter(e => !EMAIL_RE.test(e));
-  const already = emails.filter(e => members.some(m => m.user?.email?.toLowerCase() === e));
-  const good = emails.filter(e => EMAIL_RE.test(e) && !already.includes(e));
-  const namespaces = ws.namespaces || [];
-  const toggleTeam = id => setTeamIds(t => t.includes(id) ? t.filter(x => x !== id) : [...t, id]);
+  const roles = ws.roles || []
+  const [text, setText] = useState("")
+  const [role, setRole] = useState("viewer")
+  const [teamIds, setTeamIds] = useState([])
+  const [grants, setGrants] = useState([])
+  const [message, setMessage] = useState("")
+  const [days, setDays] = useState(14)
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState(null)
+  const emails = splitEmails(text)
+  const bad = emails.filter(e => !EMAIL_RE.test(e))
+  const already = emails.filter(e => members.some(m => m.user?.email?.toLowerCase() === e))
+  const good = emails.filter(e => EMAIL_RE.test(e) && !already.includes(e))
+  const namespaces = ws.namespaces || []
+  const toggleTeam = id => setTeamIds(t => t.includes(id) ? t.filter(x => x !== id) : [...t, id])
 
   const send = async e => {
-    e.preventDefault();
-    if (!good.length) return;
-    setBusy(true);
-    const out = { ok: [], failed: [] };
+    e.preventDefault()
+    if (!good.length) return
+    setBusy(true)
+    const out = { ok: [], failed: [] }
     for (const email of good) {
       try {
-        await call("CreateInvite", { tenant, email, role, teamIds, grants: grants.filter(g => g.namespace && g.role), message: message.trim(), expiresInDays: Number(days) }, tenant);
-        out.ok.push(email);
-      } catch (err) { out.failed.push([email, explain(err)]); }
+        await call("CreateInvite", { tenant, email, role, teamIds, grants: grants.filter(g => g.namespace && g.role), message: message.trim(), expiresInDays: Number(days) }, tenant)
+        out.ok.push(email)
+      } catch (err) { out.failed.push([email, explain(err)]) }
     }
-    setBusy(false);
-    setResult(out);
-    if (out.ok.length) { toast(plural(out.ok.length, "invite") + " ready. They'll see it after signing in."); onSent?.(); }
-    if (!out.failed.length) onClose();
-  };
+    setBusy(false)
+    setResult(out)
+    if (out.ok.length) {
+      toast(plural(out.ok.length, "invite") + " ready. They'll see it after signing in.")
+      onSent?.()
+    }
+    if (!out.failed.length) onClose()
+  }
 
   return html`<${Drawer} title="Invite people" sub="No e-mail is sent: each person sees the invite under Invites after signing in with Google." onClose=${onClose} testid="invite-panel">
     <form class="stack form" onSubmit=${send} id="invite-form">
@@ -64,5 +67,5 @@ export function InvitePanel({ tenant, ws, onClose, onSent, members = [] }) {
       <div class="row sticky-foot"><button class="btn primary" type="submit" data-testid="invite-send" disabled=${busy || !good.length}>${Icon.send} ${good.length > 1 ? `Invite ${good.length} people` : "Send invite"}</button>
         <button type="button" class="btn quiet" onClick=${onClose}>Cancel</button></div>
     </form>
-  </${Drawer}>`;
+  </${Drawer}>`
 }

@@ -19,9 +19,16 @@
 # shellcheck source=deploy/local/lib.sh source-path=SCRIPTDIR
 . "$(dirname "$0")/lib.sh"
 
-pass() { printf '  \033[1;32mok\033[0m  %s\n' "$*"; }
-fail() { printf '  \033[1;31mFAIL\033[0m %s\n' "$*"; exit 1; }
-http() { curl -sS --noproxy '*' --max-time 30 "$@"; }
+pass() {
+  printf '  \033[1;32mok\033[0m  %s\n' "$*"
+}
+fail() {
+  printf '  \033[1;31mFAIL\033[0m %s\n' "$*"
+  exit 1
+}
+http() {
+  curl -sS --noproxy '*' --max-time 30 "$@"
+}
 
 log "smoke test against $EDGE_URL (namespace $NAMESPACE)"
 token="$(secret_value EDGE_API_TOKEN)"
@@ -38,15 +45,20 @@ pass "GET /health (edge -> app): $(head -c 300 /tmp/argus-smoke-health.json)"
 
 # 3. the workbench UI
 html="$(http "$EDGE_URL/")" || fail "GET / failed"
-if grep -qi '<html' <<<"$html" && ! grep -q 'Workbench UI not synced' <<<"$html"; then
+if grep -qi '<html' <<<"$html" && ! grep -q 'Workbench UI not synced' <<<"$html"
+then
   pass "GET / (workbench HTML, $(printf '%s' "$html" | wc -c | tr -d ' ') bytes: $(printf '%s' "$html" | grep -o '<title>[^<]*</title>' | head -1))"
 else
   fail "GET / did not return the workbench HTML"
 fi
 
-for guide in how-it-works.md platform/hosting.md; do
+for guide in how-it-works.md platform/hosting.md
+do
   code="$(http -o /tmp/argus-smoke-guide.json -w '%{http_code}' "$EDGE_URL/docs/$guide")" || fail "GET /docs/$guide failed"
-  if [ "$code" != 200 ] || ! grep -q '<h1' /tmp/argus-smoke-guide.json; then fail "GET /docs/$guide: HTTP $code"; fi
+  if [ "$code" != 200 ] || ! grep -q '<h1' /tmp/argus-smoke-guide.json
+  then
+    fail "GET /docs/$guide: HTTP $code"
+  fi
 done
 pass "GET /docs/ (the guides of argus-core and of the platform, edge -> app)"
 
@@ -70,16 +82,23 @@ pass "POST /documents without the token is refused (401)"
 
 # 6. the relay carried it into OpenSearch (asked directly, so no search-time refresh by the API is involved)
 found=""
-for _ in $(seq 1 30); do
+for _ in $(seq 1 30)
+do
   n="$(kc exec statefulset/"$RELEASE"-opensearch -- curl -s "http://127.0.0.1:9200/argus-*/_search?q=$word&size=0" \
-       | python3 -c 'import json, sys; print(json.load(sys.stdin)["hits"]["total"]["value"])' 2>/dev/null || true)"
-  if [ "${n:-0}" -gt 0 ]; then found="$n"; break; fi
+       | python3 -c 'import json, sys
+print(json.load(sys.stdin)["hits"]["total"]["value"])' 2>/dev/null || true)"
+  if [ "${n:-0}" -gt 0 ]
+  then
+    found="$n"
+    break
+  fi
   sleep 1
 done
 [ -n "$found" ] || fail "OpenSearch has no document with '$word' after 30 s (relay not following the outbox?)"
 pass "OpenSearch holds $found search documents with '$word' (written by the relay)"
 relay_line=""
-for _ in $(seq 1 10); do
+for _ in $(seq 1 10)
+do
   relay_line="$(kc logs deployment/"$RELEASE"-relay -c relay --since-time "$t0" 2>/dev/null | grep -E '"(msg|message)":"relay applied"' | tail -1 || true)"
   [ -n "$relay_line" ] && break
   sleep 1
@@ -93,9 +112,10 @@ code="$(http -o /tmp/argus-smoke-search.json -w '%{http_code}' -H "authorization
 [ "$code" = 200 ] || fail "GET /search: HTTP $code $(head -c 300 /tmp/argus-smoke-search.json)"
 grep -q "$word" /tmp/argus-smoke-search.json || fail "GET /search did not find '$word': $(head -c 500 /tmp/argus-smoke-search.json)"
 engine="$(http -H "authorization: Bearer $token" "$EDGE_URL/search/status" \
-          | python3 -c 'import json, sys; print(json.load(sys.stdin).get("engine", ""))' 2>/dev/null || true)"
+          | python3 -c 'import json, sys
+print(json.load(sys.stdin).get("engine", ""))' 2>/dev/null || true)"
 [ "$engine" = opensearch ] || fail "search engine is '$engine', not opensearch"
-pass "GET /search?q=$word (edge -> app -> OpenSearch) found it; engine: $engine"
+pass "GET /search?q=$word (edge -> app -> OpenSearch) found it, engine: $engine"
 
 # 8. what the app depends on, tried from its own pod
 checked="$(kc exec deployment/"$RELEASE"-app -c app -- argus-platform check 2>/dev/null)" || fail "argus-platform check failed: \
@@ -109,11 +129,14 @@ code="$(printf '# %s\n\nAcme Corp uses the Summit plan.\n' "$word" | http -o /tm
   -X POST "$EDGE_URL/ui/uploads?name=$word.md" -H "authorization: Bearer $token" \
   -H 'content-type: application/octet-stream' --data-binary @-)" || fail "POST /ui/uploads failed"
 [ "$code" = 202 ] || fail "POST /ui/uploads: HTTP $code $(cat /tmp/argus-smoke-upload.json)"
-upload="$(python3 -c 'import json; print(json.load(open("/tmp/argus-smoke-upload.json"))["id"])')"
+upload="$(python3 -c 'import json
+print(json.load(open("/tmp/argus-smoke-upload.json"))["id"])')"
 state=""
-for _ in $(seq 1 60); do
+for _ in $(seq 1 60)
+do
   state="$(http -H "authorization: Bearer $token" "$EDGE_URL/ui/uploads/$upload" \
-           | python3 -c 'import json, sys; print(json.load(sys.stdin).get("status", ""))' 2>/dev/null || true)"
+           | python3 -c 'import json, sys
+print(json.load(sys.stdin).get("status", ""))' 2>/dev/null || true)"
   case "$state" in done | failed) break ;; esac
   sleep 1
 done

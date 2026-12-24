@@ -1,5 +1,5 @@
 # Copy to terraform.tfvars (git-ignored). CI sets account_id from the repository variable CLOUDFLARE_ACCOUNT_ID and
-# datadog_api_key from the environment secret DD_API_KEY (TF_VAR_*); neither belongs in this file.
+# datadog_api_key from the environment secret DD_API_KEY (TF_VAR_*), neither belongs in this file.
 env               = "dev"
 # zone_id           = null
 # workers_subdomain = "your-subdomain"   (default: tools/tf.sh asks Cloudflare)

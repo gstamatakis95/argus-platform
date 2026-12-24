@@ -15,6 +15,7 @@
 		]
 	},
 	"formatter": { "indentStyle": "tab", "lineWidth": 120 },
+	"javascript": { "formatter": { "semicolons": "asNeeded" } },
 	"linter": {
 		"enabled": true,
 		"rules": {

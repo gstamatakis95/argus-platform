@@ -1,7 +1,7 @@
 /**
  * Argus edge Worker (edge/README.md).
  *
- * Environments (always pass --env; Wrangler does not inherit bindings or vars into named environments):
+ * Environments (always pass --env, since Wrangler does not inherit bindings or vars into named environments):
  *   local  `wrangler dev --env local --local`: no Cloudflare account. The origin is argus-platform on
  *          127.0.0.1:8000, the stream is the mock (`pnpm mock-stream`, 127.0.0.1:8099). The tap files each
  *          debounced change as a job on the origin (POST /internal/jobs): the queue is the origin's Postgres
@@ -9,10 +9,10 @@
  *   dev    the cloud demo on workers.dev (`argus-edge-dev`). No account id is committed: Wrangler reads
  *          CLOUDFLARE_ACCOUNT_ID from the environment.
  *
- * Secrets (never in this file; `wrangler secret put` per environment, or .dev.vars locally):
+ * Secrets (never in this file, use `wrangler secret put` per environment, or .dev.vars locally):
  *   EDGE_API_TOKEN        bearer token for write routes and /mcp (unset in env local: auth off)
- *   ORIGIN_SHARED_SECRET  sent to the origin as `x-argus-edge-auth`; also guards /internal/*
- *   DD_API_KEY            the Worker's own metrics go to Datadog with it (src/metrics.ts; unset: none are sent)
+ *   ORIGIN_SHARED_SECRET  sent to the origin as `x-argus-edge-auth`, also guards /internal/*
+ *   DD_API_KEY            the Worker's own metrics go to Datadog with it (src/metrics.ts, unset: none are sent)
  *   WIKI_CONTACT          appended to WIKI_USER_AGENT (Wikimedia User-Agent policy), only for the tap, off in dev
  *
  * Nothing here creates resources. The R2 bucket and (later) the Workers VPC service are created by
@@ -48,7 +48,7 @@
 			"vars": {
 				"EDGE_ENV": "local",
 				"ORIGIN_URL": "http://127.0.0.1:8000",
-				// The access service (argus-access): `make access` runs it on 8790; in kind the chart sets the Service.
+				// The access service (argus-access): `make access` runs it on 8790, and in kind the chart sets the Service.
 				"ACCESS_URL": "http://127.0.0.1:8790",
 				// Override with --var WIKI_STREAM_URL:https://stream.wikimedia.org/v2/stream/recentchange to read the
 				// real stream from a laptop.

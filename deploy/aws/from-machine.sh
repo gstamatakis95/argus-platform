@@ -19,8 +19,14 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 VAULT="${ARGUS_OP_VAULT:-argus}"
 
-die() { printf 'xx %s\n' "$*" >&2; exit 1; }
-usage() { sed -n '2,15p' "${BASH_SOURCE[0]}"; exit 2; }
+die() {
+  printf 'xx %s\n' "$*" >&2
+  exit 1
+}
+usage() {
+  sed -n '2,15p' "${BASH_SOURCE[0]}"
+  exit 2
+}
 
 # credential <item> [field]: one value from 1Password.
 credential() {
@@ -45,7 +51,10 @@ setup() {
   export ARGUS_OWNER_DEPLOY=dev
 }
 
-datadog_key() { DD_API_KEY="$(credential datadog/api-key)"; export DD_API_KEY; }
+datadog_key() {
+  DD_API_KEY="$(credential datadog/api-key)"
+  export DD_API_KEY
+}
 cloudflare_token() {
   CLOUDFLARE_API_TOKEN="$(credential cloudflare/terraform-edit-token)"
   export CLOUDFLARE_API_TOKEN
@@ -58,7 +67,9 @@ cloudflare_token() {
 stack_credentials() {
   case "$1" in
     aws) ;;
-    cloudflare) datadog_key; cloudflare_token ;;
+    cloudflare)
+      datadog_key
+      cloudflare_token ;;
     datadog)
       datadog_key
       DD_APP_KEY="$(credential datadog/app-key-terraform)"
@@ -93,6 +104,9 @@ case "${1:-}" in
     cloudflare_token
     [[ $# -gt 0 ]] || set -- outputs secrets images node edge verify
     [[ "$1" == outputs ]] || set -- outputs "$@"
-    for step in "$@"; do "$HERE/deploy.sh" "$step"; done ;;
+    for step in "$@"
+    do
+      "$HERE/deploy.sh" "$step"
+    done ;;
   *) usage ;;
 esac

@@ -16,7 +16,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-if (( $# > 0 )); then
+if (( $# > 0 ))
+then
   dirs=("$@")
 else
   dirs=("${ROOT}/.github/workflows")
@@ -24,9 +25,15 @@ else
 fi
 
 files=()
-while IFS= read -r -d '' f; do files+=("${f}"); done \
+while IFS= read -r -d '' f
+do
+  files+=("${f}")
+done \
   < <(find "${dirs[@]}" -type f \( -name '*.yml' -o -name '*.yaml' \) -print0 | sort -z)
-(( ${#files[@]} > 0 )) || { echo "check-action-pins: no workflow files under ${dirs[*]}" >&2; exit 1; }
+(( ${#files[@]} > 0 )) || {
+  echo "check-action-pins: no workflow files under ${dirs[*]}" >&2
+  exit 1
+}
 
 sha_re='^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(/[^@[:space:]]+)?@[0-9a-f]{40}$'
 docker_re='^docker://[^@[:space:]]+@sha256:[0-9a-f]{64}$'
@@ -34,9 +41,11 @@ comment_re='#[[:space:]]*v?[0-9]+(\.[0-9]+)*'
 
 checked=0
 bad=0
-for f in "${files[@]}"; do
+for f in "${files[@]}"
+do
   n=0
-  while IFS= read -r line || [[ -n "${line}" ]]; do
+  while IFS= read -r line || [[ -n "${line}" ]]
+  do
     n=$(( n + 1 ))
     [[ "${line}" =~ ^[[:space:]]*(-[[:space:]]+)?uses:[[:space:]]*(.*)$ ]] || continue
     rest="${BASH_REMATCH[2]}"
@@ -46,11 +55,14 @@ for f in "${files[@]}"; do
     ref="${ref%[\"\']}"
     checked=$(( checked + 1 ))
     where="${f#"${ROOT}/"}:${n}"
-    if [[ "${ref}" == ./* ]]; then
+    if [[ "${ref}" == ./* ]]
+    then
       continue
-    elif [[ "${ref}" =~ ${docker_re} ]]; then
+    elif [[ "${ref}" =~ ${docker_re} ]]
+    then
       continue
-    elif [[ "${ref}" =~ ${sha_re} ]]; then
+    elif [[ "${ref}" =~ ${sha_re} ]]
+    then
       [[ "${rest}" =~ ${comment_re} ]] && continue
       echo "check-action-pins: ${where}: ${ref} has no '# vX.Y.Z' version comment" >&2
     else
@@ -60,7 +72,8 @@ for f in "${files[@]}"; do
   done <"${f}"
 done
 
-if (( bad > 0 )); then
+if (( bad > 0 ))
+then
   echo "check-action-pins: ${bad} of ${checked} uses: not pinned" >&2
   exit 1
 fi
