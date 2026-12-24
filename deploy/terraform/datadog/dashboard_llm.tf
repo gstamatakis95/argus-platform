@@ -92,6 +92,16 @@ locals {
             q     = "histogram:argus.llm.latency{${local.e}}"
           },
         ],
+        [
+          {
+            title = "Calls held up by a rate limit", w = 6, display = "bars"
+            q     = "sum:argus.llm.rate_limited{${local.e}} by {outcome}.as_count()"
+          },
+          {
+            title = "Time spent waiting for a turn, by model (s)", w = 6, display = "bars"
+            q     = "sum:argus.llm.rate_limit_wait_s{${local.e}} by {provider,model}.as_count()"
+          },
+        ],
       ]
     },
     {
