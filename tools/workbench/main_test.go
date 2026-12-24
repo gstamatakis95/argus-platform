@@ -8,14 +8,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gstamatakis95/argus-core/workbench"
+	"github.com/gstamatakis95/argus-platform/internal/app/rum"
 )
 
 // TestWrite checks that the page has the monitoring script only once its two ids are set.
 func TestWrite(t *testing.T) {
 	for _, id := range []string{"", "app-id"} {
 		dir := t.TempDir()
-		if err := write(dir, "abc123", workbench.RUM{ApplicationID: id, ClientToken: id}); err != nil {
+		if err := write(dir, rum.RUM{ApplicationID: id, ClientToken: id}.Head("dev", "abc123")); err != nil {
 			t.Fatal(err)
 		}
 		page, err := os.ReadFile(filepath.Join(dir, "index.html"))

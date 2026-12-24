@@ -48,6 +48,10 @@ cognito:                    # who signs people in. With an issuer everybody has 
   issuer: https://cognito-idp.eu-central-1.amazonaws.com/<pool id> # stub is a stand-in for local and test
   client_id: my-app-client
 policy_store: ""            # the Verified Permissions policy store. Without it Cedar decides inside the app
+
+rum:                        # Datadog's browser monitoring, when serve hands out the page itself. Both ids are public
+  application_id: ""
+  client_token: ""
 ```
 
 Core's settings stand beside them in the same file. [Core's guide](https://github.com/gstamatakis95/argus-core/blob/main/docs/configuration.md#the-file) shows them all: models, budgets, search, sign-in, limits, and what every namespace starts with. Some have another default here:

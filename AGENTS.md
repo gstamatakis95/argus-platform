@@ -11,7 +11,7 @@ How to change argus-platform without breaking it. [README.md](README.md) says wh
 | `internal/app/gate/` | Which requests reach core, and as whom |
 | `internal/app/opensearch/`, `objects/`, `database/` | The adapters of the search engine and the file store, and the health and row security of the database |
 | `internal/app/uploads/`, `work/` | Files on their way into S3 and the queue, and the workers that run its jobs ([docs/jobs.md](docs/jobs.md)) |
-| `internal/app/datadog/`, `metrics/` | The Datadog sink of core's telemetry port, and the metrics only the platform has ([docs/observability.md](docs/observability.md)) |
+| `internal/app/datadog/`, `rum/`, `metrics/` | The Datadog sink of core's telemetry port, Datadog's script in the workbench page, and the metrics only the platform has ([docs/observability.md](docs/observability.md)) |
 | `internal/app/agents/` | What agents can do over MCP with the platform's own services |
 | `internal/app/config/` | The settings of every process: `argus.yaml` and the secrets ([docs/configuration.md](docs/configuration.md)) |
 | `contracts/` | The JSON schema of one change event from an outside source |
@@ -35,6 +35,7 @@ How to change argus-platform without breaking it. [README.md](README.md) says wh
 - **Every outside service is behind an interface** with a version in memory ([docs/overview.md](docs/overview.md)). SQL stays in `internal/app/database`, the S3 client in `internal/app/objects`, and `golangci-lint` refuses them elsewhere. The sign-in passes core's `identitytest.Run`.
 - **No LISTEN/NOTIFY and no Postgres triggers**, ever (argus-core's `tools/gostyle` refuses both).
 - **No queue service.** The queue is the Postgres jobs table (`argus_ops.jobs`, defined by argus-core's `internal/kit/jobs` migrations, change it only with a new numbered migration there) and S3 holds the bytes ([docs/jobs.md](docs/jobs.md)). Platform-only metrics go in `internal/app/metrics`, whose tests want a widget or a monitor for each.
+- **Datadog lives here.** Core names no vendor. It has a telemetry port with an OpenTelemetry adapter, and `server.Options.Head` for a script in the page.
 - **Integrations are on by default** (Datadog, Cloudflare, AWS). `telemetry: none` turns telemetry off.
 - **Every managed service is Terraform** under `deploy/terraform`. Where a provider lacks a resource, a Terraform-driven API call, documented next to it.
 - **Agents reach everything.** A new route of the platform gets its entry in a catalogue in `internal/app/agents`, else a test there fails. Core's own are in core.

@@ -12,6 +12,8 @@ import (
 	"strings"
 
 	"github.com/gstamatakis95/argus-core/server"
+
+	"github.com/gstamatakis95/argus-platform/internal/app/rum"
 )
 
 // originSecret is the variable with the secret that the edge sends.
@@ -27,6 +29,7 @@ type Config struct {
 	Bucket      string  `yaml:"uploads_bucket"` // the S3 bucket browsers upload to, "memory" in tests
 	Open        bool    `yaml:"open"`           // requests need no secret, for local runs only
 	Cognito     Cognito `yaml:"cognito"`
+	RUM         rum.RUM `yaml:"rum"`          // Datadog's browser monitoring, none without its two ids
 	PolicyStore string  `yaml:"policy_store"` // Verified Permissions, Cedar decides in the process without it
 
 	// These come from the environment.

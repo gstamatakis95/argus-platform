@@ -47,6 +47,7 @@ type app struct {
 func open(ctx context.Context, cfg config.Config) (*app, error) {
 	a := &app{}
 	o := server.Options{DatabaseURL: cfg.DatabaseURL, Config: cfg.Config, Version: version, AccessLog: true,
+		Head: cfg.RUM.Head(cfg.Env, version),
 		Guides: []server.Guides{
 			{Repository: "argus-core", Files: coredocs.Files},
 			{Folder: "platform", Repository: "argus-platform", Files: docs.Files}}}
