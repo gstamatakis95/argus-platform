@@ -361,3 +361,9 @@ variable "error_logs_critical" {
   type        = number
   default     = 50
 }
+
+variable "browser_errors_critical" {
+  description = "Errors in people's browsers in 15 minutes that alert."
+  type        = number
+  default     = 20
+}

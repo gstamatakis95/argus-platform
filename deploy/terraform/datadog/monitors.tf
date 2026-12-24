@@ -126,7 +126,7 @@ locals {
       message         = <<-EOT
         {{#is_alert}}LLM spend over 24 hours is {{value}} USD (budget ${var.llm_daily_budget_usd} USD).{{/is_alert}}
         {{#is_recovery}}LLM spend is back under budget.{{/is_recovery}}
-        LLM Observability shows the calls by agent pass. The extraction gate or the Turnstile widget may need a look.
+        LLM Observability shows the calls by agent pass. "Argus · LLM Gateway" names the dearest step.
       EOT
       on_missing_data = "resolve"
     }

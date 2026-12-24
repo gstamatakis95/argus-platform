@@ -4,6 +4,7 @@
 package datadog
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -36,11 +37,17 @@ func (s *status) Unwrap() http.ResponseWriter {
 	return s.ResponseWriter
 }
 
-// Wrap traces every request of next when the Datadog sink is in use and traces.
+// probe tells whether a machine asks every few seconds if the process is well. Traces of those would bury the rest.
+// The metrics count them, and the log has the ones that failed.
+func probe(path string) bool {
+	return path == "/healthz" || path == "/readyz" || path == "/health"
+}
+
+// Wrap traces every request of next but the probes, when the Datadog sink is in use and traces.
 func Wrap(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		k, ok := telemetry.Current().(*sink)
-		if !ok || !k.s.tracing {
+		if !ok || !k.s.tracing || probe(r.URL.Path) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -58,7 +65,7 @@ func Wrap(next http.Handler) http.Handler {
 			sp.SetTag("request_id", w.Header().Get(server.RequestID))
 			sp.SetTag(ext.HTTPCode, strconv.Itoa(rec.code))
 			if rec.code >= http.StatusInternalServerError {
-				sp.SetTag(ext.ErrorMsg, http.StatusText(rec.code))
+				sp.SetTag(ext.ErrorNoStackTrace, fmt.Errorf("%d %s", rec.code, http.StatusText(rec.code)))
 			}
 			sp.Finish()
 		}()

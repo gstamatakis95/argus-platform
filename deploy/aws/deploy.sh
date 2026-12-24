@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The steps that put Argus on AWS and Cloudflare, called one by one by .github/workflows/deploy.yml.
 #
-#   deploy/aws/deploy.sh outputs   read what Terraform made (stacks aws and cloudflare), and check nothing is missing
+#   deploy/aws/deploy.sh outputs   read what Terraform made (stacks aws, cloudflare and datadog), and check nothing is missing
 #   deploy/aws/deploy.sh secrets   fill the Secrets Manager entries that are the deploy's to fill
 #   deploy/aws/deploy.sh images    build the two service images and the chart, and push them to our registry
 #   deploy/aws/deploy.sh node      install them on the k3s node, through AWS Systems Manager
@@ -59,10 +59,18 @@ cf_out() {
   jq -er ".$1.value" "$OUT/cloudflare.json" || die "the cloudflare stack has no output $1: apply it first"
 }
 
+# rum_out <name>: an id of the workbench's browser monitoring, or nothing. Both ids are public, browsers get them.
+rum_out() {
+  jq -r ".$1.value // empty" "$OUT/datadog.json"
+}
+
 cmd_outputs() {
   local key value
   "$REPO/tools/tf.sh" aws output -json > "$OUT/aws.json"
   "$REPO/tools/tf.sh" cloudflare output -json > "$OUT/cloudflare.json"
+  # Browser monitoring is extra: without the datadog stack the deploy goes on and leaves it out.
+  "$REPO/tools/tf.sh" datadog output -json > "$OUT/datadog.json" 2>"$OUT/datadog.err" || echo '{}' > "$OUT/datadog.json"
+  [[ -n "$(rum_out rum_application_id)" ]] || log "no browser monitoring: the datadog stack has no RUM application"
   for key in registry_host node_instance_id rds_host rds_master_secret opensearch_host uploads_bucket
   do
     value="$(aws_out "$key")"
@@ -252,13 +260,15 @@ cmd_node() {
 }
 
 cmd_edge() {
-  local service team aud
+  local service team aud app token
   service="$(cf_out vpc_service_id)"
   team="$(cf_out access_team_domain)"
   aud="$(cf_out access_aud)"
   cd "$REPO/edge"
   pnpm install --frozen-lockfile
-  node scripts/sync-assets.mjs
+  app="$(rum_out rum_application_id)"
+  token="$(rum_out rum_client_token)"
+  ARGUS_RUM_APPLICATION_ID="$app" ARGUS_RUM_CLIENT_TOKEN="$token" DD_ENV=dev DD_VERSION="$TAG" node scripts/sync-assets.mjs
   [[ -f public/app/index.html ]] || die "the workbench pages were not copied (is Go installed?)"
   VPC_SERVICE_ID="$service" ACCESS_TEAM_DOMAIN="$team" ACCESS_AUD="$aud" node scripts/deploy-config.mjs
   jq '{ ORIGIN_SHARED_SECRET: .origin_shared_secret.value, EDGE_API_TOKEN: .edge_api_token.value,

@@ -7,7 +7,7 @@ import { clientIp, isReadMethod, jsonResponse, readJsonBody } from "./http.ts"
 import { enforceRateLimit } from "./limits.ts"
 import { createLogger, errorFields } from "./log.ts"
 import { personMayWrite, requireLogin } from "./login.ts"
-import { countRateLimited, gaugeTapAge } from "./metrics.ts"
+import { countRateLimited, gaugeOrigin, gaugeTapAge } from "./metrics.ts"
 import { requestIdOf, startOrContinueTrace } from "./trace.ts"
 
 export { PageDebouncer } from "./tap/page.ts"
@@ -140,12 +140,13 @@ export async function handle(request: Request, env: Env, ctx: ExecutionContext):
 export default {
 	fetch: handle,
 
-	/** Cron: make sure the tap's alarm chain is alive, and report how fresh the stream is. */
+	/** Cron: make sure the tap's alarm chain is alive, and report how fresh the stream is and whether the origin answers. */
 	async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
 		const tap = tapStub(env)
 		ctx.waitUntil(tap.ensureRunning())
 		if (env.DD_API_KEY) {
 			const log = createLogger({ component: "metrics" })
+			ctx.waitUntil(gaugeOrigin(env, log))
 			ctx.waitUntil(tap.status().then((s) => gaugeTapAge(env, s.running ? s.seconds_since_last_event : null, log)))
 		}
 		if (!isLocal(env) && boolVar(env.TAP_AUTOSTART, true) && !env.WIKI_CONTACT) {

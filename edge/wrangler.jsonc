@@ -96,6 +96,8 @@
 			"ratelimits": [{ "name": "RL", "namespace_id": "1001", "simple": { "limit": 600, "period": 60 } }],
 			// Keeps the tap's alarm chain alive even if it was ever lost.
 			"triggers": { "crons": ["*/5 * * * *"] },
+			// The Logpush job of the cloudflare stack takes the trace events of Workers that say so, to Datadog's logs.
+			"logpush": true,
 			"observability": {
 				"enabled": true,
 				"logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": true }
