@@ -30,6 +30,7 @@ imagePullSecrets: []
 #   POSTGRES_APP_PASSWORD        local.enabled only (the app role, local.postgres.appUser)
 #   S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY   local.enabled only (SeaweedFS)
 #   ANTHROPIC_API_KEY            optional, for config.settings.extraction.backend: model
+#   MODEL_GATEWAY_TOKEN          optional, for config.models.providers with key_env: MODEL_GATEWAY_TOKEN
 secrets:
   name: argus-secrets
 

@@ -147,6 +147,7 @@ variable "secret_names" {
     "wikimedia-oauth-token",
     "wikimedia-contact",
     "secrets-key",
+    "model-gateway-token",
   ]
 }
 

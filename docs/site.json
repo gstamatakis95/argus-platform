@@ -8,6 +8,7 @@
         {"file": "hosting.md", "label": "Hosting and cost"},
         {"file": "jobs.md"},
         {"file": "observability.md"},
+        {"file": "model-gateway.md"},
         {"file": "configuration.md", "label": "Platform configuration"},
         {"file": "datadog-on-pull-requests.md", "label": "Datadog on platform pull requests"}
       ]

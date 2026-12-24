@@ -398,3 +398,36 @@ func alarmPhone(p *phone) {
 	p.Down("")
 	p.Box(draw.People, "You", "open the dashboard the alert is about")
 }
+
+// modelGateway shows which model calls pass Datadog AI Gateway, and which do not.
+func modelGateway() *canvas {
+	c := draw.New(960, 350, "The platform's model calls pass two sets of limits, a customer's key goes straight")
+	argus := c.Box(30, 60, 220, 110, draw.Agent, "argus on the platform", "its own budget comes first,",
+		"and it is exact")
+	gateway := c.Box(370, 60, 230, 110, draw.Plain, "Datadog AI Gateway", "holds the keys,",
+		"a budget for each month,", "a limit for each minute")
+	router := c.Box(710, 30, 220, 76, draw.Store, "OpenRouter", "asked first")
+	claude := c.Box(710, 130, 220, 76, draw.Store, "Anthropic", "when OpenRouter is down")
+	c.Across("one token", argus.Right(0), gateway.X)
+	c.Arrow("", gateway.Right(0), pt{X: 655, Y: 115}, pt{X: 655, Y: 68}, router.Left(0))
+	c.Arrow("", gateway.Right(0), pt{X: 655, Y: 115}, pt{X: 655, Y: 168}, claude.Left(0))
+	direct := c.Box(30, 246, 220, 76, draw.People, "A customer's own key", "and argus-core by itself")
+	own := c.Box(710, 246, 220, 76, draw.Store, "Their provider", "no Datadog in between")
+	c.Across("straight to the provider", direct.Right(0), own.X)
+	return c
+}
+
+// modelGatewayPhone is the same for a phone.
+func modelGatewayPhone(p *phone) {
+	p.Box(draw.Agent, "argus on the platform", "its own budget comes first, and it is exact")
+	p.Down("one token")
+	p.Box(draw.Plain, "Datadog AI Gateway", "holds the keys, a budget for each month, a limit for each minute")
+	p.Branch(func() {
+		p.Box(draw.Store, "OpenRouter", "asked first")
+		p.Box(draw.Store, "Anthropic", "when OpenRouter is down")
+	})
+	p.Skip()
+	p.Box(draw.People, "A customer's own key", "and argus-core by itself")
+	p.Down("straight to the provider")
+	p.Box(draw.Store, "Their provider", "no Datadog in between")
+}

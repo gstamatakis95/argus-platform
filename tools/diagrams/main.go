@@ -40,6 +40,7 @@ var book = draw.Book{
 	"wiki-tap":        {Wide: wikiTap, Phone: wikiTapPhone},
 	"follow-ups":      {Wide: followUps, Phone: followUpsPhone},
 	"proposal-life":   {Wide: proposalLife, Phone: proposalLifePhone},
+	"model-gateway":   {Wide: modelGateway, Phone: modelGatewayPhone},
 	"pull-request":    {Wide: pullRequest, Phone: pullRequestPhone},
 }
 

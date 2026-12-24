@@ -367,3 +367,52 @@ variable "browser_errors_critical" {
   type        = number
   default     = 20
 }
+
+variable "ai_gateway_accounts" {
+  description = "Provider keys that wait in Datadog, by provider: the integration account, and the AI Gateway provider if it was finished by hand (empty: no gateway)."
+  type = map(object({
+    integration_account_id = string
+    provider_id            = optional(string)
+  }))
+  default = {}
+
+  validation {
+    condition     = length(setsubtract(keys(var.ai_gateway_accounts), ["anthropic", "openrouter"])) == 0
+    error_message = "The providers are anthropic and openrouter."
+  }
+}
+
+variable "ai_gateway_order" {
+  description = "Which provider is asked first, and which one steps in when it is down."
+  type        = list(string)
+  default     = ["openrouter", "anthropic"]
+
+  validation {
+    condition     = toset(var.ai_gateway_order) == toset(["anthropic", "openrouter"]) && length(var.ai_gateway_order) == 2
+    error_message = "Name anthropic and openrouter, once each."
+  }
+}
+
+variable "ai_gateway_monthly_budget_usd" {
+  description = "What the platform's model calls may cost in a calendar month (UTC), in USD."
+  type        = number
+  default     = 50
+}
+
+variable "ai_gateway_requests_per_minute" {
+  description = "Model calls of the platform in any 60 seconds."
+  type        = number
+  default     = 300
+}
+
+variable "ai_gateway_input_tokens_per_minute" {
+  description = "Tokens the platform sends to models in any 60 seconds."
+  type        = number
+  default     = 2000000
+}
+
+variable "ai_gateway_enforce" {
+  description = "Refuse calls over the budget or the rate limit. False only alerts, until real calls have shown the right prices."
+  type        = bool
+  default     = false
+}

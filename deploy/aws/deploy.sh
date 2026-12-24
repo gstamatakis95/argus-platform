@@ -59,8 +59,9 @@ cf_out() {
   jq -er ".$1.value" "$OUT/cloudflare.json" || die "the cloudflare stack has no output $1: apply it first"
 }
 
-# rum_out <name>: an id of the workbench's browser monitoring, or nothing. Both ids are public, browsers get them.
-rum_out() {
+# dd_out <name>: an output of the datadog stack, or nothing: the ids of the workbench's browser monitoring, which are
+# public, and what sends model calls through Datadog AI Gateway.
+dd_out() {
   jq -r ".$1.value // empty" "$OUT/datadog.json"
 }
 
@@ -68,9 +69,16 @@ cmd_outputs() {
   local key value
   "$REPO/tools/tf.sh" aws output -json > "$OUT/aws.json"
   "$REPO/tools/tf.sh" cloudflare output -json > "$OUT/cloudflare.json"
-  # Browser monitoring is extra: without the datadog stack the deploy goes on and leaves it out.
+  # Browser monitoring and the model gateway are extra: without the datadog stack the deploy goes on and leaves them out.
   "$REPO/tools/tf.sh" datadog output -json > "$OUT/datadog.json" 2>"$OUT/datadog.err" || echo '{}' > "$OUT/datadog.json"
-  [[ -n "$(rum_out rum_application_id)" ]] || log "no browser monitoring: the datadog stack has no RUM application"
+  [[ -n "$(dd_out rum_application_id)" ]] || log "no browser monitoring: the datadog stack has no RUM application"
+  value="$(dd_out model_gateway_token)"
+  [[ -z "$value" ]] || mask "$value"
+  if [[ -n "$(dd_out model_gateway)" ]]
+  then
+    [[ -n "$value" ]] || die "the datadog stack has a model gateway and no token for it: apply it again"
+    log "model calls go through Datadog AI Gateway"
+  fi
   for key in registry_host node_instance_id rds_host rds_master_secret opensearch_host uploads_bucket
   do
     value="$(aws_out "$key")"
@@ -127,6 +135,8 @@ cmd_secrets() {
   value="$(cf_out origin_shared_secret)"
   put_secret origin-shared-secret "$value"
   put_secret datadog-api-key "${DD_API_KEY:?}"
+  value="$(dd_out model_gateway_token)"
+  [[ -z "$value" ]] || put_secret model-gateway-token "$value"
   # Made once, kept from then on. Nobody needs to know them. To change a password, put a new value and deploy again.
   # secrets-key seals the keys of connections (Slack, web hooks): with another one they have to be typed in again.
   for name in database-app-password database-datadog-password secrets-key
@@ -172,13 +182,13 @@ cmd_images() {
 chart_values() {
   local host
   host="$(cf_out gateway_host)"
-  jq -n --arg tag "$TAG" --arg url "https://$host" --slurpfile aws "$OUT/aws.json" '
+  jq -n --arg tag "$TAG" --arg url "https://$host" --slurpfile aws "$OUT/aws.json" --slurpfile dd "$OUT/datadog.json" '
     $aws[0].deploy.value as $d | {
       awsRegion: $d.region, uploadsBucket: $d.uploads_bucket,
       images: { app: { repository: $d.repositories.app, tag: $tag } },
       database: { roles: { host: $d.rds_host, port: $d.rds_port, database: $d.rds_database, adminUser: $d.rds_admin_user } },
       config: ({ search_url: "opensearch+https://\($d.opensearch_host):443?aws=\($d.region)",
-        sign_in: { public_url: $url } } + $aws[0].config.value)
+        sign_in: { public_url: $url } } + $aws[0].config.value + ($dd[0].model_gateway.value // {}))
     }'
 }
 
@@ -201,19 +211,21 @@ datadog_checks() {
 
 # node_script: node-deploy.sh with its settings in front.
 node_script() {
-  local values checks
+  local values checks gateway
+  gateway="$([[ -z "$(dd_out model_gateway)" ]] || echo 1)"
   values="$(chart_values | b64)"
   checks="$(datadog_checks | b64)"
   echo '#!/usr/bin/env bash'
   jq -r --arg chart "$CHART_VERSION" --arg helm "$HELM_VERSION" --arg helm_sha "$HELM_SHA256_linux_arm64" \
-    --arg dd "$DATADOG_CHART_VERSION" --arg values "$values" --arg checks "$checks" \
+    --arg dd "$DATADOG_CHART_VERSION" --arg values "$values" --arg checks "$checks" --arg gateway "$gateway" \
     --arg dd_values "$(b64 < "$HERE/datadog-values.yaml")" '
     .deploy.value as $d | {
       REGION: $d.region, SECRET_PREFIX: $d.secret_prefix, REGISTRY_HOST: $d.registry_host,
       CHART_REPOSITORY: $d.repositories.argus, CHART_VERSION: $chart, RDS_HOST: $d.rds_host,
       RDS_PORT: ($d.rds_port | tostring), RDS_DATABASE: $d.rds_database, RDS_MASTER_SECRET: $d.rds_master_secret,
       OPENSEARCH_HOST: $d.opensearch_host, HELM_VERSION: $helm, HELM_SHA256: $helm_sha,
-      DATADOG_CHART_VERSION: $dd, VALUES_B64: $values, DATADOG_VALUES_B64: $dd_values, DATADOG_CHECKS_B64: $checks
+      DATADOG_CHART_VERSION: $dd, VALUES_B64: $values, DATADOG_VALUES_B64: $dd_values, DATADOG_CHECKS_B64: $checks,
+      MODEL_GATEWAY: $gateway
     } | to_entries[] | "export \(.key)=\(.value | @sh)"' "$OUT/aws.json"
   tail -n +2 "$HERE/node-deploy.sh"
 }
@@ -267,8 +279,8 @@ cmd_edge() {
   aud="$(cf_out access_aud)"
   cd "$REPO/edge"
   pnpm install --frozen-lockfile
-  app="$(rum_out rum_application_id)"
-  token="$(rum_out rum_client_token)"
+  app="$(dd_out rum_application_id)"
+  token="$(dd_out rum_client_token)"
   node scripts/sync-assets.mjs -rum-application "$app" -rum-token "$token" -env dev -version "$TAG"
   [[ -f public/app/index.html ]] || die "the workbench pages were not copied (is Go installed?)"
   VPC_SERVICE_ID="$service" ACCESS_TEAM_DOMAIN="$team" ACCESS_AUD="$aud" node scripts/deploy-config.mjs

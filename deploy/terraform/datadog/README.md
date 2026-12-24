@@ -12,6 +12,7 @@ Argus observability as code on the Datadog EU site (docs/observability.md), adap
 | Monitors | 44, in `monitors.tf` and `monitors_more.tf`: requests, search, Ask, jobs, runs, model calls and spend, people and rights, the edge, tool calls, automations, the browser, the services behind the edge, Postgres, OpenSearch, goroutines, restarts, error logs, new errors and the tests on main. Three more alert when a service goes silent for 30 minutes. They need `live`, which is on: set `live = false` for the first apply of an environment that is not deployed yet. The Wikipedia monitor alerts on silence only with `wikipedia_stream = true` |
 | SLOs | Five promises over 7 and 30 days (`slos.tf`): requests do not fail, requests are fast, Ask answers in time, access answers, search is up to date. Each has a burn rate alert |
 | Dashboards | Seven. `dashboards.tf` draws them, one `dashboard*.tf` file each says what is on them |
+| AI Gateway | Only when `ai_gateway_accounts` is set ([guide](../../../docs/model-gateway.md)). Providers `argus-anthropic` and `argus-openrouter`, OpenRouter's prices, a service account with a token, one monthly budget and one limit per minute for that account |
 | Log pipeline | "Argus app (JSON)": date, status, message, service, trace id remappers, `route` -> `http.route` |
 | Software Catalog | system `argus` and services `argus-web`, `argus-edge`, `-api`, `-worker`, `-relay` (v3 entities, lifecycle experimental, owner team `argus`, links to docs, monitors and dashboards), organisation-wide, so only the state of `catalog_env` creates them (`manage_catalog`) |
 | Synthetics | Calls the public address (`/healthz`, open to everyone, answered by the edge alone) every 5 minutes from two EU places and alerts, priority 1, when both fail. Only when `synthetics_health_url` is set. `deploy/aws/from-machine.sh` sets it from the cloudflare stack, GitHub needs it in `TFVARS_DATADOG` |
@@ -57,6 +58,8 @@ dashboards, log pipeline, catalog and percentiles are in place, and the 120 acti
 
 Still open:
 
+- AI Gateway. It has been planned against stand-ins only, not made. To check with the first apply: that a budget accepts a
+  service account as its `user_id`, that the prices are taken, and that structured answers pass through.
 - That every `aws.*`, `postgresql.*`, `elasticsearch.*` and `container.*` number arrives. Data of the
   requests, the relay and the jobs does.
 - The Cloudflare integration. One made by hand already exists and works, so `cloudflare_integration_token` is not set.
