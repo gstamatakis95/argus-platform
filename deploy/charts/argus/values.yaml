@@ -51,12 +51,13 @@ awsRegion: ""
 
 # Off the local stack: the step that makes the app's database role (templates/db-roles.yaml), run as the admin role
 # before migrate. secretName is a Secret of its own that only this step reads: POSTGRES_PASSWORD (the admin's),
-# POSTGRES_APP_PASSWORD, and POSTGRES_DATADOG_PASSWORD when datadogUser is set.
+# POSTGRES_APP_PASSWORD, and POSTGRES_DATADOG_PASSWORD when datadogUser is set. Only psql runs in the
+# image, so it is the Alpine one, which has far fewer packages with known flaws.
 database:
   roles:
     enabled: false
     secretName: argus-db-roles
-    image: mirror.gcr.io/library/postgres:17.12
+    image: mirror.gcr.io/library/postgres:17.12-alpine
     host: ""
     port: 5432
     database: argus

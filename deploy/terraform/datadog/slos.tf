@@ -24,13 +24,13 @@ locals {
     }
     "api-latency" = {
       name        = "Requests are fast"
-      description = "Share of API requests answered within ${var.api_p95_critical_s} s."
+      description = "Share of API requests that wait for no model, answered within ${var.api_p95_critical_s} s."
       service     = local.services.api
       target      = 95
       warning     = 98
       burn        = 6
-      good        = "count(v: v<=${var.api_p95_critical_s}):argus.http.latency{${local.slo_scope},${local.no_probes}}.as_count()"
-      total       = "count:argus.http.latency{${local.slo_scope},${local.no_probes}}.as_count()"
+      good        = "count(v: v<=${var.api_p95_critical_s}):argus.http.latency{${local.slo_scope},${local.no_probes},${local.no_models}}.as_count()"
+      total       = "count:argus.http.latency{${local.slo_scope},${local.no_probes},${local.no_models}}.as_count()"
     }
     "ask-latency" = {
       name        = "Ask answers in time"
