@@ -84,7 +84,8 @@ func (k *sink) trace() error {
 	}
 	return profiler.Start(profiler.WithEnv(k.s.env), profiler.WithService(k.s.service),
 		profiler.WithVersion(k.s.version), profiler.WithLogStartup(false),
-		profiler.WithProfileTypes(profiler.CPUProfile, profiler.HeapProfile, profiler.GoroutineProfile))
+		profiler.WithProfileTypes(profiler.CPUProfile, profiler.HeapProfile, profiler.GoroutineProfile,
+			profiler.MutexProfile, profiler.MetricsProfile))
 }
 
 // options are how the tracer runs. Agentless, nothing takes traces, so none are kept.

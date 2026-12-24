@@ -192,18 +192,19 @@ chart_values() {
     }'
 }
 
-# The two checks of the Datadog Agent that need an address: Postgres with Database Monitoring, and OpenSearch, which
-# takes signed requests from the node's role.
+# The two checks of the Datadog Agent that need an address: Postgres with Database Monitoring, table by table, which its
+# advice on indexes and vacuuming needs, and OpenSearch index by index, which takes signed requests from the node's role.
 datadog_checks() {
   jq -n --slurpfile aws "$OUT/aws.json" '
     $aws[0].deploy.value as $d | { datadog: { confd: {
       "postgres.yaml": ({ init_config: {}, instances: [{
-        dbm: true, host: $d.rds_host, port: $d.rds_port, dbname: $d.rds_database, username: "datadog", ssl: "require",
+        dbm: true, relations: [{ relation_regex: ".*", relkind: ["r", "p", "i"] }],
+        host: $d.rds_host, port: $d.rds_port, dbname: $d.rds_database, username: "datadog", ssl: "require",
         password: "ENC[k8s_secret@argus/datadog-database/password]",
         aws: { instance_endpoint: $d.rds_host, region: $d.region },
         tags: ["dbinstanceidentifier:\($d.rds_identifier)"] }] } | tojson),
       "elastic.yaml": ({ init_config: {}, instances: [{
-        url: "https://\($d.opensearch_host)", cluster_stats: true,
+        url: "https://\($d.opensearch_host)", cluster_stats: true, index_stats: true,
         auth_type: "aws", aws_region: $d.region, aws_service: "es", aws_host: $d.opensearch_host,
         tags: ["opensearch_domain:\($d.opensearch_domain)"] }] } | tojson)
     } } }'
