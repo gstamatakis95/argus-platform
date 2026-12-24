@@ -21,13 +21,13 @@ const originSecret = "ARGUS_ORIGIN_SHARED_SECRET"
 type Config struct {
 	server.Config `yaml:",inline"`
 
-	Env           string  `yaml:"env"`             // local, test, or the name of a deployed environment
-	LogLevel      string  `yaml:"log_level"`       // debug, info, warn or error
-	SearchURL     string  `yaml:"search_url"`      // OpenSearch, search runs in the process without it
-	Bucket        string  `yaml:"uploads_bucket"`  // the S3 bucket browsers upload to, "memory" in tests
-	Open          bool    `yaml:"open"`            // requests need no secret, for local runs only
-	Cognito       Cognito `yaml:"cognito"`
-	PolicyStore   string  `yaml:"policy_store"` // Verified Permissions, Cedar decides in the process without it
+	Env         string  `yaml:"env"`            // local, test, or the name of a deployed environment
+	LogLevel    string  `yaml:"log_level"`      // debug, info, warn or error
+	SearchURL   string  `yaml:"search_url"`     // OpenSearch, search runs in the process without it
+	Bucket      string  `yaml:"uploads_bucket"` // the S3 bucket browsers upload to, "memory" in tests
+	Open        bool    `yaml:"open"`           // requests need no secret, for local runs only
+	Cognito     Cognito `yaml:"cognito"`
+	PolicyStore string  `yaml:"policy_store"` // Verified Permissions, Cedar decides in the process without it
 
 	// These come from the environment.
 	DatabaseURL string `yaml:"-"`
