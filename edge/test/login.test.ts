@@ -84,6 +84,23 @@ describe("login", () => {
 		expect((await call("/healthz")).status).toBe(200)
 	})
 
+	it("lets a page be profiled, and nothing else", async () => {
+		const ASSETS = {
+			fetch: async (r: Request) =>
+				new Response("x", {
+					headers: { "content-type": r.url.endsWith(".css") ? "text/css" : "text/html; charset=utf-8" },
+				}),
+		} as unknown as Fetcher
+		const dev = { ...env, EDGE_ENV: "dev", ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD, ASSETS } as Env
+		const headers = { [LOGIN_HEADER]: await token() }
+		const policy = async (path: string) => {
+			const page = await handle(new Request(`${EDGE}${path}`, { headers }), dev, createExecutionContext())
+			return page.headers.get("document-policy")
+		}
+		expect(await policy("/")).toBe("js-profiling")
+		expect(await policy("/app/app.css")).toBeNull()
+	})
+
 	it("covers the pages of the workbench too", async () => {
 		const ASSETS = {
 			fetch: async (r: Request) => new Response("page", { status: new URL(r.url).pathname === "/" ? 200 : 404 }),
