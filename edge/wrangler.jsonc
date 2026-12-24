@@ -48,8 +48,6 @@
 			"vars": {
 				"EDGE_ENV": "local",
 				"ORIGIN_URL": "http://127.0.0.1:8000",
-				// The access service (argus-access): `make access` runs it on 8790, and in kind the chart sets the Service.
-				"ACCESS_URL": "http://127.0.0.1:8790",
 				// Override with --var WIKI_STREAM_URL:https://stream.wikimedia.org/v2/stream/recentchange to read the
 				// real stream from a laptop.
 				"WIKI_STREAM_URL": "http://127.0.0.1:8099/v2/stream/recentchange",
@@ -75,9 +73,8 @@
 			"vars": {
 				"EDGE_ENV": "dev",
 				// The machine on AWS, reached through the Tunnel: scripts/deploy-config.mjs binds the Workers VPC service as
-				// ORIGIN and ACCESS, so this name is never looked up. The chart's Ingress sorts the two services by path.
+				// ORIGIN, so this name is never looked up.
 				"ORIGIN_URL": "http://argus.internal",
-				"ACCESS_URL": "http://argus.internal",
 				// The login (src/login.ts). Set per deploy from Terraform, and until then every route but /healthz is closed.
 				"ACCESS_TEAM_DOMAIN": "",
 				"ACCESS_AUD": "",

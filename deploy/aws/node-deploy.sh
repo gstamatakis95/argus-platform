@@ -135,7 +135,7 @@ then
 fi
 
 log "waiting for the services"
-for d in argus-access argus-app argus-relay argus-worker
+for d in argus-app argus-relay argus-worker
 do
   if ! kubectl -n "$NS" rollout status "deployment/$d" --timeout=10m
   then

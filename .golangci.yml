@@ -24,14 +24,12 @@ linters:
         database:
           files:
             - "!$test"
-            - "!**/internal/access/store/pg/*.go"
-            - "!**/internal/access/store/storetest/*.go"
             - "!**/internal/app/database/*.go"
           deny:
             - pkg: github.com/jackc/pgx
-              desc: SQL stays in the Postgres adapters (internal/access/store/pg, internal/app/database)
+              desc: SQL stays in internal/app/database
             - pkg: github.com/pressly/goose
-              desc: migrations stay in the Postgres adapter (internal/access/store/pg)
+              desc: the migrations are core's
         files:
           files:
             - "!$test"

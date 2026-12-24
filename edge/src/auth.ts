@@ -9,7 +9,8 @@ import { EdgeError } from "./errors.ts"
  *  - ORIGIN_SHARED_SECRET: what the edge adds to every origin request as `x-argus-edge-auth`, and what the Python
  *    side presents to /internal/* (as `x-argus-edge-auth` or `Authorization: Bearer`). Unset in env local: open.
  *
- * People do not use either: outside env local they sign in with Cloudflare Access, which login.ts checks.
+ * People do not use either: outside env local they sign in with Cloudflare Access, which login.ts checks. A request
+ * with a sign-in of the app itself (carriesSignIn) needs neither: the app checks that, and what it may do.
  *
  * Comparisons hash both sides and use timingSafeEqual, so time does not reveal how close a guess was.
  */
@@ -19,6 +20,23 @@ export function bearerToken(request: Request): string | null {
 	if (!header) return null
 	const match = /^Bearer\s+([\x21-\x7e]+)\s*$/i.exec(header)
 	return match?.[1] ?? null
+}
+
+/** An access token of the app (`argus_<id>_<secret>`), or an ID token of its issuer. */
+const APP_TOKEN = /^(?:argus_.+|[\w-]+\.[\w-]+\.[\w-]+)$/
+const SESSION = /(?:^|;\s*)argus_session=[^;\s]/
+
+/**
+ * Whether the app will find out by itself who makes a request: it carries a token of the app, or the session of a browser
+ * on the app's own pages. A browser sends the cookie along with requests other sites start, so a write from another
+ * origin does not count.
+ */
+export function carriesSignIn(request: Request): boolean {
+	const token = bearerToken(request)
+	if (token !== null) return APP_TOKEN.test(token)
+	return (
+		SESSION.test(request.headers.get("cookie") ?? "") && request.headers.get("origin") === new URL(request.url).origin
+	)
 }
 
 export async function safeEqual(a: string, b: string): Promise<boolean> {

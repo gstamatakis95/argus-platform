@@ -71,7 +71,7 @@ output "registry_host" {
 }
 
 output "repositories" {
-  description = "Registry repositories by short name (app, access, argus: the chart), as <host>/<name>."
+  description = "Registry repositories by short name (app, argus: the chart, access: no longer used), as <host>/<name>."
   value       = { for k, r in aws_ecr_repository.main : k => r.repository_url }
 }
 
@@ -108,19 +108,15 @@ output "cognito_user_pool_id" {
 }
 
 output "access_policy_store_id" {
-  description = "The Verified Permissions policy store of the access service (ARGUS_ACCESS_POLICY_STORE_ID)."
+  description = "The Verified Permissions policy store (ARGUS_ACCESS_POLICY_STORE_ID)."
   value       = aws_verifiedpermissions_policy_store.access.policy_store_id
 }
 
-output "access_env" {
-  description = "Settings of the access service (docs/configuration.md), none secret, for the Helm values."
+output "access" {
+  description = "The chart's values for sign-in and rights (access in values.yaml), none secret. No issuer until Google sign-in is set up."
   value = {
-    ARGUS_ACCESS_ENGINE          = "verified-permissions"
-    ARGUS_ACCESS_POLICY_STORE_ID = aws_verifiedpermissions_policy_store.access.policy_store_id
-    ARGUS_ACCESS_ISSUER          = local.cognito_issuer
-    ARGUS_ACCESS_CLIENT_ID       = aws_cognito_user_pool_client.web.id
-    ARGUS_ACCESS_AUTHORIZE_URL   = "${local.cognito_domain}/oauth2/authorize"
-    ARGUS_ACCESS_TOKEN_URL       = "${local.cognito_domain}/oauth2/token"
-    ARGUS_ACCESS_LOGOUT_URL      = "${local.cognito_domain}/logout"
+    policyStoreId = aws_verifiedpermissions_policy_store.access.policy_store_id
+    issuer        = local.google_enabled && local.sign_in_ready ? local.cognito_issuer : ""
+    clientId      = aws_cognito_user_pool_client.web.id
   }
 }

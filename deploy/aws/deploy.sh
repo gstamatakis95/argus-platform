@@ -142,7 +142,7 @@ cmd_images() {
   host="$(aws_out registry_host)"
   aws ecr get-login-password | docker login --username AWS --password-stdin "$host" >/dev/null 2>&1 ||
     die "registry sign-in failed"
-  for name in app access
+  for name in app
   do
     log "building $name for arm64"
     repository="$(aws_out "repositories.$name")"
@@ -167,9 +167,9 @@ chart_values() {
   jq -n --arg tag "$TAG" --arg url "https://$host" --slurpfile aws "$OUT/aws.json" '
     $aws[0].deploy.value as $d | {
       awsRegion: $d.region, uploadsBucket: $d.uploads_bucket,
-      images: { app: { repository: $d.repositories.app, tag: $tag }, access: { repository: $d.repositories.access, tag: $tag } },
+      images: { app: { repository: $d.repositories.app, tag: $tag } },
       database: { roles: { host: $d.rds_host, port: $d.rds_port, database: $d.rds_database, adminUser: $d.rds_admin_user } },
-      access: { publicUrl: $url, env: $aws[0].access_env.value }
+      access: ({ publicUrl: $url } + $aws[0].access.value)
     }'
 }
 
@@ -306,13 +306,13 @@ cmd_verify() {
   jq -r '"header = \"CF-Access-Client-Id: \(.access_client_id.value)\"",
     "header = \"CF-Access-Client-Secret: \(.access_client_secret.value)\""' "$OUT/cloudflare.json" > "$OUT/machine.curl"
   expect "the edge is up" 200 "$url/healthz"
-  for path in / /app/index.html /health /access/config.json /mcp
+  for path in / /app/index.html /health /sign-in /mcp
   do
     expect "a stranger is refused at $path" '302|401|403' "$url$path"
   done
   expect "a made-up login is refused" '302|401|403' -H "cf-access-jwt-assertion: e30.e30.e30" "$url/health"
   expect "a machine gets the app's health through the tunnel" 200 --config "$OUT/machine.curl" "$url/health"
-  expect "a machine gets the access service" 200 --config "$OUT/machine.curl" "$url/access/config.json"
+  expect "a machine gets the ways to sign in" 200 --config "$OUT/machine.curl" "$url/sign-in"
 }
 
 case "${1:-}" in

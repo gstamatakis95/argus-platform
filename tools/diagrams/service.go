@@ -8,7 +8,6 @@ var programs = [][2]string{
 	{"serve", "answers every request"},
 	{"worker", "reads files, runs the agents"},
 	{"relay", "keeps search up to date"},
-	{"argus-access", "who may do what"},
 }
 
 // dataStores are where the data is.
@@ -25,16 +24,12 @@ func overview() *canvas {
 	c.Box(495, 30, 435, 60, draw.Plain, "Programs and agents", "REST, gRPC and MCP")
 	c.Area(30, 124, 900, 104, "Cloudflare")
 	c.Box(50, 156, 860, 60, draw.Plain, "Edge Worker",
-		"serves the web UI, asks writes for the API token, limits the rate")
+		"serves the web UI, asks writes for a token or a sign-in, limits the rate")
 	c.Down("", pt{X: 247, Y: 90}, 124)
 	c.Down("", pt{X: 712, Y: 90}, 124)
-	c.Area(30, 268, 900, 150, "One Go program, argus-platform, and the access service next to it")
+	c.Area(30, 268, 900, 150, "One Go program, argus-platform, started in three roles")
 	for i, t := range programs {
-		tone := draw.Agent
-		if i == 3 {
-			tone = draw.People
-		}
-		c.Box(50+float64(i)*218, 312, 206, 84, tone, t[0], t[1])
+		c.Box(50+float64(i)*291, 312, 278, 84, draw.Agent, t[0], t[1])
 	}
 	c.Down("through a private tunnel", pt{X: 153, Y: 228}, 268)
 	c.Area(30, 458, 900, 112, "Data in AWS")
@@ -49,11 +44,11 @@ func overview() *canvas {
 }
 
 // coreParts is what argus-core holds.
-var coreParts = []string{"Algorithms and reasoning", "The workbench", "The API and the agent tools",
-	"Interfaces, each with a simple default"}
+var coreParts = []string{"Algorithms and reasoning", "The workbench", "People, teams, roles and workspaces",
+	"The API and the agent tools", "Interfaces, each with a simple default"}
 
 // platformParts is what argus-platform holds.
-var platformParts = []string{"Sign-in, workspaces, teams and roles", "OpenSearch, S3 and Datadog adapters",
+var platformParts = []string{"Sign-in with Google, Verified Permissions", "OpenSearch, S3 and Datadog adapters",
 	"Edge Worker and local stack", "Terraform for everything in the cloud"}
 
 // twoRepos shows what belongs to core and what belongs here.
@@ -61,7 +56,7 @@ func twoRepos() *canvas {
 	c := draw.New(960, 330, "What is in argus-core and what is in argus-platform")
 	c.Area(30, 30, 400, 270, "argus-core, the product")
 	for i, t := range coreParts {
-		c.Box(50, 72+float64(i)*54, 360, 44, draw.Agent, t)
+		c.Box(50, 66+float64(i)*46, 360, 38, draw.Agent, t)
 	}
 	c.Area(530, 30, 400, 270, "argus-platform, the service")
 	for i, t := range platformParts {
@@ -75,9 +70,9 @@ func twoRepos() *canvas {
 var requestChecks = []struct {
 	name, text, no string
 }{
-	{"Edge", "Does a write carry the API token? Is this caller too fast?", "401 or 429"},
-	{"Who is it?", "The workspace comes from the token, not from the request.", "401"},
-	{"May they?", "The access service checks this action here.", "403"},
+	{"Edge", "Does a write carry a token? Is this caller too fast?", "401 or 429"},
+	{"Who is it?", "A person or an agent that signed in, or whoever runs Argus.", "401"},
+	{"May they?", "Their roles have to allow this action here.", "403"},
 	{"The wall", "Postgres shows only rows of this workspace.", "no rows"},
 }
 
@@ -125,7 +120,7 @@ var twins = [][3]string{
 	{"Search", "OpenSearch in a container", "OpenSearch Service"},
 	{"Files", "SeaweedFS, which speaks S3", "S3"},
 	{"Sign-in", "a stand-in, any address works", "Cognito with Google"},
-	{"Permissions", "cedar-go", "Verified Permissions"},
+	{"Permissions", "Cedar, in the app", "Cedar and Verified Permissions"},
 }
 
 // localAndCloud puts the laptop next to the cloud, part by part.
@@ -213,12 +208,11 @@ func overviewPhone(p *phone) {
 	p.Box(draw.Plain, "Programs and agents", "REST, gRPC and MCP")
 	p.Down("")
 	p.Area("Cloudflare", func() {
-		p.Box(draw.Plain, "Edge Worker", "serves the web UI, asks writes for the API token, limits the rate")
+		p.Box(draw.Plain, "Edge Worker", "serves the web UI, asks writes for a token or a sign-in, limits the rate")
 	})
 	p.Down("through a private tunnel")
-	p.Area("One Go program, argus-platform, and the access service next to it", func() {
-		p.Card(draw.Agent, "", programs[:3]...)
-		p.Card(draw.People, "", programs[3])
+	p.Area("One Go program, argus-platform, started in three roles", func() {
+		p.Card(draw.Agent, "", programs...)
 	})
 	p.Down("")
 	p.Area("Data in AWS", func() {

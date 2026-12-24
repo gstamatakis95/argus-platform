@@ -36,7 +36,7 @@ A number on a dashboard turns red at the same value that alerts, because both re
 | Requests, search, Ask | they fail or get slow |
 | Jobs, agent runs, the relay | they fail, wait too long or fall behind |
 | Models | calls fail, get slow, or cost more than the daily limit |
-| Access | the service fails, the two permission engines disagree, or a policy change is not copied |
+| Access | calls about people and rights fail, the two engines disagree, or a policy change is not copied |
 | Postgres and OpenSearch | disk, memory, CPU or connections run out |
 | Programs | they restart, leak or log many errors. 30 minutes of silence alert too, unless `live = false`, which is for an environment that is not deployed yet |
 | Public address | it does not answer from two places in Europe, asked every 5 minutes |

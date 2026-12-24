@@ -1,12 +1,11 @@
-import { requireApiToken, requireInternal } from "./auth.ts"
+import { carriesSignIn, requireApiToken, requireInternal } from "./auth.ts"
 import { boolVar, type Env, isLocal } from "./env.ts"
 import { EdgeError, toEdgeError } from "./errors.ts"
-import { isAccessPath, proxyAccess } from "./gateway/access.ts"
 import { passThrough } from "./gateway/proxy.ts"
 import { clientIp, isReadMethod, jsonResponse, readJsonBody } from "./http.ts"
 import { enforceRateLimit } from "./limits.ts"
 import { createLogger, errorFields } from "./log.ts"
-import { personMayWrite, requireLogin } from "./login.ts"
+import { type Caller, personMayWrite, requireLogin } from "./login.ts"
 import { countRateLimited, gaugeTapAge } from "./metrics.ts"
 import { requestIdOf, startOrContinueTrace } from "./trace.ts"
 
@@ -21,11 +20,10 @@ export { WikiTap } from "./tap/tap.ts"
  *   GET  /internal/tap/pages              tracked set                       shared secret or API token
  *   PUT  /internal/tap/pages              replace tracked set (JSON list)   shared secret or API token
  *   POST /internal/tap/start|stop         run or stop the tap               shared secret or API token
- *   *    /mcp, /mcp/*                     pass-through to origin, streaming API token
- *   *    /access/*, /argus.access.v1.AccessService/*   pass-through to ACCESS_URL  the person's sign-in token
- *   *    /stub-idp/*                      pass-through to ACCESS_URL (env local only, the stub sign-in issuer)
+ *   *    /mcp, /mcp/*                     pass-through to origin, streaming API token, or a sign-in of the app
  *   GET  everything else                  proxied                           none at the edge
- *   *    everything else (writes)         proxied                           API token, or a person from the app's pages
+ *   *    everything else (writes)         proxied                           API token, a sign-in of the app, or a person
+ *                                                                           from the app's pages
  *
  * Outside env local everything but /healthz also needs a valid Cloudflare Access login (login.ts).
  */
@@ -66,9 +64,14 @@ async function internal(request: Request, env: Env, path: string): Promise<Respo
 
 /** The kind of route a request is for, as metrics name it: a closed set, never the path. */
 function routeKind(request: Request, path: string): string {
-	if (isAccessPath(path)) return "access"
 	if (path === "/mcp" || path.startsWith("/mcp/")) return "mcp"
 	return isReadMethod(request.method) ? "proxy" : "write"
+}
+
+/** Whether a write goes on to the origin without the API token. Locally the stand-in for the sign-in page is open. */
+function mayWrite(caller: Caller, request: Request, env: Env, path: string): boolean {
+	if (isLocal(env) && path.startsWith("/stub-idp/")) return true
+	return carriesSignIn(request) || personMayWrite(caller, request)
 }
 
 /** A file of the workbench UI, or null when there is none at this path and the request belongs to the origin. */
@@ -97,7 +100,7 @@ export async function handle(request: Request, env: Env, ctx: ExecutionContext):
 			response = await internal(request, env, path)
 		} else {
 			const caller = await requireLogin(request, env)
-			const page = isAccessPath(path) ? null : await staticPage(request, env)
+			const page = await staticPage(request, env)
 			if (page !== null) return page
 			try {
 				await enforceRateLimit(env, clientIp(request), log)
@@ -107,18 +110,15 @@ export async function handle(request: Request, env: Env, ctx: ExecutionContext):
 				throw error
 			}
 			const pc = { requestId, trace, log }
-			if (isAccessPath(path)) {
-				route = "access"
-				response = await proxyAccess(request, env, pc)
-			} else if (path === "/mcp" || path.startsWith("/mcp/")) {
+			if (path === "/mcp" || path.startsWith("/mcp/")) {
 				route = "mcp"
-				await requireApiToken(request, env)
+				if (!carriesSignIn(request)) await requireApiToken(request, env)
 				response = await passThrough(request, env, pc)
 			} else if (isReadMethod(request.method)) {
 				response = await passThrough(request, env, pc)
 			} else {
 				route = "write"
-				if (!personMayWrite(caller, request)) await requireApiToken(request, env)
+				if (!mayWrite(caller, request, env, path)) await requireApiToken(request, env)
 				response = await passThrough(request, env, pc)
 			}
 		}

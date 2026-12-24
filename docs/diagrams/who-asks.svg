@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" role="img">
-<title>What a request proves, and whose alerts it reaches</title>
+<title>What a request carries, and what it may do</title>
 <style>
 :root{--sheet:#f7f9f8;--area:#e7ecea;--ink:#13262c;--ink2:#4c5f64;--plain:#fff;--edge:#c6d0cc;--source:#f4e7c8;--agent:#dfe3f8;--store:#d3ebdd;--people:#f6dbe1;--mark:#f8dc7c;--source-s:#a16400;--agent-s:#2a3fcb;--store-s:#17734d;--people-s:#b02a4c}
 @media (prefers-color-scheme:dark){:root{--sheet:#142329;--area:#0e191c;--ink:#e3ebe8;--ink2:#a3b4b3;--plain:#22363d;--edge:#3a525a;--source:#44370f;--agent:#28367a;--store:#17452f;--people:#54213a;--mark:#806a14;--source-s:#e2ad4a;--agent-s:#93a5ff;--store-s:#62c99d;--people-s:#f08aa2}}
@@ -22,30 +22,30 @@ text{font-family:"Argus Sans",system-ui,sans-serif;fill:var(--ink)}
 </style>
 <rect class="sheet" width="960" height="440" rx="16"/>
 <text class="heading" x="30" y="34">It carries</text>
-<text class="heading" x="360" y="34">So it is made for</text>
-<text class="heading" x="690" y="34">Alerts it reaches</text>
+<text class="heading" x="360" y="34">So it is from</text>
+<text class="heading" x="690" y="34">It may do</text>
 <rect class="box people" x="30" y="54" width="240" height="74" rx="8"/>
-<text class="strong" x="44" y="84.5">A person's token</text>
-<text class="body" x="44" y="106.5">from their sign-in</text>
+<text class="strong" x="44" y="84.5">A sign-in</text>
+<text class="body" x="44" y="106.5">a session or an access token</text>
 <rect class="box people" x="360" y="54" width="240" height="74" rx="8"/>
-<text class="strong" x="374" y="84.5">That person</text>
-<text class="body" x="374" y="106.5">their verified address</text>
+<text class="strong" x="374" y="84.5">That person or agent</text>
+<text class="body" x="374" y="106.5">whatever name it gives</text>
 <rect class="box store" x="690" y="54" width="240" height="74" rx="8"/>
-<text class="strong" x="704" y="84.5">Their own</text>
-<text class="body" x="704" y="106.5">any other name is replaced</text>
+<text class="strong" x="704" y="84.5">What their roles allow</text>
+<text class="body" x="704" y="106.5">and nothing else</text>
 <path class="flow" d="M270 91L353 91"/>
 <path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(360 91) rotate(0)"/>
 <path class="flow" d="M600 91L683 91"/>
 <path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(690 91) rotate(0)"/>
 <rect class="box agent" x="30" y="146" width="240" height="74" rx="8"/>
-<text class="strong" x="44" y="176.5">An API token</text>
+<text class="strong" x="44" y="176.5">The API token</text>
 <text class="body" x="44" y="198.5">of the app or of the edge</text>
 <rect class="box agent" x="360" y="146" width="240" height="74" rx="8"/>
-<text class="strong" x="374" y="176.5">A machine</text>
+<text class="strong" x="374" y="176.5">Whoever runs Argus</text>
 <text class="body" x="374" y="198.5">it says whom it acts for</text>
 <rect class="box store" x="690" y="146" width="240" height="74" rx="8"/>
-<text class="strong" x="704" y="176.5">Those of whom it names</text>
-<text class="body" x="704" y="198.5">as a script needs</text>
+<text class="strong" x="704" y="176.5">Everything</text>
+<text class="body" x="704" y="198.5">as a script of ours needs</text>
 <path class="flow" d="M270 183L353 183"/>
 <path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(360 183) rotate(0)"/>
 <path class="flow" d="M600 183L683 183"/>
@@ -54,11 +54,11 @@ text{font-family:"Argus Sans",system-ui,sans-serif;fill:var(--ink)}
 <text class="strong" x="44" y="268.5">Neither, by default</text>
 <text class="body" x="44" y="290.5">a browser through the edge</text>
 <rect class="box quiet" x="360" y="238" width="240" height="74" rx="8"/>
-<text class="strong" x="374" y="268.5">Like a machine</text>
+<text class="strong" x="374" y="268.5">Whoever runs Argus</text>
 <text class="body" x="374" y="290.5">it says whom it acts for</text>
 <rect class="box store" x="690" y="238" width="240" height="74" rx="8"/>
-<text class="strong" x="704" y="268.5">Those of whom it names</text>
-<text class="body" x="704" y="290.5">open until people sign in</text>
+<text class="strong" x="704" y="268.5">Everything in “default”</text>
+<text class="body" x="704" y="290.5">until people have to sign in</text>
 <path class="flow" d="M270 275L353 275"/>
 <path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(360 275) rotate(0)"/>
 <path class="flow" d="M600 275L683 275"/>
@@ -67,11 +67,10 @@ text{font-family:"Argus Sans",system-ui,sans-serif;fill:var(--ink)}
 <text class="strong" x="44" y="360.5">Neither, sign-in required</text>
 <text class="body" x="44" y="382.5">a browser through the edge</text>
 <rect class="box quiet" x="360" y="330" width="240" height="74" rx="8"/>
-<text class="strong" x="374" y="360.5">A visitor</text>
-<text class="body" x="374" y="382.5">without a name</text>
+<text class="strong" x="374" y="372">Nobody</text>
 <rect class="box store" x="690" y="330" width="240" height="74" rx="8"/>
-<text class="strong" x="704" y="360.5">Nobody's</text>
-<text class="body" x="704" y="382.5">the answer is 403</text>
+<text class="strong" x="704" y="360.5">Nothing</text>
+<text class="body" x="704" y="382.5">it is asked to sign in</text>
 <path class="flow" d="M270 367L353 367"/>
 <path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(360 367) rotate(0)"/>
 <path class="flow" d="M600 367L683 367"/>

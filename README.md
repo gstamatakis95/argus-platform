@@ -31,7 +31,7 @@ go run ./cmd/argus-platform demo --gold ../argus-core/benchmarks/gold     # http
 | Path | What |
 | --- | --- |
 | `cmd/argus-platform` | The program: `serve`, `worker`, `relay`, `migrate` and a few helpers |
-| `cmd/argus-access`, `internal/access` | People, teams, roles and invites ([guide](docs/access.md)) |
+| `internal/app/cognito`, `internal/app/cedar` | Sign-in with Google, and who may do what ([guide](docs/access.md)) |
 | `internal/app/gate` | The check in front of every request |
 | `internal/app/opensearch` | Search |
 | `internal/app/objects`, `uploads`, `work` | Files, the upload API and the worker ([guide](docs/jobs.md)) |
@@ -43,7 +43,7 @@ go run ./cmd/argus-platform demo --gold ../argus-core/benchmarks/gold     # http
 | `deploy/site` | Settings of the public site with the guides ([guide](docs/hosting.md#the-public-site)) |
 | `deploy/pages` | The page on GitHub Pages that forwards to the service ([guide](docs/hosting.md#the-github-pages-address)) |
 | `examples/temper` | A demo of an app that acts on what argus knows, with approvals kept in memory or on Temper ([guide](examples/temper/README.md)) |
-| `tests/telemetry`, `tests/ui` | Traffic for the dashboards, and browser tests of the access screens |
+| `tests/telemetry`, `tests/ui` | Traffic for the dashboards, and a browser test of the sign-in |
 
 ## Test it
 

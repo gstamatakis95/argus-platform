@@ -21,22 +21,8 @@ var platform = map[string]telemetry.Metric{
 		Description: "Time a handler spent on one job"},
 	"argus.uploads.completions": {Kind: "count", Unit: "upload", Tags: []string{"outcome"},
 		Description: "Upload completions the API checked against S3"},
-	"argus.access.requests": {Kind: "count", Unit: "request", Tags: []string{"method", "code"},
-		Description: "Calls of the access service by method and answer"},
-	"argus.access.latency": {Kind: "histogram", Unit: "second", Tags: []string{"method"},
-		Description: "Time the access service took to answer a call"},
-	"argus.access.decisions": {Kind: "count", Unit: "decision", Tags: []string{"engine", "outcome"},
-		Description: "Permission decisions by engine and outcome (allow, deny, error)"},
-	"argus.access.decision.latency": {Kind: "histogram", Unit: "second", Tags: []string{"engine"},
-		Description: "Time an engine took to decide"},
 	"argus.access.engine_errors": {Kind: "count", Unit: "error", Tags: []string{},
 		Description: "Decisions Verified Permissions could not make, answered with cedar-go"},
-	"argus.access.policy_changes": {Kind: "count", Unit: "change", Tags: []string{"op", "outcome"},
-		Description: "Policy changes sent to Verified Permissions"},
-	"argus.access.outbox.pending": {Kind: "gauge", Unit: "change", Tags: []string{},
-		Description: "Policy changes waiting for Verified Permissions"},
-	"argus.access.outbox.oldest_age_seconds": {Kind: "gauge", Unit: "second", Tags: []string{},
-		Description: "Age of the oldest waiting policy change"},
 }
 
 // init adds them to the catalogue.

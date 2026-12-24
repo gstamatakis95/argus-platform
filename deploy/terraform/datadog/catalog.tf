@@ -1,4 +1,4 @@
-# Datadog Software Catalog: the system `argus` and one entity per deployed component (api, worker, relay, edge, access), in the
+# Datadog Software Catalog: the system `argus` and one entity per deployed component (api, worker, relay, edge), in the
 # catalog's v3 schema (github.com/DataDog/schema, service-catalog/v3), with resource datadog_software_catalog
 # (attribute `entity`, a YAML or JSON document).
 # Adapted from the old argus repository's infra/datadog/terraform/catalog.tf.
@@ -63,7 +63,11 @@ locals {
       languages   = ["go"]
       depends_on  = []
       paths = concat(
-        ["internal/app/gate/**", "internal/app/uploads/**", "internal/app/opensearch/**"], local.catalog_app_shared,
+        [
+          "internal/app/gate/**", "internal/app/cognito/**", "internal/app/cedar/**", "internal/app/uploads/**",
+          "internal/app/opensearch/**",
+        ],
+        local.catalog_app_shared,
       )
       docs = "docs/hosting.md"
     }
@@ -88,16 +92,6 @@ locals {
       depends_on  = []
       paths       = concat(["internal/app/opensearch/**"], local.catalog_app_shared)
       docs        = "docs/hosting.md"
-    }
-    (local.services.access) = {
-      display     = "Argus access"
-      description = "Teams, groups, invites and permissions: decides who may do what, and copies the policies to Verified Permissions."
-      tier        = "1"
-      type        = "grpc"
-      languages   = ["go"]
-      depends_on  = []
-      paths       = ["cmd/argus-access/**", "internal/access/**", "go.mod", "go.sum"]
-      docs        = "docs/access.md"
     }
   }
 }

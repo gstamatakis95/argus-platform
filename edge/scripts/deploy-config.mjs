@@ -1,7 +1,7 @@
 // Writes wrangler.deploy.json (git-ignored): wrangler.jsonc plus the ids of one account, which are never committed.
 // The deploy workflow runs it with values from Terraform, then `wrangler deploy --config wrangler.deploy.json --env dev`.
 //
-//   VPC_SERVICE_ID       the Workers VPC service that leads to the machine (bound as ORIGIN and ACCESS)
+//   VPC_SERVICE_ID       the Workers VPC service that leads to the machine (bound as ORIGIN)
 //   ACCESS_TEAM_DOMAIN   the Cloudflare Access team's address
 //   ACCESS_AUD           the audience tag of the Access application in front of the Worker
 import { writeFileSync } from "node:fs"
@@ -23,6 +23,6 @@ const { rawConfig: config } = readRawConfig({ config: fileURLToPath(input) })
 const id = need("VPC_SERVICE_ID")
 const team = need("ACCESS_TEAM_DOMAIN").replace(/^https?:\/\//, "")
 const target = config.env[ENV]
-target.vpc_services = ["ORIGIN", "ACCESS"].map((binding) => ({ binding, service_id: id }))
+target.vpc_services = [{ binding: "ORIGIN", service_id: id }]
 Object.assign(target.vars, { ACCESS_TEAM_DOMAIN: `https://${team}`, ACCESS_AUD: need("ACCESS_AUD") })
 writeFileSync(output, `${JSON.stringify(config, null, "\t")}\n`)

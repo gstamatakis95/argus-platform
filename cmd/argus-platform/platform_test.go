@@ -20,14 +20,12 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/gstamatakis95/argus-core/ports/blob"
 
-	accessv1 "github.com/gstamatakis95/argus-platform/gen/go/argus/access/v1"
-	"github.com/gstamatakis95/argus-platform/gen/go/argus/access/v1/accessv1connect"
+	"github.com/gstamatakis95/argus-platform/internal/app/cognito"
 	"github.com/gstamatakis95/argus-platform/internal/app/config"
 	"github.com/gstamatakis95/argus-platform/internal/app/objects"
 	"github.com/gstamatakis95/argus-platform/internal/app/opensearch"
@@ -66,27 +64,6 @@ func emptyDatabase(t *testing.T) string {
 	return u.String()
 }
 
-// people is an access service where ada may do everything in acme and bob may only read there.
-type people struct {
-	accessv1connect.UnimplementedAccessServiceHandler
-}
-
-// Check answers for ada and bob.
-func (people) Check(_ context.Context, r *connect.Request[accessv1.CheckRequest]) (
-	*connect.Response[accessv1.CheckResponse], error) {
-	who := r.Header().Get("Authorization")
-	ok := r.Msg.GetTenant() == "acme" && r.Msg.GetNamespace() != "secret" &&
-		(who == "Bearer ada" || who == "Bearer bob" && strings.HasSuffix(r.Msg.GetAction(), ".read"))
-	return connect.NewResponse(&accessv1.CheckResponse{Allowed: ok}), nil
-}
-
-// WhoAmI names everybody by their token.
-func (people) WhoAmI(_ context.Context, r *connect.Request[accessv1.WhoAmIRequest]) (
-	*connect.Response[accessv1.WhoAmIResponse], error) {
-	who, _ := strings.CutPrefix(r.Header().Get("Authorization"), "Bearer ")
-	return connect.NewResponse(&accessv1.WhoAmIResponse{Name: who + "@example.com"}), nil
-}
-
 // platform is the platform running in the test.
 type platform struct {
 	t      *testing.T
@@ -94,24 +71,26 @@ type platform struct {
 	cfg    config.Config
 	url    string
 	bucket *objects.Memory
+	tokens map[string]string
 }
 
-// launch migrates and starts everything but the loops. Settings of its own are given in pairs.
+// launch is start with the workspace acme, which ada owns. There bob may only read, and cat edits the namespace default
+// and nothing else.
 func launch(t *testing.T, own ...string) *platform {
 	t.Helper()
-	return launchFor(t, people{}, own...)
+	p := start(t, own...)
+	p.must("ada", "CreateWorkspace", map[string]any{"id": "acme", "name": "Acme"})
+	p.invite("bob", "viewer")
+	p.invite("cat", "member", map[string]any{"namespace": "default", "role": "editor"})
+	return p
 }
 
-// launchFor is launch with an access service of the test's own.
-func launchFor(t *testing.T, who accessv1connect.AccessServiceHandler, own ...string) *platform {
+// start migrates and starts everything but the loops. Settings of its own are given in pairs.
+func start(t *testing.T, own ...string) *platform {
 	t.Helper()
-	mux := http.NewServeMux()
-	mux.Handle(accessv1connect.NewAccessServiceHandler(who))
-	access := httptest.NewServer(mux)
-	t.Cleanup(access.Close)
 	set := map[string]string{"ARGUS_DATABASE_URL": emptyDatabase(t), "ARGUS_ENV": "test", "ARGUS_API_TOKEN": "tok",
 		"ARGUS_ORIGIN_SHARED_SECRET": "edge", "ARGUS_UPLOADS_BUCKET": "memory", "ARGUS_TELEMETRY": "none",
-		"ARGUS_ACCESS_URL": access.URL, "ARGUS_SEARCH_URL": ""}
+		"ARGUS_ACCESS_ISSUER": config.StubIssuer, "ARGUS_SEARCH_URL": ""}
 	if os.Getenv("ARGUS_TEST_OS_URL") != "" {
 		set["ARGUS_SEARCH_URL"] = os.Getenv("ARGUS_TEST_OS_URL") + "?prefix=argus-" + strings.ToLower(rand.Text()[:8])
 	}
@@ -143,7 +122,49 @@ func launchFor(t *testing.T, who accessv1connect.AccessServiceHandler, own ...st
 	}
 	ts := httptest.NewServer(a.core.Handler())
 	t.Cleanup(ts.Close)
-	return &platform{t: t, a: a, cfg: cfg, url: ts.URL, bucket: a.bucket.(*objects.Memory)}
+	return &platform{t: t, a: a, cfg: cfg, url: ts.URL, bucket: a.bucket.(*objects.Memory),
+		tokens: map[string]string{}}
+}
+
+// token is an ID token of somebody at example.org.
+func (p *platform) token(who string) string {
+	p.t.Helper()
+	if p.tokens[who] == "" {
+		raw, err := p.a.stub.Sign(who+"@example.org", "", cognito.StubClient, time.Hour)
+		if err != nil {
+			p.t.Fatal(err)
+		}
+		p.tokens[who] = raw
+	}
+	return p.tokens[who]
+}
+
+// through are the headers of a person's request behind the edge.
+func (p *platform) through(who, tenant string) []string {
+	p.t.Helper()
+	return []string{"x-argus-edge-auth", "edge", "authorization", "Bearer " + p.token(who), "x-argus-tenant", tenant,
+		"content-type", "application/json"}
+}
+
+// must makes a call of the access service that has to work.
+func (p *platform) must(who, method string, body map[string]any) map[string]any {
+	p.t.Helper()
+	code, got := p.call("POST", accessRPC+method, body, p.through(who, "acme")...)
+	if code != http.StatusOK {
+		p.t.Fatalf("%s by %s: %d %v", method, who, code, got)
+	}
+	return got
+}
+
+// accessRPC is where the calls of the access service are.
+const accessRPC = "/argus.access.v1.AccessService/"
+
+// invite has ada invite somebody to acme, who accepts.
+func (p *platform) invite(who, role string, grants ...map[string]any) {
+	p.t.Helper()
+	made := p.must("ada", "CreateInvite", map[string]any{"tenant": "acme", "email": who + "@example.org", "role": role,
+		"grants": grants})
+	p.must(who, "AcceptInvite", map[string]any{"tenant": "acme", "id": made["id"]})
 }
 
 // call makes a request with headers given in pairs and reads the JSON answer.
@@ -173,8 +194,7 @@ func (p *platform) as(who, method, path string, body any) (int, map[string]any) 
 // asIn is as in another namespace than the default one.
 func (p *platform) asIn(who, namespace, method, path string, body any) (int, map[string]any) {
 	p.t.Helper()
-	return p.call(method, path, body, "x-argus-edge-auth", "edge", "x-argus-user-token", who, "x-argus-tenant", "acme",
-		"x-argus-user", who+"@example.org", "x-argus-namespace", namespace)
+	return p.call(method, path, body, append(p.through(who, "acme"), "x-argus-namespace", namespace)...)
 }
 
 // job reads the job in an answer.
@@ -224,6 +244,15 @@ func (p *platform) drain() {
 	}
 }
 
+// found searches for the company in the uploaded page and expects at least so many results, or none.
+func (p *platform) found(want int, headers ...string) {
+	p.t.Helper()
+	code, got := p.call("GET", "/search?q=globex", nil, headers...)
+	if l, _ := got["results"].([]any); code != http.StatusOK || len(l) < want || want == 0 && len(l) > 0 {
+		p.t.Fatalf("search with %q: %d %v", headers[:2], code, got)
+	}
+}
+
 // TestUploadReachesSearch follows a file all the way and checks that another workspace does not see it.
 func TestUploadReachesSearch(t *testing.T) {
 	p := launch(t)
@@ -250,14 +279,9 @@ func TestUploadReachesSearch(t *testing.T) {
 	if (err != nil) != (p.cfg.SearchURL == "") {
 		t.Fatalf("relay %v", err)
 	}
-	code, got = p.as("ada", "GET", "/search?q=globex", nil)
-	if l, _ := got["results"].([]any); code != http.StatusOK || len(l) == 0 {
-		t.Fatalf("search %d %v", code, got)
-	}
-	code, got = p.call("GET", "/search?q=globex", nil, "authorization", "Bearer tok", "x-argus-tenant", "acme")
-	if l, _ := got["results"].([]any); code != http.StatusOK || len(l) != 0 {
-		t.Fatalf("a machine read acme by naming it: %d %v", code, got)
-	}
+	p.found(1, "authorization", "Bearer "+p.token("ada"), "x-argus-tenant", "acme")
+	p.found(1, "authorization", "Bearer tok", "x-argus-tenant", "acme")
+	p.found(0, "x-argus-edge-auth", "edge", "argus-tenant", "acme", "x-argus-tenant", "acme")
 	if code, _ = p.call("GET", "/platform/jobs/"+j, nil, "authorization", "Bearer tok"); code != http.StatusNotFound {
 		t.Fatalf("another tenant sees the job: %d", code)
 	}
@@ -343,7 +367,8 @@ func TestRefusedUploads(t *testing.T) {
 	}{
 		{"ada", "filename", "a.exe", 415}, {"ada", "content_type", "nonsense", 400}, {"ada", "size", 1 << 40, 413},
 		{"ada", "size", 0, 422}, {"ada", "modified", "yesterday", 422}, {"ada", "namespace", "No/Good", 400},
-		{"ada", "namespace", "secret", 403}, {"bob", "filename", "a.md", 403},
+		{"cat", "filename", "b.md", 201},
+		{"cat", "namespace", "secret", 403}, {"bob", "filename", "a.md", 403},
 	} {
 		body := map[string]any{}
 		for k, v := range good {
@@ -459,25 +484,23 @@ func (p *platform) raw(path, body string, headers ...string) (int, string) {
 	return resp.StatusCode, string(b)
 }
 
-// TestAgentToolsNeedASignIn asks /mcp for its tools as everybody who may not have them. Core leaves this check to the
-// platform, since the platform brings an Authenticator.
+// TestAgentToolsNeedASignIn asks /mcp for its tools as everybody who may not have them, and as those who may.
 func TestAgentToolsNeedASignIn(t *testing.T) {
 	p := launch(t)
 	const list = `{"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}`
-	edge := func(who string) []string {
-		return []string{"x-argus-edge-auth", "edge", "x-argus-user-token", who, "x-argus-tenant", "acme"}
-	}
+	edge := func(who string) []string { return p.through(who, "acme") }
 	for name, c := range map[string]struct {
 		headers []string
 		want    int
 	}{
-		"nobody":                   {nil, 401},
-		"a wrong token":            {[]string{"authorization", "Bearer wrong"}, 401},
-		"an empty token":           {[]string{"authorization", "Bearer "}, 401},
-		"a wrong secret":           {[]string{"x-argus-edge-auth", "wrong"}, 401},
-		"a person past the edge":   {[]string{"x-argus-user-token", "ada", "x-argus-tenant", "acme"}, 401},
+		"nobody":         {nil, 401},
+		"a wrong token":  {[]string{"authorization", "Bearer wrong"}, 401},
+		"an empty token": {[]string{"authorization", "Bearer "}, 401},
+		"a wrong secret": {[]string{"x-argus-edge-auth", "wrong"}, 401},
+		"a person past the edge": {[]string{"authorization", "Bearer " + p.token("ada"),
+			"x-argus-tenant", "acme"}, 200},
 		"a name and no proof":      {[]string{"x-argus-user", "ada@example.org", "argus-tenant", "acme"}, 401},
-		"a person nobody knows":    {edge("eve"), 200},
+		"a person nobody knows":    {edge("eve"), 403},
 		"a person who only reads":  {edge("bob"), 200},
 		"a person who may edit":    {edge("ada"), 200},
 		"a machine with the token": {[]string{"authorization", "Bearer tok"}, 200},

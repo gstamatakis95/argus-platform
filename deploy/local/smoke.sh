@@ -13,8 +13,8 @@
 #  8. argus-platform check      in the app pod: an object goes into and out of the uploads bucket (SeaweedFS), the jobs
 #                               table answers (docs/jobs.md), and the Postgres role is bound by row-level security
 #  9. a file                    dropped on the workbench through the edge. The worker takes its job and reads it
-# 10. the access service        GET /access/config.json through the edge (the stub issuer is on), the access screens
-#                               at /access/, and an unauthenticated Me call answering 401 (docs/access.md)
+# 10. signing in                somebody signs in through the edge with the stand-in for Cognito, and an agent's token that
+#                               is none is refused (docs/access.md)
 # Exits non-zero at the first failed check.
 # shellcheck source=deploy/local/lib.sh source-path=SCRIPTDIR
 . "$(dirname "$0")/lib.sh"
@@ -144,17 +144,25 @@ done
 $(kc logs deployment/"$RELEASE"-worker -c worker --tail 5 2>&1)"
 pass "a dropped file was read by the worker (edge -> app -> S3 and queue -> worker)"
 
-# 10. the access service through the edge (sign-in, workspaces, teams, invites, docs/access.md)
-cfg="$(http "$EDGE_URL/access/config.json")" || fail "GET /access/config.json failed"
-case "$cfg" in *'"stub":true'*) pass "GET /access/config.json (edge -> access, stub issuer on)" ;;
-  *) fail "GET /access/config.json: $cfg" ;; esac
-code="$(http -o /dev/null -w '%{http_code}' "$EDGE_URL/access/")" || fail "GET /access/ failed"
-[ "$code" = 200 ] || fail "GET /access/ through the edge: HTTP $code"
-pass "GET /access/ (the access screens)"
-code="$(http -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' -d '{}' \
+# 10. signing in through the edge (docs/access.md): the way there, the stand-in's page, the way back, and the session
+jar="$(mktemp)"
+as_browser() {
+  http -b "$jar" -c "$jar" -o /dev/null -w '%{redirect_url}' "$@"
+}
+page="$(as_browser "$EDGE_URL/sign-in/stub?to=/")" || fail "GET /sign-in/stub failed"
+param() {
+  printf '%s' "$page" | sed -E "s/.*[?&]$1=([^&]*).*/\1/"
+}
+back="$(as_browser --data-urlencode email=owner@example.org -d "client_id=$(param client_id)&state=$(param state)" \
+  -d "redirect_uri=$(param redirect_uri)&code_challenge=$(param code_challenge)" "${page%%\?*}")" || fail "$page failed"
+as_browser "$back" >/dev/null || fail "coming back from the sign-in failed"
+me="$(http -b "$jar" -H "origin: $EDGE_URL" -H 'content-type: application/json' -d '{}' \
   "$EDGE_URL/argus.access.v1.AccessService/Me")" || fail "POST AccessService/Me failed"
-[ "$code" = 401 ] || fail "AccessService/Me without a token: HTTP $code (want 401)"
-pass "AccessService/Me without a sign-in answers 401"
+rm -f "$jar"
+case "$me" in *owner@example.org*) pass "signing in through the edge" ;; *) fail "AccessService/Me says $me" ;; esac
+code="$(http -o /dev/null -w '%{http_code}' -H 'authorization: Bearer argus_no_token' "$EDGE_URL/ontology")" || true
+[ "$code" = 401 ] || fail "a made-up token: HTTP $code (want 401)"
+pass "a made-up token is refused"
 
 rm -f /tmp/argus-smoke-*.json
 log "smoke: all checks passed"

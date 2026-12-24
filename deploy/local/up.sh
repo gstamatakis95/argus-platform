@@ -87,21 +87,19 @@ build_one() {
 }
 
 cmd_images() {
-  local app edge access
+  local app edge
   app="$(build_one app "$REPO_ROOT/deploy/images/app.Dockerfile" "GO_IMAGE=$GO_IMAGE")" || exit 1
   edge="$(build_one edge "$REPO_ROOT/deploy/images/edge.Dockerfile" "NODE_IMAGE=$NODE_IMAGE" \
     "GO_IMAGE=$GO_IMAGE")" || exit 1
-  access="$(build_one access "$REPO_ROOT/deploy/images/access.Dockerfile" "GO_IMAGE=$GO_IMAGE")" || exit 1
   mkdir -p "$(dirname "$IMAGES_ENV")"
-  printf 'APP_TAG=%s\nEDGE_TAG=%s\nACCESS_TAG=%s\n' "$app" "$edge" "$access" > "$IMAGES_ENV"
-  log "images: argus/app:$app argus/edge:$edge argus/access:$access"
+  printf 'APP_TAG=%s\nEDGE_TAG=%s\n' "$app" "$edge" > "$IMAGES_ENV"
+  log "images: argus/app:$app argus/edge:$edge"
 }
 
 load_tags() {
   [ -s "$IMAGES_ENV" ] || die "no built images recorded in .argus/images.env: run 'make images' first"
   # shellcheck disable=SC1090
   . "$IMAGES_ENV"
-  [ -n "${ACCESS_TAG:-}" ] || die "no access image recorded in .argus/images.env: run 'make images' again"
 }
 
 # Loads our images and the third-party ones into the node, so the cluster pulls nothing (no registry rate limits,
@@ -117,7 +115,7 @@ cmd_kind_load() {
       docker pull -q "$img" >/dev/null
     }
   done
-  for img in "argus/app:$APP_TAG" "argus/edge:$EDGE_TAG" "argus/access:$ACCESS_TAG" "$POSTGRES_IMAGE" "$OPENSEARCH_IMAGE" "$SEAWEEDFS_IMAGE"
+  for img in "argus/app:$APP_TAG" "argus/edge:$EDGE_TAG" "$POSTGRES_IMAGE" "$OPENSEARCH_IMAGE" "$SEAWEEDFS_IMAGE"
   do
     if docker exec "$CLUSTER-control-plane" crictl inspecti "$img" >/dev/null 2>&1 \
        || docker exec "$CLUSTER-control-plane" crictl inspecti "docker.io/$img" >/dev/null 2>&1
@@ -227,7 +225,7 @@ cmd_deploy() {
   # shellcheck disable=SC2086
   helm --kube-context "kind-$CLUSTER" upgrade --install "$RELEASE" "$CHART_DIR" -n "$NAMESPACE" \
     -f "$CHART_DIR/values-local.yaml" \
-    --set "images.app.tag=$APP_TAG" --set "images.edge.tag=$EDGE_TAG" --set "images.access.tag=$ACCESS_TAG" \
+    --set "images.app.tag=$APP_TAG" --set "images.edge.tag=$EDGE_TAG" \
     --set "secrets.name=$SECRET_NAME" \
     --set "local.postgres.image=$POSTGRES_IMAGE" --set "local.opensearch.image=$OPENSEARCH_IMAGE" \
     --set "local.seaweedfs.image=$SEAWEEDFS_IMAGE" \
@@ -235,14 +233,14 @@ cmd_deploy() {
   log "waiting for the rollouts"
   local r
   for r in statefulset/"$RELEASE"-postgres statefulset/"$RELEASE"-opensearch statefulset/"$RELEASE"-seaweedfs \
-           deployment/"$RELEASE"-access deployment/"$RELEASE"-app deployment/"$RELEASE"-relay deployment/"$RELEASE"-worker \
+           deployment/"$RELEASE"-app deployment/"$RELEASE"-relay deployment/"$RELEASE"-worker \
            deployment/"$RELEASE"-edge
   do
     kc rollout status "$r" --timeout 10m
   done
   kc get pods -o wide >&2
   wait_through_edge /health
-  wait_through_edge /access/config.json
+  wait_through_edge /sign-in
 }
 
 # A pod is Ready a moment before kube-proxy sends its Service's traffic to it: wait until a path answers through the

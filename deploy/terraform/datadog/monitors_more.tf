@@ -9,16 +9,16 @@ locals {
 
   monitor_definitions_more = merge({
     "access-errors" = {
-      name            = "Access service failing"
+      name            = "Calls about people and rights failing"
       type            = "query alert"
       query           = "sum(last_10m):sum:argus.access.requests{env:${var.env} AND ${local.our_fault}}.as_count() > 0"
-      service         = local.services.access
+      service         = local.services.api
       priority        = 1
       critical        = 0
       message         = <<-EOT
-        {{#is_alert}}The access service failed {{value}} calls in 10 minutes. People may be locked out.{{/is_alert}}
-        {{#is_recovery}}The access service answers again.{{/is_recovery}}
-        "Argus · Access" shows the calls, and the logs of ${local.services.access} the error.
+        {{#is_alert}}{{value}} calls about people and rights failed in 10 minutes. People may be locked out.{{/is_alert}}
+        {{#is_recovery}}They are answered again.{{/is_recovery}}
+        "Argus · Access" shows the calls, and the logs of ${local.services.api} the error.
       EOT
       on_missing_data = "resolve"
     }
@@ -27,7 +27,7 @@ locals {
       name            = "The two permission engines disagree"
       type            = "query alert"
       query           = "sum(last_1h):sum:argus.access.decisions{env:${var.env},engine:drift}.as_count() > 0"
-      service         = local.services.access
+      service         = local.services.api
       priority        = 2
       critical        = 0
       message         = <<-EOT
@@ -42,13 +42,13 @@ locals {
       name            = "Verified Permissions does not answer"
       type            = "query alert"
       query           = "sum(last_15m):sum:argus.access.engine_errors{env:${var.env}}.as_count() > 0"
-      service         = local.services.access
+      service         = local.services.api
       priority        = 2
       critical        = 0
       message         = <<-EOT
         {{#is_alert}}{{value}} questions to Verified Permissions failed in 15 minutes.{{/is_alert}}
         {{#is_recovery}}Verified Permissions answers again.{{/is_recovery}}
-        Check the role of the access service and the AWS status page.
+        Cedar in the app answers meanwhile. Check the role of the node and the AWS status page.
       EOT
       on_missing_data = "resolve"
     }
@@ -60,13 +60,13 @@ locals {
         "min(last_10m):max:argus.access.outbox.oldest_age_seconds{env:${var.env}}",
         " > ${var.access_outbox_age_critical_s}",
       ])
-      service         = local.services.access
+      service         = local.services.api
       priority        = 2
       critical        = var.access_outbox_age_critical_s
       message         = <<-EOT
         {{#is_alert}}A policy change has waited {{value}} s to reach Verified Permissions.{{/is_alert}}
         {{#is_recovery}}Policy changes are being copied again.{{/is_recovery}}
-        Until it arrives, a right that was taken away may still work. Check the logs of ${local.services.access}.
+        Until it arrives, a right that was taken away may still work. Check the logs of ${local.services.api}.
       EOT
       on_missing_data = "resolve"
     }
@@ -393,7 +393,7 @@ locals {
   # Every Go process reports its goroutines through the Agent every ten seconds. The edge has no such
   # process: tap-freshness covers it where the stream runs, and synthetics.tf where the public address is set.
   monitor_definitions_silent = {
-    for k in ["api", "worker", "relay", "access"] : "silent-${k}" => {
+    for k in ["api", "worker", "relay"] : "silent-${k}" => {
       name              = "${local.services[k]} went silent"
       type              = "query alert"
       query             = "min(last_15m):max:runtime.go.num_goroutine{env:${var.env},service:${local.services[k]}} < 1"

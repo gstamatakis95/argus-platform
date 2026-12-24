@@ -38,7 +38,7 @@ deploy/aws/from-machine.sh deploy
 <img src="diagrams/front-door.svg" alt="Who gets in, and how often that is checked"></picture>
 
 - Members of our Cloudflare account sign in with that account. Other people can be invited with `access_emails`, and get a one-time code by mail.
-- A machine sends the service token that Terraform makes. It may read. To write facts it also needs the edge's API token, and the access screens want their own sign-in.
+- A machine sends the service token that Terraform makes. It may read. To write facts it also needs the edge's API token, or a sign-in of the app.
 - A person who is signed in may also change things, but only from our own pages, so another website cannot do it for them.
 - Without the login set up, the edge refuses everything. It never falls back to open.
 

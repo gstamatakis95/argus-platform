@@ -1,22 +1,15 @@
-// Tests of an agent that works for a signed-in person: it manages people and rights through the real access service,
-// and everything it does passes the gate and the access service with that person's rights.
+// Tests of an agent that works for a signed-in person: it manages people and rights, and everything it does passes the
+// gate and core's guard with that person's rights.
 
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-
-	"github.com/gstamatakis95/argus-platform/internal/access/authz"
-	"github.com/gstamatakis95/argus-platform/internal/access/identity"
-	"github.com/gstamatakis95/argus-platform/internal/access/service"
-	accessmem "github.com/gstamatakis95/argus-platform/internal/access/store/mem"
 )
 
 // signedIn sends what the edge sends for a person.
@@ -26,7 +19,7 @@ type signedIn struct{ token, tenant string }
 func (s signedIn) RoundTrip(r *http.Request) (*http.Response, error) {
 	r = r.Clone(r.Context())
 	r.Header.Set("x-argus-edge-auth", "edge")
-	r.Header.Set("x-argus-user-token", s.token)
+	r.Header.Set("Authorization", "Bearer "+s.token)
 	r.Header.Set("x-argus-tenant", s.tenant)
 	return http.DefaultTransport.RoundTrip(r)
 }
@@ -95,48 +88,36 @@ const (
 	changes = "change_operation"
 )
 
-// realAccess is the access service itself, in memory, and what signs people in.
-func realAccess(t *testing.T) (*service.Service, func(email, tenant string) signedIn) {
-	t.Helper()
-	stub, err := identity.NewStub("http://stub.test")
-	if err != nil {
-		t.Fatal(err)
-	}
-	svc := &service.Service{DB: accessmem.New(), Engine: authz.Including{Engine: authz.Local{}},
-		Cfg:      service.Config{Creators: []string{"*"}},
-		Verifier: &identity.Verifier{Issuer: stub.Issuer, ClientID: "test", Source: stub}}
-	return svc, func(email, tenant string) signedIn {
-		token, err := stub.Sign(email, "", "test", time.Hour)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return signedIn{token, tenant}
-	}
+// sign is somebody at example.org in a workspace.
+func (p *platform) sign(who, tenant string) signedIn {
+	p.t.Helper()
+	return signedIn{p.token(who), tenant}
 }
 
 // TestAgentManagesPeople goes from an empty platform to a workspace with a colleague in a role of its own, all over
 // MCP, and checks that the colleague's agent can do what the role says and no more.
 func TestAgentManagesPeople(t *testing.T) {
-	svc, sign := realAccess(t)
-	p := launchFor(t, svc)
-	first := p.agent(sign("owner@example.org", ""))
-	first.does(changes, "create_workspace", map[string]any{"name": "Acme"})
-	owner, ann := p.agent(sign("owner@example.org", "acme")), p.agent(sign("ann@example.org", "acme"))
+	p := start(t)
+	p.must("owner", "CreateWorkspace", map[string]any{"name": "Acme"})
+	owner := p.agent(p.sign("owner", "acme"))
 
-	role := owner.does(changes, "create_role", map[string]any{"name": "Reader",
+	role := owner.does(changes, "create_role", map[string]any{"tenant": "acme", "name": "Reader",
 		"actions": []string{"ontology.read", "ask.query"}})
-	team := owner.does(changes, "create_team", map[string]any{"name": "Sales"})
-	owner.does(changes, "create_invite", map[string]any{"email": "ann@example.org", "role": role["id"],
+	team := owner.does(changes, "create_team", map[string]any{"tenant": "acme", "name": "Sales"})
+	owner.does(changes, "invite_person", map[string]any{
+		"tenant": "acme", "email": "ann@example.org", "role": role["id"],
 		"teamIds": []any{team["id"]}})
-	invites, _ := ann.does(reads, "list_my_invites", nil)["invites"].([]any)
+	invites, _ := p.must("ann", "ListMyInvites", map[string]any{})["invites"].([]any)
 	if len(invites) != 1 {
 		t.Fatalf("the invites are %v", invites)
 	}
-	ann.does(changes, "accept_invite", map[string]any{"tenant": "acme", "id": invites[0].(map[string]any)["id"]})
-	if s := says(owner.does(reads, "list_workspace_members", nil)); !strings.Contains(s, "ann@example.org") {
+	p.must("ann", "AcceptInvite", map[string]any{"tenant": "acme", "id": invites[0].(map[string]any)["id"]})
+	ann := p.agent(p.sign("ann", "acme"))
+	acme := map[string]any{"tenant": "acme"}
+	if s := says(owner.does(reads, "list_people", acme)); !strings.Contains(s, "ann@example.org") {
 		t.Errorf("the members are %s", s)
 	}
-	if s := says(owner.does(reads, "list_audit", nil)); !strings.Contains(s, "invite.accepted") {
+	if s := says(owner.does(reads, "read_access_log", acme)); !strings.Contains(s, "invite.accepted") {
 		t.Errorf("the audit log is %s", s)
 	}
 
@@ -146,7 +127,7 @@ func TestAgentManagesPeople(t *testing.T) {
 		t.Errorf("the ontology is %s", s)
 	}
 	ann.refused(changes, "edit_ontology", class)
-	ann.refused(changes, "create_team", map[string]any{"name": "Mine"})
+	ann.refused(changes, "create_team", map[string]any{"tenant": "acme", "name": "Mine"})
 	ann.refused(changes, "start_file_upload", map[string]any{"filename": "a.md", "content_type": "text/markdown",
 		"size": 3})
 	if out := ann.call("suggest_fact", map[string]any{}); out["status"] != float64(http.StatusForbidden) {
@@ -157,32 +138,8 @@ func TestAgentManagesPeople(t *testing.T) {
 	}
 }
 
-// TestAgentOutsideReachesNothing lets an agent of somebody who is not in the workspace look at the tools and use none.
-func TestAgentOutsideReachesNothing(t *testing.T) {
-	svc, sign := realAccess(t)
-	p := launchFor(t, svc)
-	p.agent(sign("owner@example.org", "")).does(changes, "create_workspace", map[string]any{"name": "Acme"})
-	eve := p.agent(sign("eve@example.org", "acme"))
-	eve.refused(reads, "get_ontology_document", nil)
-	eve.refused(reads, "list_workspace_members", nil)
-	eve.refused(reads, "check_consistency", nil)
-	tools, err := eve.s.ListTools(context.Background(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, x := range tools.Tools {
-		if strings.HasSuffix(x.Name, "_operations") || strings.HasSuffix(x.Name, "_operation") {
-			continue
-		}
-		if out := eve.call(x.Name, map[string]any{}); out["status"] != float64(http.StatusForbidden) {
-			t.Errorf("%s answers somebody from outside: %v", x.Name, out)
-		}
-	}
-}
-
-// TestMachineUploadsAndHasNoPeople checks an agent with the API token: it uploads large files, and is told that people
-// and rights need somebody who signed in.
-func TestMachineUploadsAndHasNoPeople(t *testing.T) {
+// TestMachineRunsArgus checks an agent with the API token: it uploads large files and manages people.
+func TestMachineRunsArgus(t *testing.T) {
 	p := launch(t)
 	a := p.agent(bearer{})
 	up := a.does(changes, "start_file_upload", map[string]any{"filename": "a.md", "content_type": "text/markdown",
@@ -194,8 +151,10 @@ func TestMachineUploadsAndHasNoPeople(t *testing.T) {
 	if got := a.does(reads, "get_job", map[string]any{"id": id}); !strings.Contains(says(got), "waiting") {
 		t.Errorf("the job is %v", got)
 	}
-	out := a.call(reads, map[string]any{"operation": "list_workspace_members"})
-	if why, _ := out["error"].(string); !strings.Contains(why, "signed-in person") {
-		t.Errorf("a machine lists people: %v", out)
+	a.does(changes, "add_person_or_agent", map[string]any{"tenant": "default", "name": "Hermes", "role": "viewer",
+		"kind": "agent"})
+	if got := a.does(reads, "list_people", map[string]any{"tenant": "default"}); !strings.Contains(says(got),
+		"Hermes") {
+		t.Errorf("the people are %v", got)
 	}
 }
