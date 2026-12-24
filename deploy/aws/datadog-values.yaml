@@ -36,7 +36,10 @@ datadog:
     enabled: true
   serviceMonitoring:
     enabled: true
+  # Its tables in the kernel are made for 131072 connections by default and took 460 MB. One small server has hundreds.
   systemProbe:
+    maxTrackedConnections: 16384
+    conntrackMaxStateSize: 16384
     enableOOMKill: true
     enableTCPQueueLength: true
   # Known vulnerabilities in the images that run here, read in place from the store of k3s (agents.volumes below), so
@@ -93,7 +96,7 @@ agents:
     systemProbe:
       resources:
         requests: { cpu: 50m, memory: 256Mi }
-        limits: { memory: 640Mi }
+        limits: { memory: 768Mi }
     processAgent:
       resources:
         requests: { cpu: 20m, memory: 64Mi }

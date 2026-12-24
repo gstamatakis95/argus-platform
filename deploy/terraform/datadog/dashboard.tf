@@ -44,7 +44,7 @@ locals {
           },
           {
             title = "Slowest 5% of requests take over (s)", kind = "query_value", w = 3, unit = "s"
-            q     = "p95:argus.http.latency{${local.e},${local.no_probes}}"
+            q     = "p95:argus.http.latency{${local.e},${local.no_probes},${local.no_models}}"
             warn  = var.api_p95_warning_s, crit = var.api_p95_critical_s
           },
           {
@@ -102,7 +102,7 @@ locals {
             q     = "sum:argus.http.requests{${local.e},${local.no_probes}} by {status_class}.as_count()"
           },
           { title = "Request time, slowest 5% (s)", w = 4
-            q     = "p95:argus.http.latency{${local.e},${local.no_probes}}"
+            q     = "p95:argus.http.latency{${local.e},${local.no_probes},${local.no_models}}"
             warn  = var.api_p95_warning_s, crit = var.api_p95_critical_s
           },
           {
