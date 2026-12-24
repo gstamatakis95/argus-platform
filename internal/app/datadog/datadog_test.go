@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"math"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -89,6 +90,62 @@ func TestAgentGetsClosedTags(t *testing.T) {
 	}
 	if strings.Contains(got, "never a tag") {
 		t.Error("a tag outside the catalogue was sent")
+	}
+}
+
+// TestSmallCountsAddUp checks that the cost of cheap calls is neither lost nor counted twice.
+func TestSmallCountsAddUp(t *testing.T) {
+	var s small
+	sent := 0.0
+	for range 25 {
+		sent += s.add("cost", []string{"step:ask", "model:m"}, 0.0001)
+	}
+	if sent < leastCount || sent > 0.0025 {
+		t.Errorf("sent %v while counting", sent)
+	}
+	if got := s.add("cost", []string{"step:other"}, 2); got != 2 {
+		t.Errorf("a large count became %v", got)
+	}
+	s.each(func(name string, tags []string, v float64) {
+		if name != "cost" || strings.Join(tags, ",") != "model:m,step:ask" {
+			t.Errorf("%s %v is left", name, tags)
+		}
+		sent += v
+	})
+	if math.Abs(sent-0.0025) > 1e-9 {
+		t.Errorf("sent %v in all", sent)
+	}
+}
+
+// TestModelCallsUseDatadogsNames reads the record of a model call as an Agent gets it.
+func TestModelCallsUseDatadogsNames(t *testing.T) {
+	clean(t)
+	got := make(chan string, 8)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if b, _ := io.ReadAll(r.Body); strings.HasSuffix(r.URL.Path, "/llmobs") {
+			got <- string(b)
+		}
+		_, _ = io.WriteString(w, `{"endpoints":["/v0.4/traces","/evp_proxy/v2/"]}`)
+	}))
+	defer srv.Close()
+	t.Setenv("DD_TRACE_AGENT_URL", srv.URL)
+	t.Setenv("DD_INSTRUMENTATION_TELEMETRY_ENABLED", "false")
+	s := load("argus-api", "1", "local")
+	s.logs, s.profiling = false, false
+	k, err := start(s, slog.LevelInfo, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	k.LLM(context.Background(), telemetry.LLMCall{Step: "answer", Model: "m", Provider: "p", Outcome: "ok",
+		InputTokens: 18, OutputTokens: 5, CostUSD: 0.25})
+	k.Close()
+	select {
+	case body := <-got:
+		if !strings.Contains(body, `"total_cost":0.25`) || strings.Contains(body, `"argus.`) {
+			t.Error(body)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no record of the call")
 	}
 }
 

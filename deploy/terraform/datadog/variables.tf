@@ -418,7 +418,7 @@ variable "ai_gateway_input_tokens_per_minute" {
 }
 
 variable "ai_gateway_enforce" {
-  description = "Refuse calls over the budget or the rate limit. False only alerts, until real calls have shown the right prices."
+  description = "Refuse calls over the budget or the rate limit. False only alerts."
   type        = bool
-  default     = false
+  default     = true
 }

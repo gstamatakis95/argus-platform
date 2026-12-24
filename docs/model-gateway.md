@@ -23,9 +23,9 @@ So the gateway never replaces the budget in [`argus.yaml`](configuration.md). A 
 | Spend in a month | $50, a warning at 80% | `ai_gateway_monthly_budget_usd` |
 | Calls in a minute | 300 | `ai_gateway_requests_per_minute` |
 | Tokens sent in a minute | 2 million | `ai_gateway_input_tokens_per_minute` |
-| What happens above them | an alert | `ai_gateway_enforce`. With `true` calls are refused |
+| What happens above them | calls are refused | `ai_gateway_enforce`. With `false` there is only an alert |
 
-Start with alerts. Refuse calls only after the spend in Datadog has matched the bill for some days.
+With another provider or new models, start with alerts and refuse calls once the spend in Datadog matches the bill.
 
 When the gateway refuses a call, argus does this:
 

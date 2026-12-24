@@ -63,6 +63,45 @@ func (d dogstatsd) close() {
 	_ = d.c.Close()
 }
 
+// leastCount is the smallest count that is sent. Datadog showed 0 for counts below about 0.0001, and a call to a small
+// model costs less than that in dollars.
+const leastCount = 0.001
+
+// small keeps counts that are too small to send, each until it reaches leastCount.
+type small struct {
+	mu   sync.Mutex
+	held map[series]float64
+}
+
+// add takes a count and returns what to send now: 0 while it is too small, else everything held.
+func (s *small) add(name string, tags []string, value float64) float64 {
+	slices.Sort(tags)
+	k := series{name, strings.Join(tags, ",")}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if value += s.held[k]; value >= leastCount {
+		delete(s.held, k)
+		return value
+	}
+	if s.held == nil {
+		s.held = map[series]float64{}
+	}
+	s.held[k] = value
+	return 0
+}
+
+// each hands over what is still held, once.
+func (s *small) each(send func(name string, tags []string, value float64)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for k, v := range s.held {
+		if v > 0 {
+			send(k.name, strings.Split(k.tags, ","), v)
+		}
+	}
+	s.held = nil
+}
+
 // series is a metric with one set of tags.
 type series struct{ name, tags string }
 
