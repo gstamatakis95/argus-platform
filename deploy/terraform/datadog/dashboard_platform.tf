@@ -40,14 +40,15 @@ locals {
       rows = [
         [
           {
-            title = "Tool calls by tool", w = 4, display = "bars"
+            title = "Tool calls by tool", w = 3, display = "bars"
             q     = "sum:argus.mcp.calls{${local.e}} by {tool}.as_count()"
           },
           {
-            title = "Tool calls by result", w = 4, display = "bars"
+            title = "Tool calls by result", w = 3, display = "bars"
             q     = "sum:argus.mcp.calls{${local.e}} by {outcome}.as_count()"
           },
-          { title = "Gateway time (ms)", q = "avg:aws.bedrock_agentcore.latency{*}", w = 4 },
+          { title = "Tool call time, slowest 5% (s)", q = "p95:argus.mcp.latency{${local.e}} by {tool}", w = 3 },
+          { title = "Gateway time (ms)", q = "avg:aws.bedrock_agentcore.latency{*}", w = 3 },
         ],
         [
           {

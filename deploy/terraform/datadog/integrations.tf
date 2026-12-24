@@ -39,7 +39,7 @@ variable "distributions_never_sent" {
   type        = list(string)
   default = [
     "argus.llm.latency", "argus.jobs.duration", "argus.rpc.latency", "argus.relay.batch.duration",
-    "argus.access.decision.latency",
+    "argus.access.decision.latency", "argus.mcp.latency",
   ]
 }
 
@@ -55,6 +55,7 @@ locals {
     "argus.relay.batch.duration"    = []
     "argus.jobs.duration"           = ["kind"]
     "argus.rpc.latency"             = ["rpc_service", "method", "code"]
+    "argus.mcp.latency"             = ["tool", "operation", "outcome", "agent"]
     "argus.access.latency"          = ["method"]
     "argus.access.decision.latency" = ["engine"]
   }

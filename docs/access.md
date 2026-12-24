@@ -29,8 +29,6 @@ A role is given to a **person** or to a **team**, on the **whole workspace** or 
 
 You can also make your own role from the same list of actions.
 
-**A role for an agent.** Make a role with **Read the graph**, **Ask the graph** and **Suggest facts**. An agent with it can use all the agent tools over MCP. It can suggest a fact or report a wrong answer, but a person still accepts or rejects it, and the agent cannot change anything itself.
-
 **Cloning a namespace.** Someone who may edit the ontology can [clone the namespace](https://github.com/gstamatakis95/argus-core/blob/main/docs/cloning.md). Rights given on one namespace do not carry over to its clones, so an admin has to give them there too. Rights on the whole workspace cover the clones as well.
 
 **Exploring a sample.** The same right loads a [sample](https://github.com/gstamatakis95/argus-core/blob/main/docs/samples.md) into a namespace of its own and deletes it again. Everyone with rights on the whole workspace can look at it.
@@ -42,6 +40,28 @@ These rules always hold:
 - A workspace always keeps at least one owner.
 - Someone who is removed loses their roles and teams at once.
 - Every change is in the audit log, with who did it.
+
+## Agents
+
+An agent that works for someone who signed in can do [whatever that person can](https://github.com/gstamatakis95/argus-core/blob/main/docs/agents.md), and nothing else. That holds for the graph and for everything on this page.
+
+<picture><source media="(max-width: 1199px)" srcset="diagrams/agent-rights-phone.svg">
+<img src="diagrams/agent-rights.svg" alt="An agent brings a person's token. Work on the graph is checked by the gate and done by core. Work on people and rights is done by the access service. Both ask what the person may do."></picture>
+
+| Over MCP an agent can | With the operations |
+| --- | --- |
+| Invite people, and accept or reject an invite | `create_invite`, `list_sent_invites`, `revoke_invite`, `list_my_invites`, `accept_invite`, `reject_invite` |
+| Change or remove members | `list_workspace_members`, `set_member_role`, `remove_member` |
+| Manage teams | `list_teams`, `create_team`, `update_team`, `delete_team`, `set_team_members` |
+| Give a person or a team a role on a namespace | `list_grants`, `grant_role`, `revoke_grant` |
+| Make roles | `list_roles`, `create_role`, `update_role`, `delete_role` |
+| See what someone can do, and who changed what | `get_effective_rights`, `list_audit` |
+| Manage workspaces and the namespaces that roles name | `get_my_account`, `create_workspace`, `rename_workspace`, `list_workspace_namespaces`, `register_namespace` |
+| Upload a large file | `start_file_upload`, `finish_file_upload`, `get_job` |
+
+**An agent that only suggests.** Make a role with **Read the graph**, **Ask the graph** and **Suggest facts**. An agent with it can suggest a fact or report a wrong answer. A person accepts or rejects it, and the agent cannot change anything itself.
+
+**An agent with an API token** is a machine and works for nobody. It can do everything in the graph of the default workspace, and is told that people and rights need somebody who signed in. Every agent that comes through the edge is one for now, because the edge [does not pass a person's token on yet](#requests-through-the-edge-without-a-sign-in-token).
 
 ## Whose name a request carries
 

@@ -51,6 +51,7 @@ argus-platform jobs requeue --kind upload  # give the parked ones another try
 | [core's `internal/kit/jobs`](https://github.com/gstamatakis95/argus-core/tree/main/internal/kit/jobs) | The table `argus_ops.jobs` and the rules for taking a job, in SQL |
 | `internal/app/work` | What the worker does for each kind of job |
 | `internal/app/uploads` | The upload API |
+| `internal/app/agents` | What agents can do over MCP besides everything in core |
 | `edge/src/jobs.ts` | How the live Wikipedia tap adds a job |
 
 The limits are listed in [configuration.md](configuration.md).

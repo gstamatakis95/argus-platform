@@ -45,8 +45,9 @@ import (
 
 // The headers the edge and its callers speak.
 const (
-	edgeHeader      = "X-Argus-Edge-Auth"
-	personHeader    = "X-Argus-User-Token"
+	edgeHeader = "X-Argus-Edge-Auth"
+	// PersonHeader holds the sign-in token of the person a request is made for.
+	PersonHeader    = "X-Argus-User-Token"
 	tenantHeader    = "X-Argus-Tenant"
 	namespaceHeader = "X-Argus-Namespace"
 	actorHeader     = "X-Argus-Actor"
@@ -216,21 +217,13 @@ func (g *Gate) nameOf(ctx context.Context, c caller) (string, error) {
 	return name, nil
 }
 
-// admit asks whether the person a request is made for may make it. The agent tools open to whoever may edit, and to
-// whoever holds all of agentRights.
+// admit asks whether the person a request is made for may make it. The agent tools open to everybody who signed in:
+// core asks Check before each tool, and an operation comes back here as a request of its own.
 func (g *Gate) admit(r *http.Request, s scope.Scope) error {
-	need := actionFor(r)
-	err := g.Allow(r.Context(), s, need)
-	var no *Denied
-	if need != access.OntologyEdit || !agentRoute(r.URL.Path) || !errors.As(err, &no) {
-		return err
+	if r.URL.Path == agentRoute {
+		return nil
 	}
-	for _, a := range agentRights {
-		if err := g.Allow(r.Context(), s, a); err != nil {
-			return err
-		}
-	}
-	return nil
+	return g.Allow(r.Context(), s, actionFor(r))
 }
 
 // identify checks the credentials and says who is calling.
@@ -242,7 +235,7 @@ func (g *Gate) identify(r *http.Request) (caller, bool) {
 		return c, false
 	}
 	if g.check != nil {
-		c.token = r.Header.Get(personHeader)
+		c.token = r.Header.Get(PersonHeader)
 	}
 	if c.token == "" {
 		c.visitor = g.cfg.RequireSignIn && g.check != nil && c.edge && !machine &&
