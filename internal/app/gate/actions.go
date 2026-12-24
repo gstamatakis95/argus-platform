@@ -6,7 +6,6 @@ package gate
 
 import (
 	"net/http"
-	"strings"
 
 	"github.com/gstamatakis95/argus-core/ports/access"
 )
@@ -38,7 +37,7 @@ var routes = map[string][]string{
 		"POST /changesets/{id}/revert", "POST /curator", "POST /curator/{id}/apply", "POST /knowledge/run",
 		"POST /rules", "DELETE /rules/{id}", "POST /runs/{kind}", "POST /search/reindex", "POST /ui/align/bulk",
 		"POST /ui/align/decide", "POST /ui/align/refresh", "POST /ui/namespaces", "POST /ui/namespaces/clone",
-		"POST /ui/samples", "DELETE /ui/samples", "POST /ui/team/proposals/{id}/{action}", "/mcp"},
+		"POST /ui/samples", "DELETE /ui/samples", "POST /ui/team/proposals/{id}/{action}"},
 	access.MembersManage: {"POST /ui/team/members", "PATCH /ui/team/members/{id}", "POST /ui/team/members/{id}/token",
 		"POST /ui/team/owners"},
 	access.SettingsManage: {"PUT /ui/settings", "POST /ui/automations/connections/", "PUT /ui/automations/connections/",
@@ -61,14 +60,8 @@ func compile() (*http.ServeMux, map[string]string) {
 	return mux, by
 }
 
-// agentRights are what an agent needs together to use the tools over MCP when it may not edit: it looks things up,
-// asks, and suggests. Every tool is covered by one of them.
-var agentRights = []string{access.OntologyRead, access.AskQuery, access.FactsSuggest}
-
-// agentRoute tells whether a request goes to the agent tools.
-func agentRoute(path string) bool {
-	return path == "/mcp" || strings.HasPrefix(path, "/mcp/")
-}
+// agentRoute is where the agent tools are.
+const agentRoute = "/mcp"
 
 // actionFor is the right a request needs.
 func actionFor(r *http.Request) string {

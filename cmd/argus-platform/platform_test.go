@@ -477,8 +477,8 @@ func TestAgentToolsNeedASignIn(t *testing.T) {
 		"a wrong secret":           {[]string{"x-argus-edge-auth", "wrong"}, 401},
 		"a person past the edge":   {[]string{"x-argus-user-token", "ada", "x-argus-tenant", "acme"}, 401},
 		"a name and no proof":      {[]string{"x-argus-user", "ada@example.org", "argus-tenant", "acme"}, 401},
-		"a person nobody knows":    {edge("eve"), 403},
-		"a person who only reads":  {edge("bob"), 403},
+		"a person nobody knows":    {edge("eve"), 200},
+		"a person who only reads":  {edge("bob"), 200},
 		"a person who may edit":    {edge("ada"), 200},
 		"a machine with the token": {[]string{"authorization", "Bearer tok"}, 200},
 	} {

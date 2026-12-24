@@ -23,6 +23,7 @@ var book = draw.Book{
 	"local-and-cloud": {Wide: localAndCloud, Phone: localAndCloudPhone},
 	"upload":          {Wide: upload, Phone: uploadPhone},
 	"fair-queue":      {Wide: fairQueue, Phone: fairQueuePhone},
+	"agent-rights":    {Wide: agentRights, Phone: agentRightsPhone},
 	"invite":          {Wide: invite, Phone: invitePhone},
 	"permissions":     {Wide: permissions, Phone: permissionsPhone},
 	"who-asks":        {Wide: whoAsks, Phone: whoAsksPhone},
