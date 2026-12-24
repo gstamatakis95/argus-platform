@@ -156,8 +156,8 @@ param() {
 back="$(as_browser --data-urlencode email=owner@example.org -d "client_id=$(param client_id)&state=$(param state)" \
   -d "redirect_uri=$(param redirect_uri)&code_challenge=$(param code_challenge)" "${page%%\?*}")" || fail "$page failed"
 as_browser "$back" >/dev/null || fail "coming back from the sign-in failed"
-me="$(http -b "$jar" -H "origin: $EDGE_URL" -H 'content-type: application/json' -d '{}' \
-  "$EDGE_URL/argus.access.v1.AccessService/Me")" || fail "POST AccessService/Me failed"
+me="$(http --compressed -b "$jar" -H "origin: $EDGE_URL" -H 'sec-fetch-site: same-origin' \
+  -H 'content-type: application/json' -d '{}' "$EDGE_URL/argus.access.v1.AccessService/Me")" || fail "POST AccessService/Me failed"
 rm -f "$jar"
 case "$me" in *owner@example.org*) pass "signing in through the edge" ;; *) fail "AccessService/Me says $me" ;; esac
 code="$(http -o /dev/null -w '%{http_code}' -H 'authorization: Bearer argus_no_token' "$EDGE_URL/ontology")" || true
