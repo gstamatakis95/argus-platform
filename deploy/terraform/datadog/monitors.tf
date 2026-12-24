@@ -10,17 +10,24 @@ locals {
   # Health checks are most of the traffic of a quiet service and always fast, so they never count as requests.
   no_probes = "!route:/healthz,!route:/readyz,!route:/health"
 
+  # Requests that wait for a language model take seconds by nature. They have their own limits, on argus.ask.latency
+  # and argus.llm.latency, so the limit for ordinary requests leaves them out.
+  no_models = join(",", [
+    "!route:/ask", "!route:/argus.ask.v1.askservice/ask", "!route:/argus.reasoner.v1.reasonerservice/ask",
+    "!route:/argus.extraction.v1.extractionservice/preview", "!route:/argus.llmgateway.v1.*",
+  ])
+
   monitor_definitions = {
     "api-p95-latency" = {
       name     = "API p95 latency"
       type     = "query alert"
-      query    = "percentile(last_10m):p95:argus.http.latency{env:${var.env},${local.no_probes}} > ${var.api_p95_critical_s}"
+      query    = "percentile(last_10m):p95:argus.http.latency{env:${var.env},${local.no_probes},${local.no_models}} > ${var.api_p95_critical_s}"
       service  = local.services.api
       priority = 2
       critical = var.api_p95_critical_s
       warning  = var.api_p95_warning_s
       message  = <<-EOT
-        {{#is_alert}}API p95 latency is {{value}} s over 10 minutes (alert: ${var.api_p95_critical_s} s).{{/is_alert}}
+        {{#is_alert}}API p95 latency is {{value}} s over 10 minutes (alert: ${var.api_p95_critical_s} s), model calls left out.{{/is_alert}}
         {{#is_recovery}}API p95 latency is back to normal.{{/is_recovery}}
         Open a slow trace in APM: the Postgres and OpenSearch spans show where a past read spends its time.
       EOT
