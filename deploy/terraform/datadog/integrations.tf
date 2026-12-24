@@ -38,8 +38,7 @@ variable "distributions_never_sent" {
   description = "Histograms Datadog has not received yet. It sets percentiles only on a metric it knows, so take a name out once it was sent."
   type        = list(string)
   default = [
-    "argus.llm.latency", "argus.jobs.duration", "argus.rpc.latency", "argus.relay.batch.duration",
-    "argus.access.decision.latency", "argus.search.rerank.latency", "argus.rules.action.latency",
+    "argus.llm.latency", "argus.rpc.latency", "argus.access.decision.latency", "argus.rules.action.latency",
     "argus.mcp.latency",
   ]
 }
