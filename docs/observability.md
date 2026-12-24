@@ -73,6 +73,22 @@ Argus picks the right one itself, from the address of an Agent or the key in the
 - The Agent sees how Postgres runs our statements, but it cannot read a table.
 - Session Replay records the page as people see it, so text on the page is included. What they type is hidden.
 
+## Looking into Postgres
+
+**Database Monitoring** in Datadog shows, for the database of `dev`:
+
+| Question | Where |
+| --- | --- |
+| Which statements cost the most, and who sends them? | Query Metrics. `application_name` is the program: `argus-api`, `argus-worker` or `argus-relay` |
+| How does Postgres run one of them? | the plan next to the statement |
+| What waits or blocks right now? | Query Samples, Active Connections |
+| Which tables are large, read from start to end, or need a vacuum? | **Argus · Platform**, and the tables' schemas |
+| What should change? | Recommendations, such as an index that is missing or that nothing uses |
+
+OpenSearch reports each index by itself: its size and its documents. The profiler shows for each program where time, memory and waiting for locks go.
+
+Left out on purpose, because AWS bills them: the logs of Postgres in CloudWatch, and RDS Enhanced Monitoring.
+
 ## Adding a metric
 
 1. Add it to the list in `internal/app/metrics` here, or in core's `ports/telemetry`. A name that is not listed stops the program, so a typo fails in a test.

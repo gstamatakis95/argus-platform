@@ -134,6 +134,17 @@ locals {
             q     = "sum:postgresql.queries.time{${local.dash_rds}} by {query}.as_count()"
           },
         ],
+        [
+          { title = "Largest tables, indexes included (bytes)", kind = "toplist", w = 4
+            q     = "max:postgresql.total_size{${local.dash_rds}} by {schema,table}"
+          },
+          { title = "Tables read from start to end (scans a second)", kind = "toplist", w = 4
+            q     = "avg:postgresql.seq_scans{${local.dash_rds}} by {schema,table}"
+          },
+          { title = "Rows waiting for a vacuum", kind = "toplist", w = 4
+            q     = "max:postgresql.dead_rows{${local.dash_rds}} by {schema,table}"
+          },
+        ],
       ]
     },
     {
@@ -157,6 +168,10 @@ locals {
             crit  = var.opensearch_heap_critical
           },
           { title = "Free disk (bytes)", q = "min:elasticsearch.fs.total.available_in_bytes{${local.dash_os}}", w = 6 },
+        ],
+        [
+          { title = "Size by index (bytes)", q = "max:elasticsearch.index.store_size{${local.dash_os}} by {index_name}", w = 6 },
+          { title = "Documents by index", q = "max:elasticsearch.index.docs.count{${local.dash_os}} by {index_name}", w = 6 },
         ],
       ]
     },
