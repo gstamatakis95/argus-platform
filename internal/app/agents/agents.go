@@ -6,11 +6,14 @@ package agents
 
 import (
 	"bytes"
+	"context"
 	_ "embed"
 	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
+	"net/http/httputil"
+	"net/url"
 	"time"
 
 	"github.com/gstamatakis95/argus-core/ports/operations"
@@ -25,8 +28,8 @@ var accessJSON []byte
 //go:embed uploads.json
 var uploadsJSON []byte
 
-// maxAnswer is the most the access service may answer.
-const maxAnswer = 8 << 20
+// patience is how long the access service may take.
+const patience = 15 * time.Second
 
 // tenantHeader is where core puts the workspace that an agent works in.
 const tenantHeader = "Argus-Tenant"
@@ -34,21 +37,23 @@ const tenantHeader = "Argus-Tenant"
 // Operations are the catalogues of the platform. The access service answers at accessURL. When that is empty nobody
 // signs in, and its operations say so.
 func Operations(accessURL string) []*operations.Catalogue {
-	h := &access{url: accessURL, client: &http.Client{Timeout: 15 * time.Second}}
-	return []*operations.Catalogue{operations.MustLoad(accessJSON, nil).HandledBy(h),
+	a := &access{}
+	if u, err := url.Parse(accessURL); err == nil && u.Host != "" {
+		a.proxy = &httputil.ReverseProxy{Rewrite: rewrite(u), ErrorHandler: silent}
+	}
+	return []*operations.Catalogue{operations.MustLoad(accessJSON, nil).HandledBy(a),
 		operations.MustLoad(uploadsJSON, nil)}
 }
 
-// access passes a call on to the access service with the token of the person the agent works for.
+// access passes a call on to the access service with the token of the person the agent works for. The proxy is nil
+// without an access service.
 type access struct {
-	url    string
-	client *http.Client
+	proxy *httputil.ReverseProxy
 }
 
-// ServeHTTP makes the call. Of the request only the token, the workspace and the message go along.
+// ServeHTTP makes the call.
 func (a *access) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	token := r.Header.Get(gate.PersonHeader)
-	if a.url == "" || token == "" {
+	if a.proxy == nil || r.Header.Get(gate.PersonHeader) == "" {
 		gate.Answer(w, http.StatusUnauthorized, map[string]string{
 			"detail": "people and their rights need an agent that works for a signed-in person"})
 		return
@@ -58,24 +63,26 @@ func (a *access) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		gate.Answer(w, http.StatusBadRequest, map[string]string{"detail": err.Error()})
 		return
 	}
-	req, err := http.NewRequestWithContext(r.Context(), http.MethodPost, a.url+r.URL.Path, bytes.NewReader(body))
-	if err != nil {
-		gate.RefuseError(w, err)
-		return
+	ctx, stop := context.WithTimeout(r.Context(), patience)
+	defer stop()
+	r = r.WithContext(ctx)
+	r.Body, r.ContentLength = io.NopCloser(bytes.NewReader(body)), int64(len(body))
+	a.proxy.ServeHTTP(w, r)
+}
+
+// rewrite sends a request to the access service. Of its headers only the person's token goes along.
+func rewrite(to *url.URL) func(*httputil.ProxyRequest) {
+	return func(p *httputil.ProxyRequest) {
+		p.SetURL(to)
+		p.Out.Header = http.Header{"Content-Type": {"application/json"},
+			"Authorization": {"Bearer " + p.In.Header.Get(gate.PersonHeader)}}
 	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+token)
-	res, err := a.client.Do(req)
-	if err != nil {
-		slog.Error("the access service does not answer an agent", "err", err)
-		gate.RefuseError(w, gate.ErrUnavailable)
-		return
-	}
-	defer func() { _ = res.Body.Close() }()
-	w.WriteHeader(res.StatusCode)
-	if _, err := io.Copy(w, io.LimitReader(res.Body, maxAnswer)); err != nil {
-		slog.Warn("an answer of the access service was cut", "err", err)
-	}
+}
+
+// silent answers when the access service does not.
+func silent(w http.ResponseWriter, _ *http.Request, err error) {
+	slog.Error("the access service does not answer an agent", "err", err)
+	gate.RefuseError(w, gate.ErrUnavailable)
 }
 
 // message is the body of a call, in the workspace the agent works in unless it names one.
