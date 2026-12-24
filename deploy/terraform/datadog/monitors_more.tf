@@ -8,6 +8,88 @@ locals {
   our_fault = "code IN (internal,unknown,unavailable,deadline_exceeded,data_loss)"
 
   monitor_definitions_more = merge({
+    "origin-down" = {
+      name              = "The services behind the edge do not answer"
+      type              = "query alert"
+      query             = "max(last_15m):max:argus.edge.origin_up{env:${var.env}} by {target} < 1"
+      service           = local.services.edge
+      priority          = 1
+      critical          = 1
+      message           = <<-EOT
+        {{#is_alert}}The edge got no good answer from {{target.name}} for 15 minutes. People see errors.{{/is_alert}}
+        {{#is_no_data}}The edge has stopped asking. Its timer or its Datadog key is broken.{{/is_no_data}}
+        {{#is_recovery}}{{target.name}} answers the edge again.{{/is_recovery}}
+        The tunnel, the machine, or Postgres and OpenSearch behind the app. The edge's logs name the answer it got.
+      EOT
+      notify_no_data    = var.live
+      no_data_timeframe = 45
+    }
+
+    "ledger-errors" = {
+      name            = "Model costs not written down"
+      type            = "query alert"
+      query           = "sum(last_1h):sum:argus.llm.ledger_errors{env:${var.env},op:add}.as_count() > 0"
+      service         = local.services.worker
+      priority        = 2
+      critical        = 0
+      message         = <<-EOT
+        {{#is_alert}}The cost of {{value}} model calls is missing from the spend ledger. The budget cap does not count
+        them.{{/is_alert}}
+        {{#is_recovery}}Costs are written down again.{{/is_recovery}}
+        The error log has the step, the run and the cost of each. Postgres is the usual cause.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "automations-stuck" = {
+      name            = "Automations fail or wait for a person"
+      type            = "query alert"
+      query           = "sum(last_1h):sum:argus.rules.runs{env:${var.env} AND outcome IN (failed,asks)}.as_count() > 0"
+      service         = local.services.worker
+      priority        = 3
+      critical        = 0
+      message         = <<-EOT
+        {{#is_alert}}{{value}} runs of automations failed, or stopped to ask whether a call went through.{{/is_alert}}
+        {{#is_recovery}}Automations run through again.{{/is_recovery}}
+        The Automations screen lists the runs and takes the answer.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "rerank-errors" = {
+      name            = "The reranker fails"
+      type            = "query alert"
+      query           = "sum(last_1h):sum:argus.search.reranks{env:${var.env},outcome:failed} by {reranker}.as_count() > 5"
+      service         = local.services.api
+      priority        = 4
+      critical        = 5
+      message         = <<-EOT
+        {{#is_alert}}The reranker {{reranker.name}} failed {{value}} times in an hour. Searches work, in a worse
+        order.{{/is_alert}}
+        {{#is_recovery}}{{reranker.name}} works again.{{/is_recovery}}
+        The log has the reason. A model that does not answer is the usual one.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "browser-errors" = {
+      name = "Many errors in the browser"
+      type = "rum alert"
+      query = join("", [
+        "rum(\"@type:error service:${local.services.web} env:${var.env}\").rollup(\"count\").last(\"15m\")",
+        " > ${var.browser_errors_critical}",
+      ])
+      service         = local.services.web
+      priority        = 3
+      critical        = var.browser_errors_critical
+      message         = <<-EOT
+        {{#is_alert}}The workbench ran into {{value}} errors in people's browsers in 15 minutes.{{/is_alert}}
+        {{#is_recovery}}The workbench is quiet again.{{/is_recovery}}
+        Error Tracking groups them, and Session Replay shows what the person did.
+      EOT
+      on_missing_data = "resolve"
+    }
+
     "access-errors" = {
       name            = "Access service failing"
       type            = "query alert"

@@ -1,8 +1,7 @@
 # "Argus · Platform": every managed component, in the order a request travels. Where each number comes from:
 #
 #   argus.*                        the app, and the edge Worker for argus.edge.* and argus.tap.*
-#   aws.cognito.*, aws.bedrock_agentcore.*, aws.rds.*, aws.s3.*
-#                                  CloudWatch, the four namespaces of var.aws_metric_namespaces
+#   aws.rds.*, aws.s3.*            CloudWatch, from the namespaces of var.aws_metric_namespaces
 #   postgresql.*, elasticsearch.*  the cluster-checks Agent (Database Monitoring, the elastic check on OpenSearch)
 #   cloudflare.*                   the Cloudflare integration
 #
@@ -24,11 +23,11 @@ locals {
           },
         ],
         [
-          {
-            title = "Turnstile checks by result", w = 6, display = "bars"
-            q     = "sum:argus.edge.turnstile{${local.e}} by {outcome}.as_count()"
+          { title = "The services answer the edge (1 yes, 0 no)", w = 4
+            q     = "min:argus.edge.origin_up{${local.e}} by {target}"
           },
-          { title = "Age of the last Wikipedia event (s)", w = 6
+          { title = "Time of that answer (s)", q = "max:argus.edge.origin_seconds{${local.e}} by {target}", w = 4 },
+          { title = "Age of the last Wikipedia event (s)", w = 4
             q     = "max:argus.tap.last_event_age_seconds{${local.e}}"
             warn  = var.tap_age_warning_s, crit = var.tap_age_critical_s
           },
@@ -36,38 +35,17 @@ locals {
       ]
     },
     {
-      title = "Tools for agents (MCP, Bedrock AgentCore Gateway)", color = "outside"
-      rows = [
-        [
-          {
-            title = "Tool calls by tool", w = 4, display = "bars"
-            q     = "sum:argus.mcp.calls{${local.e}} by {tool}.as_count()"
-          },
-          {
-            title = "Tool calls by result", w = 4, display = "bars"
-            q     = "sum:argus.mcp.calls{${local.e}} by {outcome}.as_count()"
-          },
-          { title = "Gateway time (ms)", q = "avg:aws.bedrock_agentcore.latency{*}", w = 4 },
-        ],
-        [
-          {
-            title = "Gateway calls", w = 3, display = "bars"
-            q     = "sum:aws.bedrock_agentcore.invocations{*}.as_count()"
-          },
-          {
-            title = "Gateway failures (5xx)", w = 3, display = "bars"
-            q     = "sum:aws.bedrock_agentcore.system_errors{*}.as_count()"
-          },
-          {
-            title = "Wrong requests (4xx)", w = 3, display = "bars"
-            q     = "sum:aws.bedrock_agentcore.user_errors{*}.as_count()"
-          },
-          {
-            title = "Slowed down by AWS (429)", w = 3, display = "bars"
-            q     = "sum:aws.bedrock_agentcore.throttles{*}.as_count()"
-          },
-        ],
-      ]
+      title = "Tools for agents (MCP)", color = "outside"
+      rows = [[
+        {
+          title = "Tool calls by tool", w = 6, display = "bars"
+          q     = "sum:argus.mcp.calls{${local.e}} by {tool}.as_count()"
+        },
+        {
+          title = "Tool calls by result", w = 6, display = "bars"
+          q     = "sum:argus.mcp.calls{${local.e}} by {outcome}.as_count()"
+        },
+      ]]
     },
     {
       title = "Uploads (S3)", color = "kept"
@@ -165,19 +143,6 @@ locals {
           { title = "Free disk (bytes)", q = "min:elasticsearch.fs.total.available_in_bytes{${local.dash_os}}", w = 6 },
         ],
       ]
-    },
-    {
-      title = "Feature flags"
-      rows = [[
-        {
-          title = "Checks by flag", w = 6, display = "bars"
-          q     = "sum:argus.flags.evaluations{${local.e}} by {flag}.as_count()"
-        },
-        {
-          title = "Checks by answer", w = 6, display = "bars"
-          q     = "sum:argus.flags.evaluations{${local.e}} by {flag,variant}.as_count()"
-        },
-      ]]
     },
   ]
 }

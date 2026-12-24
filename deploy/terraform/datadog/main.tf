@@ -42,6 +42,7 @@ locals {
     relay  = "${var.service_prefix}-relay"
     edge   = "${var.service_prefix}-edge"
     access = "${var.service_prefix}-access"
+    web    = "${var.service_prefix}-web"
   }
 
   # Names the aws stack gives the data stores (argus-<env>), as Datadog tags them.

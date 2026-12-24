@@ -83,6 +83,16 @@ func (w *Worker) Upload(ctx context.Context, j jobs.Job) (json.RawMessage, error
 		"facts": v["facts"], "entities": v["entities"], "pending": v["pending"]})
 }
 
+// traced runs a handler in a trace span of its own, so that a job's statements and model calls are found under it.
+func traced(kind string, run jobs.Handler) jobs.Handler {
+	return func(ctx context.Context, j jobs.Job) (json.RawMessage, error) {
+		ctx, end := telemetry.Span(ctx, "argus.job", kind, map[string]string{"kind": kind})
+		out, err := run(ctx, j)
+		end(err)
+		return out, err
+	}
+}
+
 // queueWorker says which jobs this process runs and how.
 func (w *Worker) queueWorker() jobs.Worker {
 	h := w.Core.JobHandlers()
@@ -90,6 +100,9 @@ func (w *Worker) queueWorker() jobs.Worker {
 		h[uploads.Kind] = w.Upload
 	} else {
 		delete(h, server.ReadJob)
+	}
+	for kind, run := range h {
+		h[kind] = traced(kind, run)
 	}
 	return jobs.Worker{Handlers: h, Concurrency: w.Cfg.JobsBatch, TenantCap: w.Cfg.JobsTenantCap,
 		Lease: w.Cfg.JobsLease, OnFinish: w.finished}

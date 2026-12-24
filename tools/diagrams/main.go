@@ -36,6 +36,7 @@ var book = draw.Book{
 	"network":         {Wide: network, Phone: networkPhone},
 	"secrets":         {Wide: secrets, Phone: secretsPhone},
 	"alarm":           {Wide: alarm, Phone: alarmPhone},
+	"checks":          {Wide: checks, Phone: checksPhone},
 	"wiki-tap":        {Wide: wikiTap, Phone: wikiTapPhone},
 	"follow-ups":      {Wide: followUps, Phone: followUpsPhone},
 	"proposal-life":   {Wide: proposalLife, Phone: proposalLifePhone},

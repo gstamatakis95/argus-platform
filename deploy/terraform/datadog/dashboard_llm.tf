@@ -3,8 +3,6 @@
 # from the LLM Observability spans. The calls themselves, one by one, are in LLM Observability under ml_app argus.
 
 locals {
-  ai_gateway = "ml_app:datadog-ai-gateway"
-
   llm_dashboard_groups = [
     {
       title = "At a glance"
@@ -68,15 +66,19 @@ locals {
       rows = [
         [
           {
-            title = "Calls by result", w = 4, display = "bars"
+            title = "Calls by result", w = 3, display = "bars"
             q     = "sum:argus.llm.calls{${local.e}} by {outcome}.as_count()"
           },
-          { title = "Failed calls by provider and model", w = 4, display = "bars"
+          { title = "Failed calls by provider and model", w = 3, display = "bars"
             q     = "sum:argus.llm.calls{${local.e},outcome:error} by {provider,model}.as_count()"
           },
           {
-            title = "Refused by the budget cap", w = 4, display = "bars"
+            title = "Refused by the budget cap", w = 3, display = "bars"
             q     = "sum:argus.llm.budget_exceeded{${local.e}} by {step}.as_count()"
+          },
+          {
+            title = "Costs that could not be written down", w = 3, display = "bars"
+            q     = "sum:argus.llm.ledger_errors{${local.e}} by {op}.as_count()"
           },
         ],
         [
@@ -134,24 +136,6 @@ locals {
           },
           { title = "Embedding tokens by model", w = 4, display = "bars"
             q     = "sum:ml_obs.span.embedding.input.tokens{${local.e}} by {model_name}.as_count()"
-          },
-        ],
-        [
-          {
-            title = "AI Gateway spend (nanodollars)", w = 3, display = "bars"
-            q     = "sum:ml_obs.span.llm.cost{${local.ai_gateway}} by {model_name}.as_count()"
-          },
-          {
-            title = "AI Gateway failures", w = 3, display = "bars"
-            q     = "sum:ml_obs.span{${local.ai_gateway},error:1}.as_count()"
-          },
-          {
-            title = "AI Gateway tokens in", w = 3, display = "bars"
-            q     = "sum:ml_obs.span.llm.input.tokens{${local.ai_gateway}} by {model_name}.as_count()"
-          },
-          {
-            title = "AI Gateway tokens out", w = 3, display = "bars"
-            q     = "sum:ml_obs.span.llm.output.tokens{${local.ai_gateway}} by {model_name}.as_count()"
           },
         ],
       ]
