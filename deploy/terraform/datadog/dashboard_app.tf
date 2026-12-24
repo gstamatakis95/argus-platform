@@ -226,6 +226,16 @@ locals {
             warn  = var.ask_p95_critical_s / 2, crit = var.ask_p95_critical_s
           },
         ],
+        [
+          {
+            title = "Tools a model called while it answered", w = 6, display = "bars"
+            q     = "sum:argus.agent.calls{${local.e}} by {tool,outcome}.as_count()"
+          },
+          {
+            title = "Requests to the model per answer, median", w = 6
+            q     = "p50:argus.agent.rounds{${local.e}} by {step,outcome}"
+          },
+        ],
       ]
     },
     {

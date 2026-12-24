@@ -341,7 +341,7 @@ func TestCloneRunsOnTheQueue(t *testing.T) {
 // TestASampleRunsOnTheQueue loads a sample through the worker, asks it something and deletes it, and checks who may.
 func TestASampleRunsOnTheQueue(t *testing.T) {
 	p := launch(t)
-	body := map[string]any{"id": "saas-calls"}
+	body := map[string]any{"id": "artemis"}
 	if code, got := p.as("bob", "POST", "/ui/samples", body); code != http.StatusForbidden {
 		t.Fatalf("bob may only read but loaded a sample: %d %v", code, got)
 	}
@@ -357,8 +357,8 @@ func TestASampleRunsOnTheQueue(t *testing.T) {
 	if first["state"] != "ready" || ns == "" {
 		t.Fatalf("after the worker ran: %v", got)
 	}
-	_, got = p.asIn("ada", ns, "GET", "/ask?q=Which+plan+is+Juniper+Labs+on", nil)
-	if said, _ := got["answer"].(string); !strings.Contains(said, "Enterprise") {
+	_, got = p.asIn("ada", ns, "GET", "/ask?q=Who+is+the+commander+of+Artemis+III", nil)
+	if said, _ := got["answer"].(string); !strings.Contains(said, "Bresnik") {
 		t.Errorf("the sample says %v", got)
 	}
 	if code, got := p.asIn("bob", ns, "DELETE", "/ui/samples", nil); code != http.StatusForbidden {
