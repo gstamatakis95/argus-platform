@@ -85,6 +85,11 @@ resource "aws_security_group" "node" {
   vpc_id      = aws_vpc.main.id
 
   tags = { Name = "${local.name}-node" }
+
+  # AWS replaces a security group to change its description, so a group that exists keeps the text it was made with.
+  lifecycle {
+    ignore_changes = [description]
+  }
 }
 
 # Outbound: HTTPS (AWS APIs, Cloudflare, Datadog, package mirrors), QUIC to Cloudflare's edge (UDP 7844, which
