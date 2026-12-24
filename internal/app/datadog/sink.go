@@ -6,6 +6,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"net/http"
 	"os"
 	"sync/atomic"
 	"time"
@@ -173,12 +174,27 @@ func traced(ctx context.Context, name string) bool {
 	return within || name != "postgres.query"
 }
 
-// observed opens the LLM Observability span of a run, an answer or a search. Anything else has none.
+// Inject writes the trace of a context into the headers of a request to another service, which goes on with it.
+func (k *sink) Inject(ctx context.Context, h http.Header) {
+	if !k.s.tracing {
+		return
+	}
+	if sp, ok := tracer.SpanFromContext(ctx); ok {
+		_ = tracer.Inject(sp.Context(), tracer.HTTPHeadersCarrier(h))
+	}
+}
+
+// observed opens the LLM Observability span of a run, an answer, a search or a tool an agent calls. Anything else has
+// none.
 func observed(ctx context.Context, name, resource string, tags map[string]string) (context.Context, func(error)) {
 	title := name + "." + resource
 	switch name {
 	case "argus.run", "argus.ask":
 		sp, ctx := llmobs.StartWorkflowSpan(ctx, title)
+		sp.Annotate(llmobs.WithAnnotatedTags(tags))
+		return ctx, func(err error) { sp.Finish(failure(err)...) }
+	case "argus.mcp.tool":
+		sp, ctx := llmobs.StartToolSpan(ctx, resource)
 		sp.Annotate(llmobs.WithAnnotatedTags(tags))
 		return ctx, func(err error) { sp.Finish(failure(err)...) }
 	case "argus.search":

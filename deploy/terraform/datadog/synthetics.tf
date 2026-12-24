@@ -1,6 +1,6 @@
 # One Synthetics test that calls the public address every 5 minutes from two EU places (docs/observability.md). Off
 # unless synthetics_health_url is set. It asks for /healthz, the one path that stays open (../cloudflare/access.tf), so
-# Datadog needs no sign-in token. The edge answers it alone: the programs behind it have their own silence monitors.
+# Datadog needs no sign-in token. The edge answers it alone, and asks the programs behind it itself (monitor origin-down).
 
 resource "datadog_synthetics_test" "health" {
   count = var.synthetics_health_url != null ? 1 : 0

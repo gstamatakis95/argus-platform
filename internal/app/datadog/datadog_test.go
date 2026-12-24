@@ -142,7 +142,7 @@ func TestAgentThatComesLater(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	for _, name := range []string{"argus.run", "argus.ask", "argus.search"} {
+	for _, name := range []string{"argus.run", "argus.ask", "argus.search", "argus.mcp.tool"} {
 		for _, err := range []error{nil, io.ErrUnexpectedEOF} {
 			_, end := k.Span(context.Background(), name, "test", nil)
 			end(err)
@@ -209,6 +209,53 @@ func TestLogLineCarriesServiceAndTrace(t *testing.T) {
 	if out.Message != "hello" || out.Status != "warn" || out.Service != "argus-api" || out.Env != "dev" ||
 		out.Version != "1.2.3" || out.DD.TraceID == "" {
 		t.Fatalf("line %s", b.String())
+	}
+}
+
+// TestFailedRequestsAreErrors checks that a 5xx marks its span as failed, that a refusal does not, and that a probe
+// makes no span at all.
+func TestFailedRequestsAreErrors(t *testing.T) {
+	mt := mocktracer.Start()
+	defer mt.Stop()
+	telemetry.Use(&sink{s: settings{tracing: true}})
+	defer telemetry.Use(telemetry.Null{})
+	for _, c := range []struct {
+		path   string
+		code   int
+		spans  int
+		failed bool
+	}{
+		{"/search", http.StatusServiceUnavailable, 1, true}, {"/search", http.StatusForbidden, 1, false},
+		{"/healthz", http.StatusOK, 0, false}, {"/readyz", http.StatusOK, 0, false},
+		{"/health", http.StatusOK, 0, false},
+	} {
+		mt.Reset()
+		h := Wrap(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(c.code) }))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, c.path, nil))
+		got := mt.FinishedSpans()
+		if len(got) != c.spans {
+			t.Fatalf("%s with %d made %d spans, want %d", c.path, c.code, len(got), c.spans)
+		}
+		if c.spans == 1 && (got[0].Tag("error.message") != nil) != c.failed {
+			t.Errorf("%s with %d has the error %v", c.path, c.code, got[0].Tag("error.message"))
+		}
+	}
+}
+
+// TestInject hands the trace of a request on to another service, and leaves the headers alone without one.
+func TestInject(t *testing.T) {
+	mt := mocktracer.Start()
+	defer mt.Stop()
+	k, h := &sink{s: settings{tracing: true}}, http.Header{}
+	k.Inject(context.Background(), h)
+	if len(h) != 0 {
+		t.Fatalf("headers without a trace: %v", h)
+	}
+	sp, ctx := tracer.StartSpanFromContext(context.Background(), "argus.mcp.tool")
+	defer sp.Finish()
+	k.Inject(ctx, h)
+	if h.Get("X-Datadog-Trace-Id") == "" {
+		t.Errorf("no trace in %v", h)
 	}
 }
 
