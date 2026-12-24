@@ -30,6 +30,7 @@ func demo(ctx context.Context, p *process, out io.Writer) error {
 		fs.StringVar(&d.GoldDir, "gold", "benchmarks/gold", "folder of the gold sets (in a checkout of argus-core)")
 		fs.BoolVar(&alerts, "alerts", true, "add watches and a few calls that raise alerts")
 		fs.BoolVar(&d.Backdate, "backdate", false, "temporal only: learn each call the day after it took place")
+		fs.BoolVar(&d.Team, "team", false, "make the demo team members, as the browser suites need it")
 	})
 	if err != nil {
 		return err
