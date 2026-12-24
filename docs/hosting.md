@@ -20,7 +20,7 @@ The workflow [`deploy`](../.github/workflows/deploy.yml) puts one commit of `mai
 
 Our machine is not reachable from outside, so the workflow hands it the install script through AWS Systems Manager. The machine then fetches the programs from our private registry and the secrets from AWS Secrets Manager. The secrets never pass through the workflow's log.
 
-When GitHub Actions is not available, the owner can run the same steps from their own machine with [from-machine.sh](../deploy/aws/from-machine.sh). It deploys only a clean copy of the latest `main`, uses the same Terraform state, and reads its credentials from 1Password. Do not run it while a workflow is running. It needs Node.js 22.19 or later, and someone at the machine: 1Password asks for approval and waits one minute.
+When GitHub Actions is not available, the owner can run the same steps from their own machine with [from-machine.sh](../deploy/aws/from-machine.sh). It deploys only a clean copy of the latest `main`, uses the same Terraform state, and reads its credentials from 1Password. Do not run it while a workflow is running. It needs Node.js 22.19 or later (22.23.4 for the docs site), and someone at the machine: 1Password asks for approval and waits one minute.
 
 ```sh
 aws sso login --profile argus-dev
