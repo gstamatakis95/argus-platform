@@ -24,7 +24,7 @@ platform=${ARGUS_BIN:-$work/argus-platform}
 printf '#!/bin/sh\nexec "%s" "$@" --config "$0.yaml"\n' "$platform" > "$work/argus"
 chmod +x "$work/argus"
 suites=("$@")
-[ ${#suites[@]} -eq 0 ] && suites=(alerts ask automations connect graph knowledge learning livedocs methods namespaces people reasoner samples smoke standards suggestions team temporal tests timeline uploads)
+[ ${#suites[@]} -eq 0 ] && suites=(alerts ask automations connect graph knowledge learning livedocs merge methods namespaces people reasoner samples smoke standards suggestions team temporal tests timeline uploads)
 failed=0
 port=${UI_PORT:-8790}
 # Core's own retry would keep the first try's index prefix: turn it off and retry here once, on a prefix of its own.
