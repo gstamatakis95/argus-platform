@@ -57,6 +57,15 @@ type Payload struct {
 	By          string `json:"by,omitempty"`
 }
 
+// PostLasts is how long a browser has to send its file.
+const PostLasts = 15 * time.Minute
+
+// attempts is how often a job is tried before it is parked as dead.
+const attempts = 5
+
+// tapNamespace is where the changes of the live tap are filed, in the tenant default.
+const tapNamespace = "wikipedia"
+
 // Uploads serves the routes. Guard is core's: it lets whoever has a right through and puts their scope in the context.
 // Bucket is nil when no bucket is configured.
 type Uploads struct {
@@ -192,8 +201,8 @@ func (u *Uploads) check(a ask) error {
 		return fail(http.StatusBadRequest, "content_type must look like type/subtype")
 	case a.Size <= 0:
 		return fail(http.StatusUnprocessableEntity, "size must be above zero")
-	case a.Size > u.Cfg.UploadMax:
-		return fail(http.StatusRequestEntityTooLarge, "%s is larger than %d bytes", a.Filename, u.Cfg.UploadMax)
+	case a.Size > u.Cfg.MaxUpload():
+		return fail(http.StatusRequestEntityTooLarge, "%s is larger than %d bytes", a.Filename, u.Cfg.MaxUpload())
 	case a.Modified != "" && !dateRe.MatchString(a.Modified):
 		return fail(http.StatusUnprocessableEntity, "modified must be a date like 2026-12-31")
 	}
@@ -233,7 +242,7 @@ func caller(r *http.Request) string {
 // presign starts an upload.
 func (u *Uploads) presign(r *http.Request) (int, any, error) {
 	if u.Bucket == nil {
-		return 0, nil, fail(http.StatusServiceUnavailable, "uploads are not configured (ARGUS_UPLOADS_BUCKET)")
+		return 0, nil, fail(http.StatusServiceUnavailable, "uploads are not configured (uploads_bucket)")
 	}
 	var a ask
 	if err := json.NewDecoder(r.Body).Decode(&a); err != nil {
@@ -253,7 +262,7 @@ func (u *Uploads) presign(r *http.Request) (int, any, error) {
 	}
 	ctx := r.Context()
 	j, _, err := u.Queue.Enqueue(ctx, s, jobs.Job{Kind: Kind, State: jobs.Waiting, Payload: payload,
-		MaxAttempts: u.Cfg.JobsAttempts})
+		MaxAttempts: attempts})
 	if err != nil {
 		return 0, nil, err
 	}
@@ -264,14 +273,14 @@ func (u *Uploads) presign(r *http.Request) (int, any, error) {
 	if err := u.Queue.SetBlob(ctx, s.Tenant, j.ID, key); err != nil {
 		return 0, nil, err
 	}
-	post, err := u.Bucket.PresignPost(ctx, key, a.ContentType, a.Size, u.Cfg.UploadTTL)
+	post, err := u.Bucket.PresignPost(ctx, key, a.ContentType, a.Size, PostLasts)
 	if err != nil {
 		return 0, nil, err
 	}
 	view := viewOf(j)
 	view.BlobKey = key
 	return http.StatusCreated, started{Job: view, Upload: form{URL: post.URL, Fields: post.Fields,
-		ExpiresIn: int(u.Cfg.UploadTTL.Seconds())}}, nil
+		ExpiresIn: int(PostLasts.Seconds())}}, nil
 }
 
 // find reads the job a path names, once the caller may do action in the job's own namespace.
@@ -296,7 +305,7 @@ func (u *Uploads) job(r *http.Request) (int, any, error) {
 // complete checks an uploaded object and queues its job. Completing twice is fine.
 func (u *Uploads) complete(r *http.Request) (int, any, error) {
 	if u.Bucket == nil {
-		return 0, nil, fail(http.StatusServiceUnavailable, "uploads are not configured (ARGUS_UPLOADS_BUCKET)")
+		return 0, nil, fail(http.StatusServiceUnavailable, "uploads are not configured (uploads_bucket)")
 	}
 	j, err := u.find(r, access.SourcesUpload)
 	if err != nil {
@@ -357,7 +366,7 @@ func (u *Uploads) verify(ctx context.Context, j jobs.Job) error {
 
 // event files one event of the edge tap (contracts/source-event.schema.json) as a job, once per event id.
 func (u *Uploads) event(r *http.Request) (int, any, error) {
-	if u.Cfg.RequireAuth && !gate.FromEdge(r.Context()) {
+	if !u.Cfg.Open && !gate.FromEdge(r.Context()) {
 		return 0, nil, fail(http.StatusForbidden, "only the edge Worker files events")
 	}
 	raw, err := io.ReadAll(r.Body)
@@ -371,12 +380,12 @@ func (u *Uploads) event(r *http.Request) (int, any, error) {
 	if err := json.Unmarshal(raw, &ev); err != nil || ev.Source == "" || ev.EventID == "" {
 		return 0, nil, fail(http.StatusBadRequest, "expected a SourceEvent with source and event_id")
 	}
-	s, err := scope.New(u.Cfg.TapTenant, u.Cfg.TapNamespace)
+	s, err := scope.New("", tapNamespace)
 	if err != nil {
 		return 0, nil, err
 	}
 	id := []rune(ev.EventID)
 	j, created, err := u.Queue.Enqueue(r.Context(), s, jobs.Job{Kind: ev.Source, State: jobs.Ready, Payload: raw,
-		DedupeKey: string(id[:min(len(id), 200)]), MaxAttempts: u.Cfg.JobsAttempts})
+		DedupeKey: string(id[:min(len(id), 200)]), MaxAttempts: attempts})
 	return http.StatusAccepted, jobReply{Job: viewOf(j), Created: &created}, err
 }

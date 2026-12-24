@@ -32,6 +32,15 @@ const (
 	sampleEvery = 10 * time.Second
 )
 
+// How the queue is worked. A lease is renewed every third of it while its job runs, and the cap counts the running jobs
+// of one tenant over all workers.
+const (
+	batch     = 4
+	tenantCap = 2
+	lease     = 5 * time.Minute
+	keepDone  = 7 * 24 * time.Hour
+)
+
 // Reader is the part of core the handlers use.
 type Reader interface {
 	ReadFile(ctx context.Context, s scope.Scope, f server.File) (map[string]any, error)
@@ -62,10 +71,10 @@ func (w *Worker) Upload(ctx context.Context, j jobs.Job) (json.RawMessage, error
 		return nil, err
 	}
 	defer func() { _ = body.Close() }()
-	if info.Size > w.Cfg.UploadMax {
-		return nil, jobs.Fatal(fmt.Errorf("the file is larger than %d bytes", w.Cfg.UploadMax))
+	if info.Size > w.Cfg.MaxUpload() {
+		return nil, jobs.Fatal(fmt.Errorf("the file is larger than %d bytes", w.Cfg.MaxUpload()))
 	}
-	data, err := io.ReadAll(io.LimitReader(body, w.Cfg.UploadMax))
+	data, err := io.ReadAll(io.LimitReader(body, w.Cfg.MaxUpload()))
 	if err != nil {
 		return nil, err
 	}
@@ -104,8 +113,8 @@ func (w *Worker) queueWorker() jobs.Worker {
 	for kind, run := range h {
 		h[kind] = traced(kind, run)
 	}
-	return jobs.Worker{Handlers: h, Concurrency: w.Cfg.JobsBatch, TenantCap: w.Cfg.JobsTenantCap,
-		Lease: w.Cfg.JobsLease, OnFinish: w.finished}
+	return jobs.Worker{Handlers: h, Concurrency: batch, TenantCap: tenantCap,
+		Lease: lease, OnFinish: w.finished}
 }
 
 // drop deletes the file of an upload that was read. Its text is in the knowledge base by then, and whoever deletes the
@@ -133,7 +142,7 @@ func (w *Worker) finished(j jobs.Job, outcome string, took time.Duration) {
 
 // Sweep returns expired leases and gives up on what will never run.
 func (w *Worker) Sweep(ctx context.Context) error {
-	n, err := w.Queue.Reap(ctx, w.Cfg.UploadTTL+time.Hour, w.Cfg.JobsKeepDone)
+	n, err := w.Queue.Reap(ctx, uploads.PostLasts+time.Hour, keepDone)
 	if err != nil {
 		return err
 	}

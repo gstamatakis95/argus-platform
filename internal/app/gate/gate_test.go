@@ -33,9 +33,9 @@ func ask(g *Gate, path string, headers ...string) (int, string) {
 
 // TestGate asks as everybody there is, where people sign in and where nothing signs them in.
 func TestGate(t *testing.T) {
-	cfg := config.Config{Env: "test", RequireAuth: true, EdgeSecret: "edge", APIToken: "tok", DefaultTenant: "home"}
+	cfg := config.Config{Env: "test", EdgeSecret: "edge", APIToken: "tok"}
 	strict := cfg
-	strict.Issuer = config.StubIssuer
+	strict.Cognito.Issuer = config.StubIssuer
 	for _, c := range []struct {
 		name            string
 		headers         []string
@@ -45,14 +45,14 @@ func TestGate(t *testing.T) {
 		{"nobody", nil, 401, "", ""},
 		{"a wrong secret", []string{edgeHeader, "wrong"}, 401, "", ""},
 		{"an empty secret", []string{edgeHeader, ""}, 401, "", ""},
-		{"a visitor", []string{edgeHeader, "edge"}, 200, "true home true", "false  true"},
+		{"a visitor", []string{edgeHeader, "edge"}, 200, "true default true", "false  true"},
 		{"a visitor who names a workspace", []string{edgeHeader, "edge", webTenantHeader, "acme"}, 200,
 			"true acme true", "false acme true"},
-		{"the API token", []string{"Authorization", "Bearer tok"}, 200, "true home false", "true home false"},
+		{"the API token", []string{"Authorization", "Bearer tok"}, 200, "true default false", "true default false"},
 		{"the API token in a workspace", []string{"Authorization", "Bearer tok", tenantHeader, "acme"}, 200,
 			"true acme false", "true acme false"},
-		{"a machine at the edge", []string{edgeHeader, "edge", callerHeader, machine}, 200, "true home false",
-			"true home false"},
+		{"a machine at the edge", []string{edgeHeader, "edge", callerHeader, machine}, 200, "true default false",
+			"true default false"},
 		{"whoever says to be a machine", []string{callerHeader, machine}, 401, "", ""},
 		{"a sign-in", []string{edgeHeader, "edge", "Authorization", "Bearer a.b.c", webTenantHeader, "acme"}, 200,
 			"false acme false", "false acme false"},
@@ -68,7 +68,7 @@ func TestGate(t *testing.T) {
 
 // TestHealthIsOpen asks for the health checks without credentials, and that a missing secret opens nothing.
 func TestHealthIsOpen(t *testing.T) {
-	g := New(config.Config{Env: "test", RequireAuth: true})
+	g := New(config.Config{Env: "test"})
 	for path, want := range map[string]int{"/health": 200, "/healthz": 200, "/readyz": 200, "/ontology": 401} {
 		if code, _ := ask(g, path, "Authorization", ""); code != want {
 			t.Errorf("%s: %d, want %d", path, code, want)

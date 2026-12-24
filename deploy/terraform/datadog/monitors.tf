@@ -205,7 +205,7 @@ locals {
       priority        = 2
       critical        = 0
       message         = <<-EOT
-        {{#is_alert}}The process budget (ARGUS_BUDGET_USD) refused {{value}} model calls in the last hour.{{/is_alert}}
+        {{#is_alert}}The spending limit of the process (models.budget_usd in argus.yaml) refused {{value}} model calls in the last hour.{{/is_alert}}
         {{#is_recovery}}No calls refused in the last hour.{{/is_recovery}}
         Extraction stops when the cap is reached. Raise it only after checking the spend on "Argus · LLM Gateway".
       EOT

@@ -13,10 +13,11 @@ spec:
     metadata:
       labels: {{- include "argus.selector" (dict "ctx" . "component" "app") | nindent 8 }}
         {{- include "argus.ddLabels" (dict "ctx" . "service" "argus-api") | nindent 8 }}
-      {{- if .Values.datadog.enabled }}
       annotations:
+        {{- include "argus.configSum" . | nindent 8 }}
+        {{- if .Values.datadog.enabled }}
         ad.datadoghq.com/app.logs: '[{"source":"go","service":"argus-api"}]'
-      {{- end }}
+        {{- end }}
     spec:
       securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
       enableServiceLinks: false
@@ -27,6 +28,7 @@ spec:
         - name: app
           image: {{ include "argus.appImage" . }}
           imagePullPolicy: {{ .Values.images.app.pullPolicy }}
+          workingDir: /etc/argus
           args: ["serve", "--addr", ":{{ .Values.app.port }}"]
           ports:
             - name: http

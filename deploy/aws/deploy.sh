@@ -177,7 +177,8 @@ chart_values() {
       awsRegion: $d.region, uploadsBucket: $d.uploads_bucket,
       images: { app: { repository: $d.repositories.app, tag: $tag } },
       database: { roles: { host: $d.rds_host, port: $d.rds_port, database: $d.rds_database, adminUser: $d.rds_admin_user } },
-      access: ({ publicUrl: $url } + $aws[0].access.value)
+      config: ({ search_url: "opensearch+https://\($d.opensearch_host):443?aws=\($d.region)",
+        sign_in: { public_url: $url } } + $aws[0].config.value)
     }'
 }
 
@@ -268,7 +269,7 @@ cmd_edge() {
   pnpm install --frozen-lockfile
   app="$(rum_out rum_application_id)"
   token="$(rum_out rum_client_token)"
-  ARGUS_RUM_APPLICATION_ID="$app" ARGUS_RUM_CLIENT_TOKEN="$token" DD_ENV=dev DD_VERSION="$TAG" node scripts/sync-assets.mjs
+  node scripts/sync-assets.mjs -rum-application "$app" -rum-token "$token" -env dev -version "$TAG"
   [[ -f public/app/index.html ]] || die "the workbench pages were not copied (is Go installed?)"
   VPC_SERVICE_ID="$service" ACCESS_TEAM_DOMAIN="$team" ACCESS_AUD="$aud" node scripts/deploy-config.mjs
   jq '{ ORIGIN_SHARED_SECRET: .origin_shared_secret.value, EDGE_API_TOKEN: .edge_api_token.value,

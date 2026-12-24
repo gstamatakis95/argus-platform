@@ -85,26 +85,39 @@ func launch(t *testing.T, own ...string) *platform {
 	return p
 }
 
+// settle works in a folder with these settings and names an empty database.
+func settle(t *testing.T, file map[string]string) {
+	t.Helper()
+	t.Setenv("ARGUS_DATABASE_URL", emptyDatabase(t))
+	t.Chdir(t.TempDir())
+	text := ""
+	for name, value := range file {
+		text += name + ": " + value + "\n"
+	}
+	if err := os.WriteFile("argus.yaml", []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // start migrates and starts everything but the loops. Settings of its own are given in pairs.
 func start(t *testing.T, own ...string) *platform {
 	t.Helper()
-	set := map[string]string{"ARGUS_DATABASE_URL": emptyDatabase(t), "ARGUS_ENV": "test", "ARGUS_API_TOKEN": "tok",
-		"ARGUS_ORIGIN_SHARED_SECRET": "edge", "ARGUS_UPLOADS_BUCKET": "memory", "ARGUS_TELEMETRY": "none",
-		"ARGUS_ACCESS_ISSUER": config.StubIssuer, "ARGUS_SEARCH_URL": ""}
-	if os.Getenv("ARGUS_TEST_OS_URL") != "" {
-		set["ARGUS_SEARCH_URL"] = os.Getenv("ARGUS_TEST_OS_URL") + "?prefix=argus-" + strings.ToLower(rand.Text()[:8])
+	file := map[string]string{"env": "test", "uploads_bucket": "memory", "telemetry": "none",
+		"cognito": "{issuer: stub}"}
+	if u := os.Getenv("ARGUS_TEST_OS_URL"); u != "" {
+		file["search_url"] = u + "?prefix=argus-" + strings.ToLower(rand.Text()[:8])
 	}
 	for i := 0; i < len(own); i += 2 {
-		set[own[i]] = own[i+1]
+		file[own[i]] = own[i+1]
 	}
-	for k, v := range set {
-		t.Setenv(k, v)
-	}
+	settle(t, file)
+	t.Setenv("ARGUS_API_TOKEN", "tok")
+	t.Setenv("ARGUS_ORIGIN_SHARED_SECRET", "edge")
 	ctx := context.Background()
 	if err := run(ctx, []string{"migrate"}, io.Discard); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load()
+	cfg, err := config.Load("", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -522,7 +535,7 @@ func TestAgentToolsNeedASignIn(t *testing.T) {
 
 // TestBodiesAreBounded sends 5 MB where only a file may be that large.
 func TestBodiesAreBounded(t *testing.T) {
-	p := start(t, "ARGUS_ACCESS_ISSUER", "")
+	p := start(t, "cognito", "{}")
 	long := strings.Repeat("a ", 5<<19)
 	for path, want := range map[string]int{"/mcp": 413, "/ontology/ops": 413, "/internal/jobs": 413,
 		"/ui/uploads?name=long.txt": 202} {
@@ -537,10 +550,7 @@ func TestWaitAndCheck(t *testing.T) {
 	if os.Getenv("ARGUS_TEST_DATABASE_URL") == "" {
 		t.Skip("ARGUS_TEST_DATABASE_URL is not set")
 	}
-	t.Setenv("ARGUS_DATABASE_URL", emptyDatabase(t))
-	t.Setenv("ARGUS_SEARCH_URL", "")
-	t.Setenv("ARGUS_UPLOADS_BUCKET", "memory")
-	t.Setenv("ARGUS_TELEMETRY", "none")
+	settle(t, map[string]string{"uploads_bucket": "memory", "telemetry": "none"})
 	ctx := context.Background()
 	if err := run(ctx, []string{"wait", "--timeout", "10s"}, io.Discard); err != nil {
 		t.Fatalf("Postgres is up: %v", err)

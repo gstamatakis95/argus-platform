@@ -43,7 +43,7 @@ Credentials, Create OAuth client ID, type Web application):
 
 Until both are set the pool has no identity provider and nobody can sign in. Set `access_callback_urls` to
 `["https://<edge host>/sign-in/cognito/callback"]` and `access_logout_urls` to `["https://<edge host>/"]`. After the
-apply, `terraform output access` gives the chart's values for it, none secret.
+apply, `terraform output config` gives the chart's values for it, none secret.
 
 ## How to plan and apply
 

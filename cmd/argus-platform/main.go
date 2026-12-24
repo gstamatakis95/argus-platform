@@ -13,17 +13,20 @@
 //	argus-platform wait [--migrated]      waits for Postgres and OpenSearch, and for the tables
 //	argus-platform check                  tries what this process depends on and says what it found
 //	argus-platform version
+//
+// Every command but version reads argus.yaml (docs/configuration.md). The flag --config names another file, and
+// --set path=value changes one value of it.
 package main
 
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"log/slog"
 	"os"
 	"os/signal"
-	"strings"
 	"syscall"
 
 	"github.com/gstamatakis95/argus-core/ports/telemetry"
@@ -37,11 +40,10 @@ var version = "dev"
 
 const usage = "usage: argus-platform serve|relay|worker|migrate|mcp|jobs|demo|wait|check|version"
 
-// command is one subcommand. The field service names its process in Datadog.
-// Commands that send nothing leave it empty.
+// command is one subcommand. The field service names its process in Datadog. Commands that send nothing leave it empty.
 type command struct {
 	service string
-	run     func(ctx context.Context, cfg config.Config, args []string, out io.Writer) error
+	run     func(ctx context.Context, p *process, out io.Writer) error
 }
 
 var commands = map[string]command{
@@ -54,6 +56,12 @@ var commands = map[string]command{
 	"demo":    {"argus-api", demo},
 	"wait":    {"", wait},
 	"check":   {"", check},
+}
+
+// process is one run of a command.
+type process struct {
+	service string
+	args    []string
 }
 
 // main runs the command line and exits with 1 on failure.
@@ -80,28 +88,51 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	if !ok {
 		return fmt.Errorf("unknown command %q, %s", args[0], usage)
 	}
-	cfg, err := config.Load()
+	if c.service != "" {
+		defer func() { telemetry.Current().Close() }()
+	}
+	return c.run(ctx, &process{service: c.service, args: args[1:]}, out)
+}
+
+// begin parses the flags of a command, which add declares, reads the settings and switches logs and telemetry on.
+func (p *process) begin(name string, add func(*flag.FlagSet)) (config.Config, error) {
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	file := fs.String("config", "", "read this file instead of argus.yaml")
+	var set []string
+	fs.Func("set", "set one value of the file, as path=value (repeatable)", func(v string) error {
+		set = append(set, v)
+		return nil
+	})
+	if add != nil {
+		add(fs)
+	}
+	if err := fs.Parse(p.args); err != nil {
+		return config.Config{}, err
+	}
+	if fs.NArg() > 0 {
+		return config.Config{}, fmt.Errorf("%s takes no argument %q", name, fs.Arg(0))
+	}
+	cfg, err := config.Load(*file, set)
 	if err != nil {
-		return err
+		return cfg, err
 	}
 	level, err := logs(cfg.LogLevel)
 	if err != nil {
-		return err
+		return cfg, err
 	}
-	if c.service != "" {
-		datadog.Register(c.service, version, level)
+	if p.service != "" {
+		datadog.Register(p.service, version, cfg.Env, level)
 		telemetry.Configure(cfg.Telemetry)
-		defer func() { telemetry.Current().Close() }()
 	}
-	return c.run(ctx, cfg, args[1:], out)
+	return cfg, nil
 }
 
 // logs writes JSON lines to standard error until a telemetry sink takes over. Standard output belongs to the
 // commands that answer on it.
 func logs(name string) (slog.Level, error) {
 	var level slog.Level
-	if err := level.UnmarshalText([]byte(strings.Replace(strings.ToUpper(name), "WARNING", "WARN", 1))); err != nil {
-		return level, fmt.Errorf("ARGUS_LOG_LEVEL: %w", err)
+	if err := level.UnmarshalText([]byte(name)); err != nil {
+		return level, fmt.Errorf("log_level: %w", err)
 	}
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: level})))
 	return level, nil

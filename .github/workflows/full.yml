@@ -20,7 +20,6 @@ jobs:
     timeout-minutes: 90
     env:
       GOTOOLCHAIN: auto
-      ARGUS_TELEMETRY: none
       NODE_PATH: /tmp/node-tools/node_modules
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1

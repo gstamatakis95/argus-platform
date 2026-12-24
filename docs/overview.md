@@ -28,10 +28,10 @@ Nothing is tied to one product. Each outside service is behind an interface, wit
 | What | In the cloud | Without a server | Interface |
 | --- | --- | --- | --- |
 | Facts, documents, jobs, people, teams, roles | Postgres | `ARGUS_DATABASE_URL=memory://` | in core |
-| Uploaded files | S3 | `ARGUS_UPLOADS_BUCKET=memory` | `internal/app/objects` |
-| Search | OpenSearch | leave `ARGUS_SEARCH_URL` empty | core's `ports/search` |
-| Permission checks | Verified Permissions | leave `ARGUS_ACCESS_POLICY_STORE_ID` empty | core's `ports/access` |
-| Sign-in | Cognito | `ARGUS_ACCESS_ISSUER=stub` | core's `ports/identity` |
+| Uploaded files | S3 | `uploads_bucket: memory` | `internal/app/objects` |
+| Search | OpenSearch | leave out `search_url` | core's `ports/search` |
+| Permission checks | Verified Permissions | leave out `policy_store` | core's `ports/access` |
+| Sign-in | Cognito | `cognito: {issuer: stub}` | core's `ports/identity` |
 
 ## What happens to a request
 

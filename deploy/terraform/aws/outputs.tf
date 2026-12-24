@@ -98,7 +98,7 @@ output "deploy" {
 }
 
 output "uploads_bucket" {
-  description = "The uploads bucket (ARGUS_UPLOADS_BUCKET)."
+  description = "The uploads bucket (uploads_bucket in argus.yaml)."
   value       = aws_s3_bucket.uploads.bucket
 }
 
@@ -108,15 +108,17 @@ output "cognito_user_pool_id" {
 }
 
 output "access_policy_store_id" {
-  description = "The Verified Permissions policy store (ARGUS_ACCESS_POLICY_STORE_ID)."
+  description = "The Verified Permissions policy store (policy_store in argus.yaml)."
   value       = aws_verifiedpermissions_policy_store.access.policy_store_id
 }
 
-output "access" {
-  description = "The chart's values for sign-in and rights (access in values.yaml), none secret. No issuer until Google sign-in is set up."
+output "config" {
+  description = "The part of argus.yaml about sign-in and rights (config in the chart's values), none secret. No issuer until Google sign-in is set up."
   value = {
-    policyStoreId = aws_verifiedpermissions_policy_store.access.policy_store_id
-    issuer        = local.google_enabled && local.sign_in_ready ? local.cognito_issuer : ""
-    clientId      = aws_cognito_user_pool_client.web.id
+    policy_store = aws_verifiedpermissions_policy_store.access.policy_store_id
+    cognito = {
+      issuer    = local.google_enabled && local.sign_in_ready ? local.cognito_issuer : ""
+      client_id = aws_cognito_user_pool_client.web.id
+    }
   }
 }

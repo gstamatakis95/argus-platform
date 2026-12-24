@@ -18,8 +18,7 @@ import (
 
 // signIn adds Cognito or, on a laptop, the stub issuer, which it returns.
 func signIn(cfg config.Config, o *server.Options) (*cognito.Stub, error) {
-	o.Owners, o.Creators, o.PublicURL = cfg.Owners, cfg.Creators, cfg.PublicURL
-	switch cfg.Issuer {
+	switch cfg.Cognito.Issuer {
 	case "":
 		return nil, nil
 	case config.StubIssuer:
@@ -30,7 +29,7 @@ func signIn(cfg config.Config, o *server.Options) (*cognito.Stub, error) {
 		o.Providers = []identity.Provider{stub.Provider()}
 		return stub, nil
 	}
-	o.Providers = []identity.Provider{cognito.New(cfg.Issuer, cfg.ClientID)}
+	o.Providers = []identity.Provider{cognito.New(cfg.Cognito.Issuer, cfg.Cognito.ClientID)}
 	return nil, nil
 }
 

@@ -33,7 +33,6 @@ LABEL org.opencontainers.image.title="argus-app" \
       org.opencontainers.image.description="Argus platform: argus-platform serve, relay, worker and migrate" \
       org.opencontainers.image.licenses="Apache-2.0"
 COPY --from=build /out/argus-platform /usr/local/bin/argus-platform
-ENV ARGUS_ENV=local ARGUS_ADDR=:8000
 EXPOSE 8000
 USER 65532:65532
 ENTRYPOINT ["/usr/local/bin/argus-platform"]

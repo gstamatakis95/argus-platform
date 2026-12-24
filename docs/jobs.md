@@ -24,7 +24,7 @@ Cloning a namespace is a job as well, one for each clone, and so is loading a sa
 <picture><source media="(max-width: 1199px)" srcset="diagrams/fair-queue-phone.svg">
 <img src="diagrams/fair-queue.svg" alt="Each workspace gets its turn"></picture>
 
-A worker takes at most one job from each workspace at a time, so a thousand files from one team never hold up a single file from another. At most 2 jobs of a workspace run at once (`ARGUS_JOBS_TENANT_CAP`).
+A worker takes at most one job from each workspace at a time, so a thousand files from one team never hold up a single file from another. At most 2 jobs of a workspace run at once.
 
 ## When something goes wrong
 

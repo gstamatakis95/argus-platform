@@ -1,0 +1,9 @@
+{{- /* argus.yaml, which every process reads at the start (docs/configuration.md). It holds no secret. */}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-config
+  labels: {{- include "argus.labels" . | nindent 4 }}
+data:
+  argus.yaml: |
+    {{- include "argus.config" . | nindent 4 }}

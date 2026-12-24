@@ -2,6 +2,30 @@
 
 How to change argus-platform without breaking it. [README.md](README.md) says what is here.
 
+## Where things are
+
+| Path | What it holds |
+| --- | --- |
+| `cmd/argus-platform/` | The binary: core with OpenSearch, S3, the access gate and Datadog around it |
+| `internal/app/cognito/`, `cedar/` | Who signs people in, and who decides about their rights. People, teams and roles themselves are core's ([docs/access.md](docs/access.md)) |
+| `internal/app/gate/` | Which requests reach core, and as whom |
+| `internal/app/opensearch/`, `objects/`, `database/` | The adapters of the search engine and the file store, and the health and row security of the database |
+| `internal/app/uploads/`, `work/` | Files on their way into S3 and the queue, and the workers that run its jobs ([docs/jobs.md](docs/jobs.md)) |
+| `internal/app/datadog/`, `metrics/` | The Datadog sink of core's telemetry port, and the metrics only the platform has ([docs/observability.md](docs/observability.md)) |
+| `internal/app/agents/` | What agents can do over MCP with the platform's own services |
+| `internal/app/config/` | The settings of every process: `argus.yaml` and the secrets ([docs/configuration.md](docs/configuration.md)) |
+| `contracts/` | The JSON schema of one change event from an outside source |
+| `edge/` | The Cloudflare Worker in front of everything: sign-in, limits, routing ([edge/README.md](edge/README.md)) |
+| `deploy/charts/argus/`, `deploy/images/` | The Helm chart and the container images |
+| `deploy/local/` | The whole stack on your machine, on kind |
+| `deploy/aws/` | The steps that bring a release to the cluster on AWS |
+| `deploy/terraform/` | Every managed service: AWS, Cloudflare, Datadog, the organization ([deploy/terraform/README.md](deploy/terraform/README.md)) |
+| `deploy/site/`, `deploy/pages/` | The public site's Worker, and the page that forwards from GitHub Pages |
+| `docs/` | Short guides with their diagrams. `docs/site.json` is their menu |
+| `tests/` | The browser suite of signing in, and traffic for the telemetry check |
+| `tools/` | The checks, the test services, the browser suites on real services, and the diagrams (`diagrams`) |
+| `examples/temper/` | An app that acts on what Argus knows |
+
 ## Rules
 
 - **Core is a dependency, not a directory.** argus-core is a Go module pinned in `go.mod` to a commit or a release. Change core in its own repository, merge it there, then move the pin here in one change (`go get github.com/gstamatakis95/argus-core@<commit>`). `make full` runs core's browser suites from that commit against this binary.
@@ -11,10 +35,10 @@ How to change argus-platform without breaking it. [README.md](README.md) says wh
 - **Every outside service is behind an interface** with a version in memory ([docs/overview.md](docs/overview.md)). SQL stays in `internal/app/database`, the S3 client in `internal/app/objects`, and `golangci-lint` refuses them elsewhere. The sign-in passes core's `identitytest.Run`.
 - **No LISTEN/NOTIFY and no Postgres triggers**, ever (argus-core's `tools/gostyle` refuses both).
 - **No queue service.** The queue is the Postgres jobs table (`argus_ops.jobs`, defined by argus-core's `internal/kit/jobs` migrations, change it only with a new numbered migration there) and S3 holds the bytes ([docs/jobs.md](docs/jobs.md)). Platform-only metrics go in `internal/app/metrics`, whose tests want a widget or a monitor for each.
-- **Integrations are on by default** (Datadog, Cloudflare, AWS). `ARGUS_TELEMETRY=none` turns telemetry off.
+- **Integrations are on by default** (Datadog, Cloudflare, AWS). `telemetry: none` turns telemetry off.
 - **Every managed service is Terraform** under `deploy/terraform`. Where a provider lacks a resource, a Terraform-driven API call, documented next to it.
 - **Agents reach everything.** A new route of the platform gets its entry in a catalogue in `internal/app/agents`, else a test there fails. Core's own are in core.
-- **Every setting is documented** in [docs/configuration.md](docs/configuration.md) (`internal/app/config` tests).
+- **Few environment variables, one config file.** Whatever an operator decides is a field of `config.Config` (`internal/app/config`), read once from `argus.yaml` and handed down. The environment holds only secrets, the address of the database, and the standard variables of AWS and Datadog. Before you add a setting, ask whether a constant does. What changes per run is a flag. Tests refuse any other package that reads the environment, and a field that [docs/configuration.md](docs/configuration.md) does not show.
 - **No secrets, account ids or personal e-mail addresses in the repository.** Inputs are rendered from the 1Password vault `argus` (`op inject`, `tools/tf.sh`). GitHub secrets hold only the copies CI needs.
 - **The cloud is changed only from GitHub Actions**, and only on a person's instruction. While Actions is not available, the owner may allow a deploy from their own machine with `deploy/aws/from-machine.sh`, which runs the same steps on the same state. There is one deployed environment, `dev`.
 - **Diagrams are Go code** in `tools/diagrams`, drawn with argus-core's `tools/draw`. Each is drawn twice, wide and for a phone, and a page shows both with a `<picture>`. `make diagrams` redraws them, and `make check` fails when a picture is out of date, a text does not fit or a link is dead. Look at a new diagram before you commit it.

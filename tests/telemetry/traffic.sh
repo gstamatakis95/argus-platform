@@ -6,7 +6,6 @@ set -euo pipefail
 
 seconds="${1:-75}"
 out="$(mktemp -d)"
-export ARGUS_ENV=test ARGUS_TELEMETRY=datadog ARGUS_DD_GAUGE_INTERVAL_S=10 ARGUS_REQUIRE_AUTH=0
 export DD_ENV="${DD_ENV:-ci}"
 
 go build -o "$out/" ./cmd/argus-platform
@@ -35,9 +34,9 @@ ready() {
   return 1
 }
 
-up argus-api "$out/argus-platform" demo --gold "$core/benchmarks/gold"
+up argus-api "$out/argus-platform" demo --set env=test --gold "$core/benchmarks/gold"
 ready http://localhost:8000/health
-up argus-worker "$out/argus-platform" worker
+up argus-worker "$out/argus-platform" worker --set env=test
 
 end=$((SECONDS + seconds))
 while ((SECONDS < end))

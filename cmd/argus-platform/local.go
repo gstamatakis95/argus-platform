@@ -15,33 +15,35 @@ import (
 	"github.com/gstamatakis95/argus-core/ports/scope"
 	"github.com/gstamatakis95/argus-core/server"
 
-	"github.com/gstamatakis95/argus-platform/internal/app/config"
 	"github.com/gstamatakis95/argus-platform/internal/app/database"
 	"github.com/gstamatakis95/argus-platform/internal/app/objects"
 	"github.com/gstamatakis95/argus-platform/internal/app/opensearch"
 )
 
 // demo seeds sample data and serves it without credentials, on this machine only.
-func demo(ctx context.Context, cfg config.Config, args []string, out io.Writer) error {
+func demo(ctx context.Context, p *process, out io.Writer) error {
 	var d server.Demo
-	cfg.Addr = "127.0.0.1:8000"
-	if err := flags("demo", args, func(fs *flag.FlagSet) {
-		fs.StringVar(&cfg.Addr, "addr", cfg.Addr, "where to listen")
+	addr, alerts := "", true
+	cfg, err := p.begin("demo", func(fs *flag.FlagSet) {
+		fs.StringVar(&addr, "addr", "127.0.0.1:8000", "where to listen")
 		fs.StringVar(&d.Domain, "domain", "saas_support", "saas_support | insurance_claims | knowledge | temporal")
 		fs.StringVar(&d.GoldDir, "gold", "benchmarks/gold", "folder of the gold sets (in a checkout of argus-core)")
+		fs.BoolVar(&alerts, "alerts", true, "add watches and a few calls that raise alerts")
 		fs.BoolVar(&d.Backdate, "backdate", false, "temporal only: learn each call the day after it took place")
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
 	if !cfg.Local() {
-		return fmt.Errorf("the demo runs only when ARGUS_ENV is local or test, not %q", cfg.Env)
+		return fmt.Errorf("the demo runs only when env is local or test, not %q", cfg.Env)
 	}
-	cfg.RequireAuth = false
+	cfg.Addr, cfg.Open = addr, true
 	a, err := open(ctx, cfg)
 	if err != nil {
 		return err
 	}
 	defer a.core.Close()
+	d.NoAlerts = !alerts
 	d.Log = func(format string, v ...any) { _, _ = fmt.Fprintf(out, format+"\n", v...) }
 	if err := a.core.Seed(ctx, d); err != nil {
 		return err
@@ -50,12 +52,13 @@ func demo(ctx context.Context, cfg config.Config, args []string, out io.Writer) 
 }
 
 // wait returns once Postgres and OpenSearch answer and, with --migrated, the tables are there for this role.
-func wait(ctx context.Context, cfg config.Config, args []string, _ io.Writer) error {
+func wait(ctx context.Context, p *process, _ io.Writer) error {
 	migrated, limit := false, 10*time.Minute
-	if err := flags("wait", args, func(fs *flag.FlagSet) {
+	cfg, err := p.begin("wait", func(fs *flag.FlagSet) {
 		fs.BoolVar(&migrated, "migrated", false, "also wait until migrate has run")
 		fs.DurationVar(&limit, "timeout", limit, "how long to wait")
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(ctx, limit)
@@ -91,8 +94,9 @@ func until(ctx context.Context, what string, fn func(context.Context) error) err
 
 // check tries what a process depends on: its Postgres role is bound by row-level security, the queue answers, search
 // is there, and the bucket takes, returns and drops an object.
-func check(ctx context.Context, cfg config.Config, args []string, out io.Writer) error {
-	if err := flags("check", args, func(*flag.FlagSet) {}); err != nil {
+func check(ctx context.Context, p *process, out io.Writer) error {
+	cfg, err := p.begin("check", nil)
+	if err != nil {
 		return err
 	}
 	role, err := database.Role(ctx, cfg.DatabaseURL)

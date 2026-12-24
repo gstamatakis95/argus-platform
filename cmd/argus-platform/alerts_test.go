@@ -97,7 +97,7 @@ func TestVisitorsAndMachines(t *testing.T) {
 // TestAlertsWithoutSignIn reads and changes the alerts of whom the workbench names, with the edge's secret
 // alone, while nothing signs people in.
 func TestAlertsWithoutSignIn(t *testing.T) {
-	p := start(t, "ARGUS_ACCESS_ISSUER", "")
+	p := start(t, "cognito", "{}")
 	for who, days := range map[string]float64{"Vera": 11, "Ann": 12} {
 		h := []string{"x-argus-edge-auth", "edge", "x-argus-actor", who, "content-type", "application/json"}
 		if code, got := p.call("PUT", prefsPath, map[string]any{"soon_days": days}, h...); code != http.StatusOK {

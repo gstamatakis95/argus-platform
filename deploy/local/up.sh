@@ -9,7 +9,7 @@
 # Environment:
 #   DD_API_KEY            set: install the Datadog Agent (official chart, datadoghq.eu, env:local) and turn telemetry on
 #   ARGUS_WIKI_CONTACT    optional contact for the Wikimedia User-Agent (stored in the local secret)
-#   ANTHROPIC_API_KEY     optional, stored in the local secret (for --set config.ARGUS_BACKEND=llm)
+#   ANTHROPIC_API_KEY     optional, stored in the local secret (for --set config.settings.extraction.backend=model)
 #   ARGUS_BUILD_CA        a CA bundle for image builds behind a TLS-intercepting proxy (passed as a build secret, never
 #                         stored in an image), defaults to ~/.ccr/ca-bundle.crt when that file exists
 #   ARGUS_HELM_ARGS       extra arguments for helm upgrade (e.g. "--set worker.replicas=0")
