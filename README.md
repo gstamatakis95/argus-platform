@@ -41,6 +41,7 @@ go run ./cmd/argus-platform demo --gold ../argus-core/benchmarks/gold     # http
 | `deploy/aws` | Installs it in the cloud, run by the `deploy` workflow ([guide](docs/hosting.md#a-deploy)) |
 | `deploy/terraform` | Everything in the cloud ([guide](deploy/terraform/README.md)) |
 | `deploy/pages` | The page on GitHub Pages that forwards to the service ([guide](docs/hosting.md#the-github-pages-address)) |
+| `examples/temper` | A demo of an app that acts on what argus knows, with approvals kept in memory or on Temper ([guide](examples/temper/README.md)) |
 | `tests/telemetry`, `tests/ui` | Traffic for the dashboards, and browser tests of the access screens |
 
 ## Test it

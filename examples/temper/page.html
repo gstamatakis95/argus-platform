@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Follow-ups</title>
+<style>
+  :root { color-scheme: light dark; --ink: light-dark(#1d2320, #e8ece9); --soft: light-dark(#5b6661, #9eaaa4);
+    --paper: light-dark(#f4f6f3, #141816); --card: light-dark(#fff, #1d2320); --line: light-dark(#d5dcd7, #37413c);
+    --go: light-dark(#1b6b4a, #6fcf9f); --on-go: light-dark(#fff, #10251b); --stop: light-dark(#a3341f, #f0927d); }
+  * { box-sizing: border-box }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 system-ui, sans-serif }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px }
+  h1 { font-size: 28px; line-height: 1.2; margin: 0 } h2 { font-size: 18px; margin: 32px 0 12px }
+  p { margin: 4px 0 } .soft { color: var(--soft) }
+  .bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin: 24px 0 }
+  .who { display: flex; flex-wrap: wrap; gap: 4px }
+  .who a { padding: 8px 14px; border: 1px solid var(--line); border-radius: 6px; color: inherit; text-decoration: none }
+  .who a[aria-current] { background: var(--ink); color: var(--paper); border-color: var(--ink) }
+  button { font: inherit; padding: 8px 16px; border-radius: 6px; border: 1px solid var(--line); background: none; color: inherit; cursor: pointer }
+  button.go { background: var(--go); border-color: var(--go); color: var(--on-go) }
+  :focus-visible { outline: 3px solid var(--go); outline-offset: 2px }
+  .say { border-left: 4px solid var(--go); padding: 10px 14px; background: var(--card) } .say.no { border-color: var(--stop) }
+  article { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; margin: 12px 0 }
+  article header { display: flex; gap: 12px; justify-content: space-between; align-items: baseline }
+  article h3 { font-size: 17px; margin: 0 } blockquote { margin: 8px 0; padding-left: 12px; border-left: 2px solid var(--line) }
+  .phase { font-size: 14px; white-space: nowrap; color: var(--soft) } .phase.done { color: var(--go) }
+  .phase.rejected, .phase.outdated, .phase.failed, .phase.unsure { color: var(--stop) }
+  form.acts { display: flex; gap: 8px; margin-top: 14px } details { margin-top: 10px; font-size: 14px }
+  a { color: var(--go) } ol { margin: 8px 0 0; padding-left: 20px } li { margin: 2px 0 }
+</style>
+<main>
+  <h1>Follow-ups</h1>
+  <p>argus knows what customers said. An agent proposes what to do about it. A person decides.</p>
+  <p class="soft">Knowledge from <a href="{{.Argus}}">argus</a>. Proposals kept by {{.Keeper}}.</p>
+  <div class="bar">
+    <nav class="who" aria-label="Who you are">
+      <a href="?as=cara" {{if eq .As "cara"}}aria-current="true"{{end}}>Cara, reviewer</a>
+      <a href="?as=ann" {{if eq .As "ann"}}aria-current="true"{{end}}>Ann, reviewer</a>
+      <a href="?as=ben" {{if eq .As "ben"}}aria-current="true"{{end}}>Ben</a>
+      <a href="?as=agent" {{if eq .As "agent"}}aria-current="true"{{end}}>Ann's agent</a>
+    </nav>
+    <form method="post" action="/look"><input type="hidden" name="as" value="{{.As}}"><button>Let the agent read argus</button></form>
+  </div>
+  {{with .Problem}}<p class="say no" role="alert">{{.}}</p>{{end}}
+  {{with .Note}}<p class="say" role="status">{{.}}</p>{{end}}
+  <h2>Proposals</h2>
+  {{range .Rows}}
+  <article>
+    <header><h3>{{.Task}}</h3><span class="phase {{lower .Phase}}">{{.Phase}}</span></header>
+    <p>{{.Reason}}</p>
+    <blockquote>{{.Quote}}<br><span class="soft">{{.Source}}</span></blockquote>
+    {{if .Open}}<form class="acts" method="post">
+      <input type="hidden" name="as" value="{{$.As}}">
+      <button class="go" formaction="/proposals/{{.ID}}/approve">Approve</button>
+      <button formaction="/proposals/{{.ID}}/reject">Reject</button>
+    </form>{{end}}
+    <details><summary>History</summary><ol>{{range .Steps}}<li>{{clock .At}} {{.Move}}: {{lower .Phase}}</li>{{end}}</ol></details>
+  </article>
+  {{else}}<p class="soft">None yet. Let the agent read argus.</p>{{end}}
+  <h2>Tasks made</h2>
+  {{range .Tasks}}<p>{{.What}}</p>{{else}}<p class="soft">None yet. A task appears here after a person approved it.</p>{{end}}
+</main>
+</html>

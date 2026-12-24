@@ -15,7 +15,7 @@ How the hosted service around [argus-core](https://github.com/gstamatakis95/argu
 | [configuration.md](configuration.md) | Every setting |
 | [datadog-on-pull-requests.md](datadog-on-pull-requests.md) | The comments Datadog leaves on a pull request |
 
-Closer to the code: [the edge Worker](../edge/README.md) and [the Terraform stacks](../deploy/terraform/README.md). Older design notes, with the reasons behind the choices, are in the [archive](archive/README.md).
+Closer to the code: [the edge Worker](../edge/README.md), [the Terraform stacks](../deploy/terraform/README.md) and [a demo of an app that acts on what Argus knows](../examples/temper/README.md). Older design notes, with the reasons behind the choices, are in the [archive](archive/README.md).
 
 ## Reading the diagrams
 

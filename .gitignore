@@ -3,3 +3,5 @@
 # Test reports (make check REPORT=1)
 junit.xml
 cover.out
+# What the demo in examples/temper keeps, keys included.
+examples/temper/.temper/
