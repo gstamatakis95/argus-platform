@@ -71,6 +71,10 @@ linters:
       - path: internal/app/opensearch/
         text: "G704"
         linters: [gosec]
+      # The demo reads the folder and the server that the person who starts it names.
+      - path: examples/
+        text: "G304|G703|G704"
+        linters: [gosec]
       - path: (tools/)
         text: "G304|G703"
         linters: [gosec]
