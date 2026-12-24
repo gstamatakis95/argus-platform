@@ -2,6 +2,31 @@
 
 How to change argus-platform without breaking it. [README.md](README.md) says what is here.
 
+## Where things are
+
+| Path | What it holds |
+| --- | --- |
+| `cmd/argus-platform/` | The binary: core with OpenSearch, S3, the access gate and Datadog around it |
+| `cmd/argus-access/`, `internal/access/` | The access service: workspaces, members, teams, roles, invites, the audit log, and what somebody may do ([docs/access.md](docs/access.md)) |
+| `internal/app/gate/` | Which requests reach core, and as whom |
+| `internal/app/opensearch/`, `objects/`, `database/` | The adapters of the search engine and the file store, and the health and row security of the database |
+| `internal/app/uploads/`, `work/` | Files on their way into S3 and the queue, and the workers that run its jobs ([docs/jobs.md](docs/jobs.md)) |
+| `internal/app/datadog/`, `metrics/` | The Datadog sink of core's telemetry port, and the metrics only the platform has ([docs/observability.md](docs/observability.md)) |
+| `internal/app/agents/` | What agents can do over MCP with the platform's own services |
+| `internal/app/config/` | The settings of every process ([docs/configuration.md](docs/configuration.md)) |
+| `proto/`, `gen/` | The access service's API in protobuf, and the code generated from it |
+| `contracts/` | The JSON schema of one change event from an outside source |
+| `edge/` | The Cloudflare Worker in front of everything: sign-in, limits, routing ([edge/README.md](edge/README.md)) |
+| `deploy/charts/argus/`, `deploy/images/` | The Helm chart and the container images |
+| `deploy/local/` | The whole stack on your machine, on kind |
+| `deploy/aws/` | The steps that bring a release to the cluster on AWS |
+| `deploy/terraform/` | Every managed service: AWS, Cloudflare, Datadog, the organization ([deploy/terraform/README.md](deploy/terraform/README.md)) |
+| `deploy/site/`, `deploy/pages/` | The public site's Worker, and the page that forwards from GitHub Pages |
+| `docs/` | Short guides with their diagrams. `docs/site.json` is their menu |
+| `tests/` | The browser suite of the access screens, and traffic for the telemetry check |
+| `tools/` | The checks, the test services, the browser suites on real services, and the diagrams (`diagrams`) |
+| `examples/temper/` | An app that acts on what Argus knows |
+
 ## Rules
 
 - **Core is a dependency, not a directory.** argus-core is a Go module pinned in `go.mod` to a commit or a release. Change core in its own repository, merge it there, then move the pin here in one change (`go get github.com/gstamatakis95/argus-core@<commit>`). `make full` runs core's browser suites from that commit against this binary.
