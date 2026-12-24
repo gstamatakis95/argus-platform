@@ -21,7 +21,7 @@ Who is in which workspace, and what they may do, is part of core. The service ad
 <picture><source media="(max-width: 1199px)" srcset="diagrams/two-repos-phone.svg">
 <img src="diagrams/two-repos.svg" alt="What is in argus-core and what is in argus-platform"></picture>
 
-Core works alone and knows nothing about this repository. It offers interfaces, for example for search, files and telemetry, and this repository plugs in OpenSearch, S3 and Datadog. `go.mod` names the exact version of core in use.
+Core works alone and knows nothing about this repository. It offers interfaces, for example for search, files and telemetry, and this repository plugs in S3 and Datadog, and signs what core sends to OpenSearch on AWS. `go.mod` names the exact version of core in use.
 
 Nothing is tied to one product. Each outside service is behind an interface, with a stand-in that needs no server.
 

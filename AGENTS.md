@@ -9,7 +9,7 @@ How to change argus-platform without breaking it. [README.md](README.md) says wh
 | `cmd/argus-platform/` | The binary: core with OpenSearch, S3, the access gate and Datadog around it |
 | `internal/app/cognito/`, `cedar/` | Who signs people in, and who decides about their rights. People, teams and roles themselves are core's ([docs/access.md](docs/access.md)) |
 | `internal/app/gate/` | Which requests reach core, and as whom |
-| `internal/app/opensearch/`, `objects/`, `database/` | The adapters of the search engine and the file store, and the health and row security of the database |
+| `internal/app/opensearch/`, `objects/`, `database/` | What signs requests to OpenSearch on AWS (the index itself is core's), the adapter of the file store, and the health and row security of the database |
 | `internal/app/uploads/`, `work/` | Files on their way into S3 and the queue, and the workers that run its jobs ([docs/jobs.md](docs/jobs.md)) |
 | `internal/app/datadog/`, `rum/`, `metrics/` | The Datadog sink of core's telemetry port, Datadog's script in the workbench page, and the metrics only the platform has ([docs/observability.md](docs/observability.md)) |
 | `internal/app/agents/` | What agents can do over MCP with the platform's own services |

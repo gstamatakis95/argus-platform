@@ -51,7 +51,7 @@ func open(ctx context.Context, cfg config.Config) (*app, error) {
 		Guides: []server.Guides{
 			{Repository: "argus-core", Files: coredocs.Files},
 			{Folder: "platform", Repository: "argus-platform", Files: docs.Files}}}
-	if cfg.SearchURL != "" {
+	if cfg.SearchOutside() {
 		ix, err := opensearch.Open(ctx, cfg.SearchURL)
 		if err != nil {
 			return nil, err
@@ -159,7 +159,7 @@ func beside(ctx context.Context, wait time.Duration, serve, work func(ctx contex
 // serve serves an open app until ctx ends or its worker fails, and copies the changes of rights to where they are
 // followed. It returns when all of it has stopped.
 func (a *app) serve(ctx context.Context, cfg config.Config) error {
-	slog.Info("serving", "addr", cfg.Addr, "version", version, "search", cfg.SearchURL != "",
+	slog.Info("serving", "addr", cfg.Addr, "version", version, "search", cfg.SearchOutside(),
 		"bucket", cfg.Bucket != "", "sign_in", cfg.Cognito.Issuer != "", "policy_store", cfg.PolicyStore != "")
 	ctx, stop := context.WithCancel(ctx)
 	var follow sync.WaitGroup
@@ -209,7 +209,7 @@ func relay(ctx context.Context, p *process, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if cfg.SearchURL == "" {
+	if !cfg.SearchOutside() {
 		return errors.New("the relay needs search_url (opensearch+http://...)")
 	}
 	a, err := open(ctx, cfg)
@@ -263,7 +263,7 @@ func migrate(ctx context.Context, p *process, out io.Writer) error {
 		return err
 	}
 	res := map[string]any{"schemas": server.Schemas()}
-	if cfg.SearchURL != "" {
+	if cfg.SearchOutside() {
 		ix, err := opensearch.Open(ctx, cfg.SearchURL)
 		if err != nil {
 			return err
