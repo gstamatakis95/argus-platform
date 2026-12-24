@@ -126,7 +126,7 @@ func start(t *testing.T, own ...string) *platform {
 		t.Fatal(err)
 	}
 	t.Cleanup(a.core.Close)
-	if cfg.SearchURL != "" {
+	if cfg.SearchOutside() {
 		ix, err := opensearch.Open(ctx, cfg.SearchURL)
 		if err != nil {
 			t.Fatal(err)

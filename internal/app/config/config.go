@@ -25,7 +25,6 @@ type Config struct {
 
 	Env         string  `yaml:"env"`            // local, test, or the name of a deployed environment
 	LogLevel    string  `yaml:"log_level"`      // debug, info, warn or error
-	SearchURL   string  `yaml:"search_url"`     // OpenSearch, search runs in the process without it
 	Bucket      string  `yaml:"uploads_bucket"` // the S3 bucket browsers upload to, "memory" in tests
 	Open        bool    `yaml:"open"`           // requests need no secret, for local runs only
 	Cognito     Cognito `yaml:"cognito"`
