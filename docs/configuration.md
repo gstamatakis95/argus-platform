@@ -19,6 +19,7 @@ Every process (`serve`, `relay`, `worker`, `migrate` and the other commands) rea
 | `ARGUS_API_TOKEN` | A bearer token for callers that do not come through the edge, such as scripts |
 | `ARGUS_SECRETS_KEY` | 32 bytes in base64 that seal the keys of [connections](https://github.com/gstamatakis95/argus-core/blob/main/docs/automations.md). `serve` and `worker` need the same one |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` | Each turns on its model provider |
+| `MODEL_GATEWAY_TOKEN` | The token for [Datadog AI Gateway](model-gateway.md), when model calls go through it |
 
 In the cloud they come from Secrets Manager, and every one has a copy in the 1Password vault `argus` ([hosting](hosting.md)). `make up` makes its own.
 

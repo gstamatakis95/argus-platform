@@ -68,7 +68,7 @@ Argus picks the right one itself, from the address of an Agent or the key in the
 ## What stays private
 
 - Our metrics carry a short, fixed list of tags. Questions, titles, names and addresses can never become one.
-- Model calls are reported as numbers, without the prompt or the answer.
+- Model calls are reported as numbers, without the prompt or the answer. With the [model gateway](model-gateway.md) on, their text passes through Datadog but is not kept.
 - Health checks that pass leave no trace and no log line. They would bury everything else.
 - The Agent sees how Postgres runs our statements, but it cannot read a table.
 - Session Replay records the page as people see it, so text on the page is included. What they type is hidden.

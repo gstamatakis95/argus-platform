@@ -14,6 +14,7 @@ The running service shows these guides and core's at `/docs/`, on the local stac
 | [jobs.md](jobs.md) | How an upload becomes facts, and how the work is shared out |
 | [hosting.md](hosting.md) | AWS, Cloudflare, Terraform, credentials and cost |
 | [observability.md](observability.md) | What Datadog shows, and how to turn it off |
+| [model-gateway.md](model-gateway.md) | One place for the model keys, a monthly budget and a rate limit |
 | [configuration.md](configuration.md) | Every setting |
 | [datadog-on-pull-requests.md](datadog-on-pull-requests.md) | The comments Datadog leaves on a pull request |
 

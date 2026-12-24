@@ -8,6 +8,7 @@
 # Set by deploy.sh (none of it secret):
 #   REGION, SECRET_PREFIX, REGISTRY_HOST, CHART_REPOSITORY, CHART_VERSION
 #   RDS_HOST, RDS_PORT, RDS_DATABASE, RDS_MASTER_SECRET, OPENSEARCH_HOST
+#   MODEL_GATEWAY   1 when model calls go through Datadog AI Gateway, else empty
 #   HELM_VERSION, HELM_SHA256, DATADOG_CHART_VERSION
 #   VALUES_B64, DATADOG_VALUES_B64, DATADOG_CHECKS_B64   values files for the two charts, base64
 set -euo pipefail
@@ -79,6 +80,8 @@ datadog_password="$(need database-datadog-password)"
 origin_secret="$(need origin-shared-secret)"
 datadog_key="$(need datadog-api-key)"
 secrets_key="$(need secrets-key)"
+gateway_token=""
+[[ -z "$MODEL_GATEWAY" ]] || gateway_token="$(need model-gateway-token)"
 # RDS makes and rotates this one. It is used by the step that sets up the database roles, and by nothing else.
 admin_password="$(secret "$RDS_MASTER_SECRET" | python3 -c 'import json, sys
 print(json.load(sys.stdin)["password"])')"
@@ -87,6 +90,7 @@ apply_secret argus-secrets <<SECRET
 ARGUS_DATABASE_URL=postgresql://argus_app:$app_password@$RDS_HOST:$RDS_PORT/$RDS_DATABASE?sslmode=require
 ARGUS_ORIGIN_SHARED_SECRET=$origin_secret
 ARGUS_SECRETS_KEY=$secrets_key
+${gateway_token:+MODEL_GATEWAY_TOKEN=$gateway_token}
 SECRET
 settings_changed=$changed
 # Apart, so that a new admin password (RDS changes it every week) does not restart the services.

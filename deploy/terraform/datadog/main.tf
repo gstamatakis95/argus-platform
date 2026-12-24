@@ -5,6 +5,7 @@
 #   monitors*.tf        what alerts: the app, the models, access, the data stores, the processes, the tests on main
 #   slos.tf             five promises (SLOs), each with an alert when it is being broken fast
 #   dashboards.tf       how dashboards are drawn, and the list of them. One dashboard*.tf file each holds the widgets
+#   ai-gateway.tf       the gateway for model calls, its budget and rate limit (off unless ai_gateway_accounts is set)
 #   logs.tf             the log pipeline of the app's JSON logs
 #   synthetics.tf       the test of the public address (off unless synthetics_health_url is set)
 #   catalog.tf          Software Catalog: system argus and its services (state of catalog_env only)

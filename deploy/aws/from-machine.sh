@@ -65,6 +65,7 @@ cloudflare_token() {
 }
 
 stack_credentials() {
+  local items
   case "$1" in
     aws) ;;
     cloudflare)
@@ -76,6 +77,15 @@ stack_credentials() {
       export DD_APP_KEY
       TF_VAR_notify="$(credential datadog/org notify)"
       export TF_VAR_notify
+      # Which provider keys wait in Datadog AI Gateway (docs/model-gateway.md). No such item means no gateway.
+      items="$(op item list --vault "$VAULT" --format json)" || die "cannot list the 1Password vault $VAULT"
+      if jq -e 'any(.[]; .title == "datadog/ai-gateway")' <<<"$items" >/dev/null
+      then
+        # As JSON, because op puts quotes around a plain value that holds some itself.
+        TF_VAR_ai_gateway_accounts="$(op item get datadog/ai-gateway --vault "$VAULT" --fields accounts --format json |
+          jq -er .value)" || die "datadog/ai-gateway has no field accounts"
+        export TF_VAR_ai_gateway_accounts
+      fi
       TF_VAR_synthetics_health_url="https://$("$REPO/tools/tf.sh" cloudflare output -raw gateway_host)/healthz" ||
         die "cannot read the public address from the cloudflare stack"
       export TF_VAR_synthetics_health_url ;;

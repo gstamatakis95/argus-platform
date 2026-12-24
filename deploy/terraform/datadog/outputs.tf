@@ -37,3 +37,14 @@ output "dashboard_urls" {
   description = "Paths of the other dashboards on the Datadog site, by key (dashboards.tf)."
   value       = { for k, d in datadog_dashboard_json.argus : k => d.url }
 }
+
+output "model_gateway" {
+  description = "The part of argus.yaml that sends model calls through Datadog AI Gateway (null: no gateway)."
+  value       = local.ai_gateway ? local.ai_gateway_config : null
+}
+
+output "model_gateway_token" {
+  description = "Token of the service account that calls the gateway. deploy.sh copies it to Secrets Manager."
+  value       = try(datadog_service_access_token.ai_gateway[0].key, null)
+  sensitive   = true
+}
