@@ -17,7 +17,8 @@ func TestHeadNeedsBothSettings(t *testing.T) {
 	r.ClientToken = "tok</script>"
 	got := r.Head("", "1.0.0")
 	for _, want := range []string{`src="` + sdk + `" crossorigin>`, `"applicationId":"app"`,
-		`"service":"argus-web"`, `"env":"dev"`, `"version":"1.0.0"`, `"defaultPrivacyLevel":"mask-user-input"`} {
+		`"service":"argus-web"`, `"env":"dev"`, `"version":"1.0.0"`, `"defaultPrivacyLevel":"mask-user-input"`,
+		`"profilingSampleRate":100`, `e.view.name=`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %s in %s", want, got)
 		}

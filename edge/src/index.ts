@@ -74,11 +74,18 @@ function mayWrite(caller: Caller, request: Request, env: Env, path: string): boo
 	return carriesSignIn(request) || personMayWrite(caller, request)
 }
 
-/** A file of the workbench UI, or null when there is none at this path and the request belongs to the origin. */
+/**
+ * A file of the workbench UI, or null when there is none at this path and the request belongs to the origin. A page
+ * may be profiled: without the header the browser refuses Datadog's profiler (internal/app/rum).
+ */
 async function staticPage(request: Request, env: Env): Promise<Response | null> {
 	if (!env.ASSETS || !isReadMethod(request.method)) return null
 	const response = await env.ASSETS.fetch(request)
-	return response.status === 404 ? null : response
+	if (response.status === 404) return null
+	if (!response.headers.get("content-type")?.startsWith("text/html")) return response
+	const page = new Response(response.body, response)
+	page.headers.set("document-policy", "js-profiling")
+	return page
 }
 
 export async function handle(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {

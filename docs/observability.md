@@ -112,6 +112,15 @@ Datadog only watches. It cannot restart, delete or stop anything here.
 
 Left out on purpose: Kubernetes Actions, because it may delete pods, and the Helm check, because it must read every Secret. The settings are in `deploy/aws/datadog-values.yaml`. A local cluster reports pods, containers and processes, and nothing that is read from the kernel.
 
+## Looking into the browser
+
+| Question | Where in Datadog |
+| --- | --- |
+| Which screens do people use, and how fast are they? | RUM. A view is named by its screen, such as `/entities/?` |
+| What did someone do before an error? | Session Replay, from the session |
+| Which code makes a screen slow? | the browser profile of the view, in Chrome and Edge |
+| What did the server do for this click? | the trace linked to the request |
+
 ## Adding a metric
 
 1. Add it to the list in `internal/app/metrics` here, or in core's `ports/telemetry`. A name that is not listed stops the program, so a typo fails in a test.
