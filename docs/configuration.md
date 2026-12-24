@@ -30,7 +30,6 @@ One binary, one process per subcommand: `serve`, `relay`, `worker`, `migrate`, `
 | `ARGUS_DEFAULT_TENANT` | `default` | Tenant of callers the edge did not vouch for (`x-argus-tenant` counts only with the edge's shared secret). |
 | `ARGUS_TAP_TENANT` | `default` | Tenant the live change tap's jobs are filed in. |
 | `ARGUS_TAP_NAMESPACE` | `wikipedia` | Namespace the live change tap's jobs are filed in. |
-| `ARGUS_REQUIRE_SIGN_IN` | `0` | `1`: a request through the edge without a sign-in or an API token is asked to sign in. Off, it [runs Argus](access.md#everybody-has-to-sign-in-or-not) in the default workspace. `serve` refuses to start with it when `ARGUS_ACCESS_ISSUER` is not set. |
 | `ARGUS_TEST_OS_URL` | none | Tests: an OpenSearch server. Tests that need one are skipped without it. |
 | `ARGUS_TEST_S3_BUCKET` | none | Tests: a bucket, with the AWS SDK's own variables naming the endpoint and the credentials. |
 | `ARGUS_UI_PG`, `ARGUS_UI_OS` | services on localhost, `make ui` sets both | `tools/ui-on-services.sh`: the Postgres (a role that may create databases) and the OpenSearch the browser suites use. |
@@ -47,7 +46,7 @@ No language model is needed. With no provider key and the standard settings, cor
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `ARGUS_ACCESS_ISSUER` | none (*Terraform*) | Who issues the sign-in tokens: `https://cognito-idp.<region>.amazonaws.com/<pool id>`. `stub` is a stand-in that lets any address in, for `local` and `test` only. Without it there is no sign-in button. |
+| `ARGUS_ACCESS_ISSUER` | none (*Terraform*) | Who issues the sign-in tokens: `https://cognito-idp.<region>.amazonaws.com/<pool id>`. `stub` is a stand-in that lets any address in, for `local` and `test` only. With it [everybody has to sign in](access.md#who-a-request-is-from). Without it there is no sign-in button, and whoever gets past the edge runs Argus. |
 | `ARGUS_ACCESS_CLIENT_ID` | none (*Terraform*) | The app client the tokens are for (their audience). |
 | `ARGUS_ACCESS_PUBLIC_URL` | what the request says | The address browsers use. The sign-in comes back to it. |
 | `ARGUS_ACCESS_POLICY_STORE_ID` | none (*Terraform*) | The Verified Permissions policy store. Without it Cedar decides alone, inside the app. |

@@ -63,9 +63,9 @@ func TestPeopleReachTheirOwnAlerts(t *testing.T) {
 }
 
 // TestVisitorsAndMachines asks for the alerts of Vera with the edge's secret alone, and as a machine that proves it is
-// one, when people must be signed in.
+// one, where people sign in.
 func TestVisitorsAndMachines(t *testing.T) {
-	p := start(t, "ARGUS_REQUIRE_SIGN_IN", "1")
+	p := start(t)
 	asked := []string{"x-argus-actor", "Vera", "content-type", "application/json"}
 	for name, c := range map[string]struct {
 		headers []string
@@ -94,10 +94,10 @@ func TestVisitorsAndMachines(t *testing.T) {
 	}
 }
 
-// TestAlertsThroughTheEdgeByDefault reads and changes the alerts of whom the workbench names, with the edge's secret
-// alone, as long as the edge passes no person's token on.
-func TestAlertsThroughTheEdgeByDefault(t *testing.T) {
-	p := start(t)
+// TestAlertsWithoutSignIn reads and changes the alerts of whom the workbench names, with the edge's secret
+// alone, while nothing signs people in.
+func TestAlertsWithoutSignIn(t *testing.T) {
+	p := start(t, "ARGUS_ACCESS_ISSUER", "")
 	for who, days := range map[string]float64{"Vera": 11, "Ann": 12} {
 		h := []string{"x-argus-edge-auth", "edge", "x-argus-actor", who, "content-type", "application/json"}
 		if code, got := p.call("PUT", prefsPath, map[string]any{"soon_days": days}, h...); code != http.StatusOK {
@@ -112,20 +112,6 @@ func TestAlertsThroughTheEdgeByDefault(t *testing.T) {
 		code, got := p.call("POST", alertsRPC+"GetPrefs", map[string]any{"memberId": who}, h...)
 		if code != http.StatusOK || got["soonDays"] != days {
 			t.Errorf("%s over RPC: %d %v", who, code, got)
-		}
-	}
-}
-
-// TestNobodySignsInLocally runs without an issuer, where everybody says who they are.
-func TestNobodySignsInLocally(t *testing.T) {
-	p := start(t, "ARGUS_ACCESS_ISSUER", "")
-	for who, days := range map[string]float64{"Vera": 11, "Ann": 12} {
-		h := []string{"x-argus-edge-auth", "edge", "x-argus-actor", who}
-		if code, got := p.call("PUT", prefsPath, map[string]any{"soon_days": days}, h...); code != http.StatusOK {
-			t.Fatalf("%s: %d %v", who, code, got)
-		}
-		if _, got := p.call("GET", prefsPath, nil, h...); got["soon_days"] != days {
-			t.Errorf("%s has %v", who, got)
 		}
 	}
 }

@@ -106,7 +106,7 @@ worker:
 # Who signs people in and who decides about their rights (docs/access.md). People, teams and roles are core's.
 access:
   # The issuer of the sign-in tokens, Cognito. "stub" is a stand-in that lets anybody in, for local and test only.
-  # Empty: nobody signs in, and whoever comes through the edge runs Argus in the default workspace.
+  # When it is set everybody has to sign in. Empty: whoever comes through the edge runs Argus.
   issuer: ""
   clientId: ""
   # The Verified Permissions policy store. Empty: Cedar decides inside the app.

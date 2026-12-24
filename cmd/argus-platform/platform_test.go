@@ -244,12 +244,12 @@ func (p *platform) drain() {
 	}
 }
 
-// found searches for the company in the uploaded page and expects at least so many results, or none.
-func (p *platform) found(want int, headers ...string) {
+// found searches for the company in the uploaded page.
+func (p *platform) found(headers ...string) {
 	p.t.Helper()
 	code, got := p.call("GET", "/search?q=globex", nil, headers...)
-	if l, _ := got["results"].([]any); code != http.StatusOK || len(l) < want || want == 0 && len(l) > 0 {
-		p.t.Fatalf("search with %q: %d %v", headers[:2], code, got)
+	if l, _ := got["results"].([]any); code != http.StatusOK || len(l) == 0 {
+		p.t.Fatalf("search with %q: %d %v", headers[:1], code, got)
 	}
 }
 
@@ -279,9 +279,12 @@ func TestUploadReachesSearch(t *testing.T) {
 	if (err != nil) != (p.cfg.SearchURL == "") {
 		t.Fatalf("relay %v", err)
 	}
-	p.found(1, "authorization", "Bearer "+p.token("ada"), "x-argus-tenant", "acme")
-	p.found(1, "authorization", "Bearer tok", "x-argus-tenant", "acme")
-	p.found(0, "x-argus-edge-auth", "edge", "argus-tenant", "acme", "x-argus-tenant", "acme")
+	p.found("authorization", "Bearer "+p.token("ada"), "x-argus-tenant", "acme")
+	p.found("authorization", "Bearer tok", "x-argus-tenant", "acme")
+	visitor := []string{"x-argus-edge-auth", "edge", "x-argus-tenant", "acme"}
+	if code, got := p.call("GET", "/search?q=globex", nil, visitor...); code != http.StatusUnauthorized {
+		t.Fatalf("a visitor read acme by naming it: %d %v", code, got)
+	}
 	if code, _ = p.call("GET", "/platform/jobs/"+j, nil, "authorization", "Bearer tok"); code != http.StatusNotFound {
 		t.Fatalf("another tenant sees the job: %d", code)
 	}
@@ -519,7 +522,7 @@ func TestAgentToolsNeedASignIn(t *testing.T) {
 
 // TestBodiesAreBounded sends 5 MB where only a file may be that large.
 func TestBodiesAreBounded(t *testing.T) {
-	p := launch(t)
+	p := start(t, "ARGUS_ACCESS_ISSUER", "")
 	long := strings.Repeat("a ", 5<<19)
 	for path, want := range map[string]int{"/mcp": 413, "/ontology/ops": 413, "/internal/jobs": 413,
 		"/ui/uploads?name=long.txt": 202} {

@@ -51,20 +51,20 @@ text{font-family:"Argus Sans",system-ui,sans-serif;fill:var(--ink)}
 <path class="flow" d="M600 183L683 183"/>
 <path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(690 183) rotate(0)"/>
 <rect class="box quiet" x="30" y="238" width="240" height="74" rx="8"/>
-<text class="strong" x="44" y="268.5">Neither, by default</text>
+<text class="strong" x="44" y="268.5">Neither, no sign-in set up</text>
 <text class="body" x="44" y="290.5">a browser through the edge</text>
 <rect class="box quiet" x="360" y="238" width="240" height="74" rx="8"/>
 <text class="strong" x="374" y="268.5">Whoever runs Argus</text>
 <text class="body" x="374" y="290.5">it says whom it acts for</text>
 <rect class="box store" x="690" y="238" width="240" height="74" rx="8"/>
-<text class="strong" x="704" y="268.5">Everything in “default”</text>
-<text class="body" x="704" y="290.5">until people have to sign in</text>
+<text class="strong" x="704" y="268.5">Everything</text>
+<text class="body" x="704" y="290.5">until sign-in is set up</text>
 <path class="flow" d="M270 275L353 275"/>
 <path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(360 275) rotate(0)"/>
 <path class="flow" d="M600 275L683 275"/>
 <path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(690 275) rotate(0)"/>
 <rect class="box quiet" x="30" y="330" width="240" height="74" rx="8"/>
-<text class="strong" x="44" y="360.5">Neither, sign-in required</text>
+<text class="strong" x="44" y="360.5">Neither, sign-in set up</text>
 <text class="body" x="44" y="382.5">a browser through the edge</text>
 <rect class="box quiet" x="360" y="330" width="240" height="74" rx="8"/>
 <text class="strong" x="374" y="372">Nobody</text>

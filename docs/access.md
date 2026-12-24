@@ -20,14 +20,7 @@ Whoever signs in with an address in `ARGUS_ACCESS_BOOTSTRAP_OWNERS` owns the wor
 - **The gate** in the app (`internal/app/gate`) refuses what neither the edge, nor the API token, nor a sign-in vouches for.
 - **An agent** uses an access token, which somebody makes for it under **People and access**. It then has the rights that were given to it.
 
-### Everybody has to sign in, or not
-
-| `ARGUS_REQUIRE_SIGN_IN` | A browser that comes through the edge without a sign-in |
-| --- | --- |
-| off, the default | runs Argus in the workspace `default`. **This is an open hole**: whoever gets past the edge can name any member and read and change their alerts. |
-| on | is asked to sign in |
-
-Turn it on as soon as sign-in works. It needs `ARGUS_ACCESS_ISSUER`.
+Where people can sign in (`ARGUS_ACCESS_ISSUER` is set), everybody has to. **Until then whoever gets past the edge runs Argus**, and can name any member and read and change their alerts. On `dev` only people we know get past the edge.
 
 ## Two engines decide
 

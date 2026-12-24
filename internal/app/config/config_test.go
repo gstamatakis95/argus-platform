@@ -25,8 +25,6 @@ func TestAuthGuards(t *testing.T) {
 		{Config{Env: "prod"}, false},
 		{Config{Env: "dev", RequireAuth: true, EdgeSecret: "s"}, true},
 		{Config{Env: "dev"}, false},
-		{Config{Env: "local", RequireSignIn: true}, false},
-		{Config{Env: "local", RequireSignIn: true, Issuer: StubIssuer}, true},
 	} {
 		if err := c.cfg.CheckAuth(); (err == nil) != c.ok {
 			t.Errorf("%+v: %v", c.cfg, err)
@@ -44,7 +42,7 @@ func TestLoad(t *testing.T) {
 	t.Setenv("ARGUS_DATABASE_URL", "postgres://x")
 	t.Setenv("ARGUS_JOBS_KEEP_DONE_DAYS", "2")
 	c, err := Load()
-	if err != nil || c.DatabaseURL != "postgres://x" || !c.RequireAuth || c.RequireSignIn ||
+	if err != nil || c.DatabaseURL != "postgres://x" || !c.RequireAuth ||
 		c.JobsKeepDone != 48*time.Hour || c.Telemetry != "datadog" || c.UploadMax != 50<<20 {
 		t.Fatalf("%+v %v", c, err)
 	}

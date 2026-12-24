@@ -62,7 +62,7 @@ own pages. The edge only sees that it is there. The app checks it, and [what the
 while it is unset. *Shared secret* = `x-argus-edge-auth: <ORIGIN_SHARED_SECRET>` or
 `Authorization: Bearer <ORIGIN_SHARED_SECRET>`, open in env `local` while unset. The login token and the caller's own
 `Authorization` are forwarded to the origin unchanged. A request with the API token also gets
-`x-argus-edge-caller: machine`, so that the app takes it for whoever runs Argus even when `ARGUS_REQUIRE_SIGN_IN` is on. The edge removes that header from every other request.
+`x-argus-edge-caller: machine`, so that the app takes it for whoever runs Argus. The edge removes that header from every other request.
 
 **No cache.** The edge keeps no answer, not even one about the past. What a caller may read depends on who they are, the
 workspace and the namespace, and a source that is deleted takes its past with it.

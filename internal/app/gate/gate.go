@@ -2,8 +2,8 @@
 // an agent is and what they may do is core's (docs/access.md).
 //
 // A request needs the edge Worker's shared secret, the API token or a sign-in of its own, which core checks. Health
-// checks need nothing. The holder of the API token runs Argus. So does whoever comes through the edge without a
-// sign-in, in the default workspace, unless ARGUS_REQUIRE_SIGN_IN is on: then core asks them to sign in.
+// checks need nothing. The holder of the API token runs Argus. While nothing signs people in, so does everybody
+// who comes through the edge. Else core asks them to sign in.
 package gate
 
 import (
@@ -88,10 +88,8 @@ func (g *Gate) Wrap(next http.Handler) http.Handler {
 			count("none", "refused")
 			Answer(w, http.StatusUnauthorized, map[string]string{"detail": "missing or wrong credentials"})
 			return
-		case !g.cfg.RequireSignIn:
+		case g.cfg.Issuer == "":
 			count("machine", "ok")
-			r.Header.Del(webTenantHeader)
-			r.Header.Set(tenantHeader, g.cfg.DefaultTenant)
 			g.asRunner(r)
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), edgeKey{}, edge && !signed && !token)))

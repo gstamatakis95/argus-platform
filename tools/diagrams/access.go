@@ -48,9 +48,9 @@ var callers = []struct {
 		"What their roles allow", "and nothing else", draw.People},
 	{"The API token", "of the app or of the edge", "Whoever runs Argus", "it says whom it acts for",
 		"Everything", "as a script of ours needs", draw.Agent},
-	{"Neither, by default", "a browser through the edge", "Whoever runs Argus", "it says whom it acts for",
-		"Everything in “default”", "until people have to sign in", draw.Quiet},
-	{"Neither, sign-in required", "a browser through the edge", "Nobody", "", "Nothing",
+	{"Neither, no sign-in set up", "a browser through the edge", "Whoever runs Argus", "it says whom it acts for",
+		"Everything", "until sign-in is set up", draw.Quiet},
+	{"Neither, sign-in set up", "a browser through the edge", "Nobody", "", "Nothing",
 		"it is asked to sign in", draw.Quiet},
 }
 

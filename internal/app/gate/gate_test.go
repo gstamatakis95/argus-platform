@@ -31,11 +31,11 @@ func ask(g *Gate, path string, headers ...string) (int, string) {
 	return w.Code, w.Body.String()
 }
 
-// TestGate asks as everybody there is, with sign-in required and without.
+// TestGate asks as everybody there is, where people sign in and where nothing signs them in.
 func TestGate(t *testing.T) {
 	cfg := config.Config{Env: "test", RequireAuth: true, EdgeSecret: "edge", APIToken: "tok", DefaultTenant: "home"}
 	strict := cfg
-	strict.RequireSignIn = true
+	strict.Issuer = config.StubIssuer
 	for _, c := range []struct {
 		name            string
 		headers         []string
@@ -47,7 +47,7 @@ func TestGate(t *testing.T) {
 		{"an empty secret", []string{edgeHeader, ""}, 401, "", ""},
 		{"a visitor", []string{edgeHeader, "edge"}, 200, "true home true", "false  true"},
 		{"a visitor who names a workspace", []string{edgeHeader, "edge", webTenantHeader, "acme"}, 200,
-			"true home true", "false acme true"},
+			"true acme true", "false acme true"},
 		{"the API token", []string{"Authorization", "Bearer tok"}, 200, "true home false", "true home false"},
 		{"the API token in a workspace", []string{"Authorization", "Bearer tok", tenantHeader, "acme"}, 200,
 			"true acme false", "true acme false"},
