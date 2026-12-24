@@ -21,6 +21,10 @@ var platform = map[string]telemetry.Metric{
 		Description: "Time a handler spent on one job"},
 	"argus.uploads.completions": {Kind: "count", Unit: "upload", Tags: []string{"outcome"},
 		Description: "Upload completions the API checked against S3"},
+	"argus.edge.origin_up": {Kind: "gauge", Unit: "", Tags: []string{"target"},
+		Description: "1 when the edge got an answer from the app through the tunnel, else 0"},
+	"argus.edge.origin_seconds": {Kind: "gauge", Unit: "second", Tags: []string{"target"},
+		Description: "Time that answer took, from the edge and back"},
 	"argus.access.engine_errors": {Kind: "count", Unit: "error", Tags: []string{},
 		Description: "Decisions Verified Permissions could not make, answered with cedar-go"},
 }

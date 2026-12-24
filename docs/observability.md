@@ -12,17 +12,17 @@ Start with the overview. It is green when all is well, and it links to the other
 <picture><source media="(max-width: 1199px)" srcset="diagrams/dashboards-phone.svg">
 <img src="diagrams/dashboards.svg" alt="Seven dashboards, from the overview to the details"></picture>
 
-| Question | Dashboard | Numbers today |
+| Question | Dashboard | What is on it |
 | --- | --- | --- |
-| Is anything wrong now? | **Argus · Overview** | from CI |
-| How well does each step work? | **Argus · App** | from CI |
-| What do the models cost, and do they answer? | **Argus · LLM Gateway** | none yet |
-| Who gets in, and who is refused? | **Argus · Access** | from CI, in part |
-| How is each cloud service doing? | **Argus · Platform** | the edge and jobs only |
-| Is a process slow, leaking or restarting? | **Argus · Runtime** | from CI |
-| Are changes getting to main? | **Argus · Delivery** | yes |
+| Is anything wrong now? | **Argus · Overview** | the monitors, the promises and eight numbers |
+| How well does each step work? | **Argus · App** | the page in the browser, requests, reading, runs, reviews, automations, answer tests, search and Ask |
+| What do the models cost, and do they answer? | **Argus · LLM Gateway** | spend by step, model and workspace, failures, speed, tokens |
+| Who gets in, and who is refused? | **Argus · Access** | sign-ins, permission decisions, policy changes |
+| How is each cloud service doing? | **Argus · Platform** | the edge and what it reaches, tools for agents, uploads, jobs, Postgres, OpenSearch |
+| Is a process slow, leaking or restarting? | **Argus · Runtime** | requests, SQL and jobs as traced, memory, containers, logs |
+| Are changes getting to main? | **Argus · Delivery** | pull requests and tests |
 
-The deployed environment is `env:dev`. The workflow `datadog`, started by hand, runs the programs for a minute and reports under `env:ci`. Choose `ci` at the top of a dashboard to see it.
+A widget stays empty until somebody uses that part. The deployed environment is `env:dev`. The workflow `datadog`, started by hand, runs the programs for a minute and reports under `env:ci`. Choose `ci` at the top of a dashboard to see it.
 
 ## What alerts
 
@@ -33,14 +33,22 @@ A number on a dashboard turns red at the same value that alerts, because both re
 
 | Watched | Alerts when |
 | --- | --- |
-| Requests, search, Ask | they fail or get slow |
+| Requests, search, Ask, the reranker | they fail or get slow |
 | Jobs, agent runs, the relay | they fail, wait too long or fall behind |
-| Models | calls fail, get slow, or cost more than the daily limit |
+| Models | calls fail, get slow, cost more than the daily limit, or their cost could not be written down |
+| Automations | a run fails, or stops to ask a person |
+| The browser | the page runs into many errors |
 | Access | calls about people and rights fail, the two engines disagree, or a policy change is not copied |
 | Postgres and OpenSearch | disk, memory, CPU or connections run out |
 | Programs | they restart, leak or log many errors. 30 minutes of silence alert too, unless `live = false`, which is for an environment that is not deployed yet |
 | Public address | it does not answer from two places in Europe, asked every 5 minutes |
+| Behind the address | the app, or a database behind it, does not answer the edge for 15 minutes |
 | Tests | one fails on main |
+
+Two checks run every 5 minutes. A stranger may only see that the edge is up, so the edge asks the rest itself.
+
+<picture><source media="(max-width: 1199px)" srcset="diagrams/checks-phone.svg">
+<img src="diagrams/checks.svg" alt="Datadog asks the edge, and the edge asks the app and its databases through the tunnel"></picture>
 
 The urgent ones (priority 1 and 2) and the broken promises below are also sent by e-mail to the owner. The rest show in Datadog only.
 
@@ -61,6 +69,8 @@ Argus picks the right one itself (`ARGUS_DD_MODE=auto`). If Datadog cannot be re
 
 - Our metrics carry a short, fixed list of tags. Questions, titles, names and addresses can never become one.
 - Model calls are reported as numbers, without the prompt or the answer.
+- Health checks that pass leave no trace and no log line. They would bury everything else.
+- The Agent sees how Postgres runs our statements, but it cannot read a table.
 - Session Replay records the page as people see it, so text on the page is included. What they type is hidden.
 
 ## Adding a metric
@@ -69,5 +79,3 @@ Argus picks the right one itself (`ARGUS_DD_MODE=auto`). If Datadog cannot be re
 2. Show it on a dashboard or watch it with a monitor, in `deploy/terraform/datadog`. A test checks that you did.
 
 What it costs outside Datadog: about $1 to $3 a month, for the four AWS services whose numbers only AWS has.
-
-Three numbers have a widget but no sender yet: Turnstile checks, feature flags and spend per tenant.

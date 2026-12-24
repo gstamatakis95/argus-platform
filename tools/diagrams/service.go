@@ -202,6 +202,36 @@ func dashboards() *canvas {
 	return c
 }
 
+// checks shows who asks whether the service is up, and how far each question goes.
+func checks() *canvas {
+	c := draw.New(960, 330, "Two checks every 5 minutes: Datadog asks the edge, the edge asks what is behind it")
+	d := c.Box(30, 40, 200, 84, draw.Plain, "Datadog", "asks from two places in Europe")
+	e := c.Box(370, 40, 200, 84, draw.Plain, "Edge Worker", "answers for itself")
+	c.Area(700, 24, 230, 276, "Behind the tunnel")
+	a := c.Box(716, 62, 198, 62, draw.Agent, "The app")
+	c.Box(716, 214, 198, 62, draw.Store, "Postgres, OpenSearch")
+	c.Down("and you?", a.Bottom(0), 214)
+	c.Across("are you up?", d.Right(0), e.X)
+	c.Across("and you?", pt{X: 570, Y: 93}, a.X)
+	c.Arrow("what it heard", pt{X: 420, Y: 124}, pt{X: 420, Y: 200}, pt{X: 130, Y: 200}, d.Bottom(0))
+	c.Note(30, 270, 440, draw.Small, "No answer for 15 minutes alerts. So does an edge that stops asking.")
+	return c
+}
+
+// checksPhone is checks for a phone.
+func checksPhone(p *phone) {
+	p.Box(draw.Plain, "Datadog", "asks from two places in Europe")
+	p.Down("are you up?")
+	p.Box(draw.Plain, "Edge Worker", "answers for itself, and tells Datadog what it hears")
+	p.Down("and you?")
+	p.Area("Behind the tunnel", func() {
+		p.Box(draw.Agent, "The app")
+		p.Down("and you?")
+		p.Box(draw.Store, "Postgres, OpenSearch")
+	})
+	p.Say(draw.Small, "No answer for 15 minutes alerts. So does an edge that stops asking.")
+}
+
 // overviewPhone is overview for a phone.
 func overviewPhone(p *phone) {
 	p.Box(draw.People, "People", "in the browser")

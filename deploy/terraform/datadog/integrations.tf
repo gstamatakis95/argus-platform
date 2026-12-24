@@ -1,8 +1,8 @@
 # Integrations that cost nothing on AWS or Cloudflare, beyond aws-integration.tf and cloudflare.tf:
 #
 #   RUM application       the workbench's Real User Monitoring and Session Replay (typed input masked). Its client
-#                         token is public by design. The app reads ARGUS_RUM_APPLICATION_ID and ARGUS_RUM_CLIENT_TOKEN
-#                         (argus-core internal/gateway/rum.go). One per environment.
+#                         token is public by design. The deploy reads both ids from this stack's outputs and puts them into
+#                         the page the edge serves (deploy/aws/deploy.sh, edge). One per environment.
 #   Anthropic usage/cost  Datadog reads the Anthropic organisation's usage and cost report (Admin API key, write-only,
 #                         never in state). Off until TF_VAR_anthropic_admin_key is set.
 #   Distributions         percentiles on for every histogram of core's catalogue (ports/telemetry), so
@@ -39,7 +39,8 @@ variable "distributions_never_sent" {
   type        = list(string)
   default = [
     "argus.llm.latency", "argus.jobs.duration", "argus.rpc.latency", "argus.relay.batch.duration",
-    "argus.access.decision.latency", "argus.mcp.latency",
+    "argus.access.decision.latency", "argus.search.rerank.latency", "argus.rules.action.latency",
+    "argus.mcp.latency",
   ]
 }
 
@@ -48,9 +49,11 @@ locals {
   distributions = {
     "argus.http.latency"            = ["route", "method", "status_class"]
     "argus.llm.latency"             = ["step", "model", "provider"]
-    "argus.run.duration"            = ["kind", "outcome"]
+    "argus.run.duration"            = ["kind", "algorithm", "outcome"]
     "argus.search.latency"          = ["mode"]
     "argus.search.results"          = ["mode"]
+    "argus.search.rerank.latency"   = ["reranker", "outcome"]
+    "argus.rules.action.latency"    = ["action", "outcome"]
     "argus.ask.latency"             = ["outcome"]
     "argus.relay.batch.duration"    = []
     "argus.jobs.duration"           = ["kind"]

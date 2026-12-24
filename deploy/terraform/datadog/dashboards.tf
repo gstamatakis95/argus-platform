@@ -23,12 +23,12 @@ locals {
   dashboards = {
     app = {
       title       = "Argus · App"
-      description = "The app step by step: requests, documents in, agent runs, the knowledge base, people reviewing, search and Ask, the relay."
+      description = "The app step by step: the browser, requests, documents in, agent runs, reviews, automations, answer tests, search and Ask, the relay."
       groups      = local.app_dashboard_groups
     }
     platform = {
       title       = "Argus · Platform"
-      description = "Every managed component: edge protection, sign-in, the MCP gateway, containers, uploads, jobs, flags, Postgres and OpenSearch."
+      description = "Every managed component: the edge and what it reaches, tools for agents, uploads, jobs, Postgres and OpenSearch."
       groups      = local.platform_dashboard_groups
     }
     llm = {
@@ -43,7 +43,7 @@ locals {
     }
     runtime = {
       title       = "Argus · Runtime"
-      description = "The processes themselves: requests and SQL as traced, goroutines, memory, garbage collection, containers and error logs."
+      description = "The processes themselves: requests, SQL and jobs as traced, goroutines, memory, garbage collection, containers and error logs."
       groups      = local.runtime_dashboard_groups
     }
     delivery = {

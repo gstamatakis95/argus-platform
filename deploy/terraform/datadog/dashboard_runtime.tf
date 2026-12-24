@@ -40,6 +40,23 @@ locals {
       ]
     },
     {
+      title = "Background jobs as traced", color = "ours"
+      rows = [[
+        {
+          title = "Jobs by kind", w = 4, display = "bars"
+          q     = "sum:trace.argus.job.hits{${local.runtime_scope}} by {resource_name}.as_count()"
+        },
+        {
+          title = "Failed jobs by kind", w = 4, display = "bars"
+          q     = "sum:trace.argus.job.errors{${local.runtime_scope}} by {resource_name}.as_count()"
+        },
+        {
+          title = "Time per job, slowest 5% (s)", w = 4
+          q     = "p95:trace.argus.job{${local.runtime_scope}} by {resource_name}"
+        },
+      ]]
+    },
+    {
       title = "The Go runtime", color = "ours"
       rows = [
         [

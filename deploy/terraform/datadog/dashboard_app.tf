@@ -1,9 +1,38 @@
-# "Argus · App": the app's own metrics, in the order work flows: requests, documents in, agent runs, the knowledge base,
-# people reviewing, search and Ask, then the relay that keeps search up to date. The names are the catalogue of core's
+# "Argus · App": the app's own metrics, in the order work flows: the page in the browser, requests, documents in,
+# agent runs, the knowledge base, people reviewing, automations, answer tests and alerts, search and Ask, then the relay
+# that keeps search up to date. The names are the catalogue of core's
 # telemetry port. Model calls have their own dashboard (dashboard_llm.tf).
 
 locals {
+  # The workbench in people's browsers (Real User Monitoring), without the visits of machines.
+  browser = "service:${local.services.web} @session.type:user ${local.e}"
+
   app_dashboard_groups = [
+    {
+      title = "The workbench in the browser", color = "people"
+      rows = [[
+        {
+          title  = "Pages opened", w = 3, display = "bars"
+          events = { source = "rum", search = "@type:view ${local.browser}" }
+        },
+        {
+          title = "Main content shown after, slowest 25% (ns)", w = 3
+          events = {
+            source = "rum", search = "@type:view ${local.browser}", agg = "pc75", metric = "@view.largest_contentful_paint"
+          }
+        },
+        {
+          title  = "Errors on the page", w = 3, display = "bars"
+          events = { source = "rum", search = "@type:error ${local.browser}", by = ["@error.source"] }
+        },
+        {
+          title = "Pages with the most errors", kind = "toplist", w = 3
+          events = {
+            source = "rum", search = "@type:error ${local.browser}", by = ["@view.url_path_group"]
+          }
+        },
+      ]]
+    },
     {
       title = "Requests from outside", color = "outside"
       rows = [
@@ -69,12 +98,19 @@ locals {
       rows = [
         [
           {
-            title = "Runs by kind and result", w = 4, display = "bars"
+            title = "Runs by kind and result", w = 3, display = "bars"
             q     = "sum:argus.runs{${local.e}} by {kind,outcome}.as_count()"
           },
-          { title = "Time per run, slowest 5% (s)", q = "p95:argus.run.duration{${local.e}} by {kind}", w = 4 },
           {
-            title = "Documents worked through", w = 4, display = "bars"
+            title = "Runs by algorithm", w = 3, display = "bars"
+            q     = "sum:argus.runs{${local.e}} by {kind,algorithm}.as_count()"
+          },
+          {
+            title = "Time per run, slowest 5% (s)", w = 3
+            q     = "p95:argus.run.duration{${local.e}} by {kind,algorithm}"
+          },
+          {
+            title = "Documents worked through", w = 3, display = "bars"
             q     = "sum:argus.run.documents{${local.e}} by {kind}.as_count()"
           },
         ],
@@ -127,6 +163,36 @@ locals {
       ]]
     },
     {
+      title = "Automations", color = "ours"
+      rows = [[
+        {
+          title = "Runs by how they ended", w = 4, display = "bars"
+          q     = "sum:argus.rules.runs{${local.e}} by {outcome}.as_count()"
+        },
+        {
+          title = "Calls by action and result", w = 4, display = "bars"
+          q     = "sum:argus.rules.actions{${local.e}} by {action,outcome}.as_count()"
+        },
+        {
+          title = "Time per call, slowest 5% (s)", w = 4
+          q     = "p95:argus.rules.action.latency{${local.e}} by {action}"
+        },
+      ]]
+    },
+    {
+      title = "Answer tests and change alerts", color = "people"
+      rows = [[
+        {
+          title = "Test questions by verdict", w = 6, display = "bars"
+          q     = "sum:argus.answertests.questions{${local.e}} by {verdict}.as_count()"
+        },
+        {
+          title = "Alerts raised for people", w = 6, display = "bars"
+          q     = "sum:argus.alerts.raised{${local.e}} by {kind}.as_count()"
+        },
+      ]]
+    },
+    {
       title = "Search and Ask", color = "ours"
       rows = [
         [
@@ -139,6 +205,16 @@ locals {
             crit  = var.search_p95_critical_s
           },
           { title = "Results per search, median", q = "p50:argus.search.results{${local.e}} by {mode}", w = 4 },
+        ],
+        [
+          {
+            title = "Results put in order, by reranker and result", w = 6, display = "bars"
+            q     = "sum:argus.search.reranks{${local.e}} by {reranker,outcome}.as_count()"
+          },
+          {
+            title = "Time to put them in order, slowest 5% (s)", w = 6
+            q     = "p95:argus.search.rerank.latency{${local.e}} by {reranker}"
+          },
         ],
         [
           {

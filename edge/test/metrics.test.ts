@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { Env } from "../src/env.ts"
 import { createLogger } from "../src/log.ts"
-import { countRateLimited, gaugeTapAge, resetMetrics } from "../src/metrics.ts"
+import { countRateLimited, gaugeOrigin, gaugeTapAge, resetMetrics } from "../src/metrics.ts"
+import { fakeOrigin } from "./helpers.ts"
 
 const log = createLogger()
 const env = { EDGE_ENV: "dev", DD_API_KEY: "test-only" } as Env
@@ -33,6 +34,7 @@ describe("edge metrics", () => {
 	it("sends nothing without a key", async () => {
 		expect(countRateLimited({ EDGE_ENV: "dev" } as Env, "proxy", log)).toBeNull()
 		await gaugeTapAge({ EDGE_ENV: "dev" } as Env, 5, log)
+		await gaugeOrigin({ EDGE_ENV: "dev", ORIGIN_URL: "http://origin" } as Env, log)
 		expect(bodies).toHaveLength(0)
 	})
 
@@ -72,6 +74,21 @@ describe("edge metrics", () => {
 		await gaugeTapAge(env, 42, log)
 		expect(bodies).toHaveLength(1)
 		expect(bodies[0]?.series[0]).toMatchObject({ metric: "argus.tap.last_event_age_seconds", points: [{ value: 42 }] })
+	})
+
+	it("reports whether the app behind the tunnel is well", async () => {
+		const app = fakeOrigin(() => new Response("{}", { status: 503 }))
+		await gaugeOrigin({ ...env, ORIGIN_URL: "http://argus.internal/", ORIGIN: app.fetcher }, log)
+		expect(app.seen.map((r) => r.url)).toEqual(["http://argus.internal/readyz"])
+		expect(bodies[0]?.series.map((s) => s.metric)).toEqual(["argus.edge.origin_up", "argus.edge.origin_seconds"])
+		expect(bodies[0]?.series[0]?.points[0]?.value).toBe(0)
+		expect(bodies[0]?.series[0]?.tags.at(-1)).toBe("target:app")
+	})
+
+	it("reports a tunnel that is gone", async () => {
+		const gone = fakeOrigin(() => Promise.reject(new Error("no tunnel")))
+		await gaugeOrigin({ ...env, ORIGIN_URL: "http://argus.internal", ORIGIN: gone.fetcher }, log)
+		expect(bodies[0]?.series[0]?.points[0]?.value).toBe(0)
 	})
 
 	it("survives a failing send", async () => {

@@ -13,6 +13,7 @@ metadata:
   labels: {{- include "argus.labels" . | nindent 4 }}
 data:
   roles.sql: |
+    SET client_min_messages = warning;
     SELECT format('CREATE ROLE %I LOGIN', :'app')
      WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'app') \gexec
     {{- if .Values.local.enabled }}
@@ -44,6 +45,21 @@ data:
     CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
     CREATE SCHEMA IF NOT EXISTS datadog;
     SELECT format('GRANT USAGE ON SCHEMA datadog, public TO %I', :'dd') \gexec
+    -- The Agent asks for the plans of the app's own statements, so it needs to find the app's tables, and the function
+    -- that explains runs as the app. It may name the tables but read none. A schema that a later migrate makes joins the
+    -- search path at the next deploy. Where two schemas have a table of one name, the plan is of the first.
+    SELECT format('GRANT %I TO CURRENT_USER WITH INHERIT FALSE, SET TRUE', :'app') \gexec
+    SELECT format('GRANT USAGE, CREATE ON SCHEMA datadog TO %I', :'app') \gexec
+    SELECT format('ALTER FUNCTION datadog.explain_statement(text) OWNER TO %I', :'app') FROM pg_proc p
+     WHERE p.oid = to_regprocedure('datadog.explain_statement(text)')
+       AND p.proowner <> (SELECT oid FROM pg_roles WHERE rolname = :'app') \gexec
+    SELECT format('ALTER ROLE %I SET search_path = %s', :'dd',
+                  concat_ws(', ', 'public', string_agg(quote_ident(n.nspname), ', ' ORDER BY n.nspname)))
+      FROM pg_namespace n JOIN pg_roles r ON r.oid = n.nspowner
+     WHERE r.rolname = :'app' AND n.nspname <> 'public' \gexec
+    SET ROLE :"app";
+    SELECT format('GRANT USAGE ON SCHEMA %I TO %I', n.nspname, :'dd') FROM pg_namespace n JOIN pg_roles r ON r.oid = n.nspowner
+     WHERE r.rolname = :'app' \gexec
     CREATE OR REPLACE FUNCTION datadog.explain_statement(l_query TEXT, OUT explain JSON) RETURNS SETOF JSON AS
     $fn$
     DECLARE
@@ -56,5 +72,6 @@ data:
       RETURN QUERY SELECT plan;
     END;
     $fn$ LANGUAGE plpgsql RETURNS NULL ON NULL INPUT SECURITY DEFINER;
+    RESET ROLE;
     {{- end }}
 {{- end }}

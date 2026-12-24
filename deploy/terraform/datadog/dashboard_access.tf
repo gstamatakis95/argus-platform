@@ -52,20 +52,16 @@ locals {
         ],
         [
           {
-            title = "Google sign-ins", w = 3, display = "bars"
+            title = "Google sign-ins", w = 4, display = "bars"
             q     = "sum:aws.cognito.federation_successes{*}.as_count()"
           },
           {
-            title = "Sessions renewed", w = 3, display = "bars"
+            title = "Sessions renewed", w = 4, display = "bars"
             q     = "sum:aws.cognito.token_refresh_successes{*}.as_count()"
           },
           {
-            title = "Sign-ins slowed down by AWS", w = 3, display = "bars"
+            title = "Sign-ins slowed down by AWS", w = 4, display = "bars"
             q     = "sum:aws.cognito.federation_throttles{*}.as_count()"
-          },
-          {
-            title = "Turnstile checks by result", w = 3, display = "bars"
-            q     = "sum:argus.edge.turnstile{${local.e}} by {outcome}.as_count()"
           },
         ],
       ]

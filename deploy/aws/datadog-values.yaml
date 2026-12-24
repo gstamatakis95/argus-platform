@@ -23,6 +23,8 @@ datadog:
   logs:
     enabled: true
     containerCollectAll: true
+  # k3s ships CoreDNS without the optional files it looks for, and it warns about them every few seconds.
+  containerExcludeLogs: "name:^coredns$"
   processAgent:
     enabled: false
   networkMonitoring:

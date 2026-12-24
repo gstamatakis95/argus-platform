@@ -1,4 +1,4 @@
-# Datadog Software Catalog: the system `argus` and one entity per deployed component (api, worker, relay, edge), in the
+# Datadog Software Catalog: the system `argus` and one entity per deployed component (web, api, worker, relay, edge), in the
 # catalog's v3 schema (github.com/DataDog/schema, service-catalog/v3), with resource datadog_software_catalog
 # (attribute `entity`, a YAML or JSON document).
 # Adapted from the old argus repository's infra/datadog/terraform/catalog.tf.
@@ -45,6 +45,16 @@ locals {
   catalog_app_shared = ["cmd/argus-platform/**", "go.mod", "go.sum", "internal/app/config/**", "internal/app/datadog/**"]
 
   catalog_services = {
+    (local.services.web) = {
+      display     = "Argus workbench"
+      description = "The workbench in people's browsers, watched by Real User Monitoring. Its files are argus-core's, the edge serves them."
+      tier        = "2"
+      type        = "web"
+      languages   = ["js"]
+      depends_on  = ["service:${local.services.edge}"]
+      paths       = ["tools/workbench/**"]
+      docs        = "docs/observability.md"
+    }
     (local.services.edge) = {
       display     = "Argus edge"
       description = "Cloudflare Worker: UI assets, auth, rate limits, change tap (files jobs on the API). Proxies to the API."
