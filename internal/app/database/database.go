@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -20,19 +21,35 @@ import (
 const startingUp = "57P03"
 
 // inMemory tells whether the URL names a database in the process.
-func inMemory(url string) bool {
-	return strings.HasPrefix(url, "memory:")
+func inMemory(address string) bool {
+	return strings.HasPrefix(address, "memory:")
+}
+
+// Named adds the name of the program to the URL, so that Postgres and Datadog tell the connections of the API, the
+// worker and the relay apart. A URL that has a name keeps it, and one that is no URL stays as it is.
+func Named(address, program string) string {
+	u, err := url.Parse(address)
+	if err != nil || program == "" || !strings.HasPrefix(u.Scheme, "postgres") {
+		return address
+	}
+	q := u.Query()
+	if q.Get("application_name") != "" {
+		return address
+	}
+	q.Set("application_name", program)
+	u.RawQuery = q.Encode()
+	return u.String()
 }
 
 // Up tells whether the database answers. Before migrate has run, an answer that refuses this role is fine: the
 // role is made by then.
-func Up(ctx context.Context, url string, migrated bool) error {
-	if inMemory(url) {
+func Up(ctx context.Context, address string, migrated bool) error {
+	if inMemory(address) {
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	c, err := pgx.Connect(ctx, url)
+	c, err := pgx.Connect(ctx, address)
 	var said *pgconn.PgError
 	if !migrated && errors.As(err, &said) && said.Code != startingUp {
 		return nil
@@ -55,11 +72,11 @@ func Up(ctx context.Context, url string, migrated bool) error {
 }
 
 // Role names the role of the database URL, which must not be able to look past row-level security.
-func Role(ctx context.Context, url string) (string, error) {
-	if inMemory(url) {
+func Role(ctx context.Context, address string) (string, error) {
+	if inMemory(address) {
 		return "none", nil
 	}
-	c, err := pgx.Connect(ctx, url)
+	c, err := pgx.Connect(ctx, address)
 	if err != nil {
 		return "", err
 	}
