@@ -400,6 +400,39 @@ locals {
       on_missing_data = "resolve"
     }
 
+    "killed-for-memory" = {
+      name = "The kernel stopped a program for lack of memory"
+      type = "query alert"
+      query = join("", [
+        "sum(last_15m):sum:oom_kill.oom_process.count{env:${var.env}} by {kube_container_name}.as_count()",
+        " > 0",
+      ])
+      service         = local.services.api
+      priority        = 3
+      critical        = 0
+      message         = <<-EOT
+        {{#is_alert}}{{kube_container_name.name}} used more memory than it may, and the kernel stopped it.{{/is_alert}}
+        {{#is_recovery}}Nothing was stopped for lack of memory in the last 15 minutes.{{/is_recovery}}
+        Argus · Runtime shows whether its memory grew slowly, which is a leak, or at once, which is one large job.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "node-memory" = {
+      name            = "The server runs out of memory"
+      type            = "query alert"
+      query           = "avg(last_15m):min:system.mem.pct_usable{env:${var.env}} by {host} < ${var.node_free_memory_critical}"
+      service         = local.services.api
+      priority        = 2
+      critical        = var.node_free_memory_critical
+      message         = <<-EOT
+        {{#is_alert}}Only {{value}} of the memory of {{host.name}} is free (1 is all of it).{{/is_alert}}
+        {{#is_recovery}}{{host.name}} has memory to spare again.{{/is_recovery}}
+        Argus · Runtime shows which container takes it. Next: a lower limit for that one, or a larger server.
+      EOT
+      on_missing_data = "resolve"
+    }
+
     "goroutines" = {
       name            = "Goroutines pile up"
       type            = "query alert"
