@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=mirror.gcr.io/docker/dockerfile:1.7
 # The edge Worker under workerd, for local Kubernetes only (kind): `wrangler dev --env local --local` serving the
 # workbench UI and proxying to the app Service. In the cloud the same Worker runs on Cloudflare (wrangler deploy from
 # CI), not from this image.
