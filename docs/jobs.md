@@ -17,7 +17,7 @@ An idle worker asks the table once a second whether anything is due. That is one
 
 The workbench does not use this path yet. It still sends files through the API, which stores them in the same place and writes the same kind of job.
 
-Cloning a namespace is a job as well, one for each clone, and so is loading a sample. So is every run of a rule on graph changes. A rule that waits is a job with a later start, so it costs nothing until then.
+Cloning a namespace is a job as well, one for each clone, and so is loading a sample. So is every run of a rule on graph changes. So is keeping a [live document](https://github.com/gstamatakis95/argus-core/blob/main/docs/live-documents.md) current. A rule that waits is a job with a later start, so it costs nothing until then.
 
 ## Whose turn it is
 
