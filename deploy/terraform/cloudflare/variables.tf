@@ -4,7 +4,7 @@ variable "account_id" {
 }
 
 variable "zone_id" {
-  description = "Cloudflare zone id once a domain exists (null: workers.dev only; zone Logpush jobs stay off)."
+  description = "Cloudflare zone id once a domain exists (null: workers.dev only, zone Logpush jobs stay off)."
   type        = string
   default     = null
 }
@@ -51,7 +51,7 @@ variable "r2_location" {
 }
 
 variable "r2_jurisdiction" {
-  description = "R2 jurisdiction (default, or eu to keep data in the EU; fixed at creation)."
+  description = "R2 jurisdiction (default, or eu to keep data in the EU, fixed at creation)."
   type        = string
   default     = "default"
 }
@@ -105,7 +105,7 @@ variable "datadog_site" {
 }
 
 variable "datadog_api_key" {
-  description = "Datadog API key for the Logpush destination (TF_VAR_datadog_api_key; null: no Logpush job)."
+  description = "Datadog API key for the Logpush destination (TF_VAR_datadog_api_key, null: no Logpush job)."
   type        = string
   default     = null
   sensitive   = true

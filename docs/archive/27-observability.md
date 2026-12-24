@@ -95,7 +95,7 @@ Turning it on locally:
 
 ```sh
 export DD_SITE=datadoghq.eu DD_ENV=local
-export DD_API_KEY=$(op read "op://argus/datadog/org/api_key")   # agentless; or DD_AGENT_HOST=localhost with an Agent
+export DD_API_KEY=$(op read "op://argus/datadog/org/api_key")   # agentless, or DD_AGENT_HOST=localhost with an Agent
 go run ./cmd/argus-platform serve
 ```
 

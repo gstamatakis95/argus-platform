@@ -84,7 +84,7 @@ variable "budget_email" {
 }
 
 variable "account_id" {
-  description = "Id of the member account argus-dev; when set, the provider refuses any other account."
+  description = "Id of the member account argus-dev. When set, the provider refuses any other account."
   type        = string
   default     = null
 

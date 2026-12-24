@@ -21,10 +21,13 @@ IMAGES_ENV="$REPO_ROOT/.argus/images.env"
 HELM_HOME="$REPO_ROOT/.argus/helm"
 export HELM_CONFIG_HOME="$HELM_HOME/config" HELM_CACHE_HOME="$HELM_HOME/cache" HELM_DATA_HOME="$HELM_HOME/data"
 
-cmd_tools() { ensure_tools; }
+cmd_tools() {
+  ensure_tools
+}
 
 cmd_cluster() {
-  if cluster_exists; then
+  if cluster_exists
+  then
     log "kind cluster $CLUSTER exists"
     kind export kubeconfig --name "$CLUSTER" --kubeconfig "$KUBECONFIG" >/dev/null
   else
@@ -34,7 +37,8 @@ cmd_cluster() {
     # Some sandboxes (no CAP_SYS_RESOURCE) refuse a negative oom_score_adj, which containerd gives every pod sandbox
     # and kubelet gives critical pods: then the control plane never starts. Probe it, and if so tell the node's
     # containerd to clamp oom_score_adj at its own value (restrict_oom_score_adj, as rootless setups do).
-    if ! docker run --rm --oom-score-adj=-1 --entrypoint true "$KIND_NODE_IMAGE" >/dev/null 2>&1; then
+    if ! docker run --rm --oom-score-adj=-1 --entrypoint true "$KIND_NODE_IMAGE" >/dev/null 2>&1
+    then
       log "this Docker host refuses negative oom_score_adj: the node's containerd will use restrict_oom_score_adj"
       config="$REPO_ROOT/.argus/kind-config.yaml"
       cat "$LOCAL_DIR/kind-config.yaml" - > "$config" <<'PATCH'
@@ -55,17 +59,29 @@ build_one() {
   local name="$1" dockerfile="$2" image
   shift 2
   local -a args=(build -f "$dockerfile" -t "argus/$name:dev")
-  for image in "$@"; do args+=(--build-arg "$image"); done
+  for image in "$@"
+  do
+    args+=(--build-arg "$image")
+  done
   local ca="${ARGUS_BUILD_CA:-}"
-  if [ -z "$ca" ] && [ -s "$HOME/.ccr/ca-bundle.crt" ]; then ca="$HOME/.ccr/ca-bundle.crt"; fi
-  if [ -n "$ca" ]; then args+=(--secret "id=ca,src=$ca"); fi
-  if [ -n "${HTTPS_PROXY:-${https_proxy:-}}" ]; then
+  if [ -z "$ca" ] && [ -s "$HOME/.ccr/ca-bundle.crt" ]
+  then
+    ca="$HOME/.ccr/ca-bundle.crt"
+  fi
+  if [ -n "$ca" ]
+  then
+    args+=(--secret "id=ca,src=$ca")
+  fi
+  if [ -n "${HTTPS_PROXY:-${https_proxy:-}}" ]
+  then
     # A proxy on the host's loopback is reachable from the build only on the host network.
     args+=(--network host --build-arg "HTTPS_PROXY=${HTTPS_PROXY:-$https_proxy}" --build-arg "NO_PROXY=$NO_PROXY")
   fi
   log "building argus/$name ($dockerfile)"
   DOCKER_BUILDKIT=1 docker "${args[@]}" "$REPO_ROOT" >&2 || die "building argus/$name failed"
-  local id; id="$(docker image inspect -f '{{.Id}}' "argus/$name:dev")"; id="${id#sha256:}"
+  local id
+  id="$(docker image inspect -f '{{.Id}}' "argus/$name:dev")"
+  id="${id#sha256:}"
   docker tag "argus/$name:dev" "argus/$name:${id:0:12}"
   printf '%s' "${id:0:12}"
 }
@@ -94,18 +110,25 @@ cmd_kind_load() {
   load_tags
   local img node_arch
   case "$(docker exec "$CLUSTER-control-plane" uname -m)" in aarch64 | arm64) node_arch=arm64 ;; *) node_arch=amd64 ;; esac
-  for img in "$POSTGRES_IMAGE" "$OPENSEARCH_IMAGE" "$SEAWEEDFS_IMAGE"; do
-    docker image inspect "$img" >/dev/null 2>&1 || { log "pulling $img"; docker pull -q "$img" >/dev/null; }
+  for img in "$POSTGRES_IMAGE" "$OPENSEARCH_IMAGE" "$SEAWEEDFS_IMAGE"
+  do
+    docker image inspect "$img" >/dev/null 2>&1 || {
+      log "pulling $img"
+      docker pull -q "$img" >/dev/null
+    }
   done
-  for img in "argus/app:$APP_TAG" "argus/edge:$EDGE_TAG" "argus/access:$ACCESS_TAG" "$POSTGRES_IMAGE" "$OPENSEARCH_IMAGE" "$SEAWEEDFS_IMAGE"; do
+  for img in "argus/app:$APP_TAG" "argus/edge:$EDGE_TAG" "argus/access:$ACCESS_TAG" "$POSTGRES_IMAGE" "$OPENSEARCH_IMAGE" "$SEAWEEDFS_IMAGE"
+  do
     if docker exec "$CLUSTER-control-plane" crictl inspecti "$img" >/dev/null 2>&1 \
-       || docker exec "$CLUSTER-control-plane" crictl inspecti "docker.io/$img" >/dev/null 2>&1; then
+       || docker exec "$CLUSTER-control-plane" crictl inspecti "docker.io/$img" >/dev/null 2>&1
+    then
       log "already in the node: $img"
     else
       log "kind load $img"
       # docker save of one platform: `kind load docker-image` imports --all-platforms, which fails for a pulled
       # multi-platform image whose other platforms are not in Docker's (containerd) image store.
-      local tar; tar="$(mktemp "$REPO_ROOT/.argus/image-XXXXXX")"
+      local tar
+      tar="$(mktemp "$REPO_ROOT/.argus/image-XXXXXX")"
       docker save --platform "linux/$node_arch" -o "$tar" "$img"
       kind load image-archive --name "$CLUSTER" "$tar"
       rm -f "$tar"
@@ -113,15 +136,19 @@ cmd_kind_load() {
   done
 }
 
-rand() { LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c "${1:-40}" || true; }
+rand() {
+  LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c "${1:-40}" || true
+}
 
 # The local Secret: random values, generated once per cluster, never written to disk or to the repository.
 ensure_secret() {
-  if kc get secret "$SECRET_NAME" >/dev/null 2>&1; then
+  if kc get secret "$SECRET_NAME" >/dev/null 2>&1
+  then
     log "secret $SECRET_NAME exists (kept: the Postgres volume was initialised with its password)"
   else
     log "generating secret $SECRET_NAME with random values"
-    local shared; shared="$(rand 48)"
+    local shared
+    shared="$(rand 48)"
     kc create secret generic "$SECRET_NAME" --from-env-file=<(
       printf 'POSTGRES_PASSWORD=%s\n' "$(rand 32)"
       printf 'POSTGRES_APP_PASSWORD=%s\n' "$(rand 32)"
@@ -134,20 +161,24 @@ ensure_secret() {
     ) >/dev/null
   fi
   # A secret from before the app role existed: add its password (migrate's db-roles step sets it on the role).
-  if [ -z "$(kc get secret "$SECRET_NAME" -o jsonpath='{.data.POSTGRES_APP_PASSWORD}')" ]; then
+  if [ -z "$(kc get secret "$SECRET_NAME" -o jsonpath='{.data.POSTGRES_APP_PASSWORD}')" ]
+  then
     kc patch secret "$SECRET_NAME" --type merge \
       -p "$(printf '{"data":{"POSTGRES_APP_PASSWORD":"%s"}}' "$(rand 32 | base64 | tr -d '\n')")" >/dev/null
     log "added POSTGRES_APP_PASSWORD to $SECRET_NAME"
   fi
   # A secret from before connections could be stored: add the key that seals them.
-  if [ -z "$(kc get secret "$SECRET_NAME" -o jsonpath='{.data.ARGUS_SECRETS_KEY}')" ]; then
+  if [ -z "$(kc get secret "$SECRET_NAME" -o jsonpath='{.data.ARGUS_SECRETS_KEY}')" ]
+  then
     kc patch secret "$SECRET_NAME" --type merge \
       -p "$(printf '{"data":{"ARGUS_SECRETS_KEY":"%s"}}' "$(head -c 32 /dev/urandom | base64 | base64 | tr -d '\n')")" >/dev/null
     log "added ARGUS_SECRETS_KEY to $SECRET_NAME"
   fi
   local k
-  for k in ARGUS_WIKI_CONTACT ANTHROPIC_API_KEY; do
-    if [ -n "${!k:-}" ]; then
+  for k in ARGUS_WIKI_CONTACT ANTHROPIC_API_KEY
+  do
+    if [ -n "${!k:-}" ]
+    then
       kc patch secret "$SECRET_NAME" --type merge -p "$(printf '{"data":{"%s":"%s"}}' "$k" "$(printf '%s' "${!k}" | base64 | tr -d '\n')")" >/dev/null
       log "stored $k in $SECRET_NAME"
     fi
@@ -155,8 +186,10 @@ ensure_secret() {
 }
 
 ensure_datadog() {
-  if [ -z "${DD_API_KEY:-}" ]; then
-    if helm --kube-context "kind-$CLUSTER" -n "$NAMESPACE" status datadog-agent >/dev/null 2>&1; then
+  if [ -z "${DD_API_KEY:-}" ]
+  then
+    if helm --kube-context "kind-$CLUSTER" -n "$NAMESPACE" status datadog-agent >/dev/null 2>&1
+    then
       log "DD_API_KEY is unset: removing the Datadog Agent installed earlier"
       helm --kube-context "kind-$CLUSTER" -n "$NAMESPACE" uninstall datadog-agent >/dev/null
       kc delete secret datadog-secret --ignore-not-found >/dev/null
@@ -176,7 +209,10 @@ cmd_deploy() {
   load_tags
   ensure_secret
   local -a dd=()
-  if ensure_datadog; then dd=(--set datadog.enabled=true); fi
+  if ensure_datadog
+  then
+    dd=(--set datadog.enabled=true)
+  fi
   # An interrupted earlier run leaves the release pending, and helm then refuses every upgrade.
   local status
   status="$(helm --kube-context "kind-$CLUSTER" -n "$NAMESPACE" status "$RELEASE" -o json 2>/dev/null \
@@ -200,7 +236,8 @@ cmd_deploy() {
   local r
   for r in statefulset/"$RELEASE"-postgres statefulset/"$RELEASE"-opensearch statefulset/"$RELEASE"-seaweedfs \
            deployment/"$RELEASE"-access deployment/"$RELEASE"-app deployment/"$RELEASE"-relay deployment/"$RELEASE"-worker \
-           deployment/"$RELEASE"-edge; do
+           deployment/"$RELEASE"-edge
+  do
     kc rollout status "$r" --timeout 10m
   done
   kc get pods -o wide >&2
@@ -212,7 +249,8 @@ cmd_deploy() {
 # edge, 30 seconds at most.
 wait_through_edge() {
   local path="$1" code="" i
-  for i in $(seq 30); do
+  for i in $(seq 30)
+  do
     code="$(curl -s --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' "$EDGE_URL$path" || true)"
     [ "$code" = 200 ] && return 0
     [ "$i" = 30 ] || sleep 1
@@ -220,18 +258,40 @@ wait_through_edge() {
   die "$path does not answer through the edge: HTTP $code"
 }
 
-cmd_smoke() { "$LOCAL_DIR/smoke.sh"; }
+cmd_smoke() {
+  "$LOCAL_DIR/smoke.sh"
+}
 
 case "${1:-all}" in
   tools) cmd_tools ;;
-  cluster) cmd_tools; ensure_docker; cmd_cluster ;;
-  images) ensure_docker; cmd_images ;;
-  kind-load) cmd_tools; ensure_docker; cmd_kind_load ;;
-  deploy) cmd_tools; cmd_deploy ;;
-  smoke) cmd_tools; cmd_smoke ;;
+  cluster)
+    cmd_tools
+    ensure_docker
+    cmd_cluster ;;
+  images)
+    ensure_docker
+    cmd_images ;;
+  kind-load)
+    cmd_tools
+    ensure_docker
+    cmd_kind_load ;;
+  deploy)
+    cmd_tools
+    cmd_deploy ;;
+  smoke)
+    cmd_tools
+    cmd_smoke ;;
   all)
-    cmd_tools; ensure_docker; cmd_cluster; cmd_images; cmd_kind_load; cmd_deploy
-    if [ "${ARGUS_SKIP_SMOKE:-0}" != "1" ]; then cmd_smoke; fi
+    cmd_tools
+    ensure_docker
+    cmd_cluster
+    cmd_images
+    cmd_kind_load
+    cmd_deploy
+    if [ "${ARGUS_SKIP_SMOKE:-0}" != "1" ]
+    then
+      cmd_smoke
+    fi
     log "up: the edge Worker is on $EDGE_URL"
     ;;
   *) die "usage: $0 [all|tools|cluster|images|kind-load|deploy|smoke]" ;;
