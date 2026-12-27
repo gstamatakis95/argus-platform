@@ -21,7 +21,7 @@ Who is in which workspace, and what they may do, is part of core. The service ad
 <picture><source media="(max-width: 1199px)" srcset="diagrams/two-repos-phone.svg">
 <img src="diagrams/two-repos.svg" alt="What is in argus-core and what is in argus-platform"></picture>
 
-Core works alone and knows nothing about this repository. It offers interfaces, for example for search, files and telemetry, and this repository plugs in S3 and Datadog, and signs what core sends to OpenSearch on AWS. `go.mod` names the exact version of core in use.
+Core works alone and knows nothing about this repository. It offers interfaces, for example for search, files and telemetry, and this repository plugs in S3, Amazon Bedrock and Datadog, and signs what core sends to OpenSearch on AWS. `go.mod` names the exact version of core in use.
 
 Nothing is tied to one product. Each outside service is behind an interface, with a stand-in that needs no server.
 
@@ -30,6 +30,7 @@ Nothing is tied to one product. Each outside service is behind an interface, wit
 | Facts, documents, jobs, people, teams, roles | Postgres | `ARGUS_DATABASE_URL=memory://` | in core |
 | Uploaded files | S3 | `uploads_bucket: memory` | `internal/app/objects` |
 | Search | OpenSearch | leave out `search_url` | core's `ports/search` |
+| Models | Anthropic, OpenRouter or [Bedrock](configuration.md#amazon-bedrock) | [none is needed](configuration.md#running-without-a-model) | core's `ports/llmgateway` |
 | Permission checks | Verified Permissions | leave out `policy_store` | core's `ports/access` |
 | Sign-in | Cognito | `cognito: {issuer: stub}` | core's `ports/identity` |
 

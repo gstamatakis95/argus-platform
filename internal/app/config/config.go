@@ -13,6 +13,7 @@ import (
 
 	"github.com/gstamatakis95/argus-core/server"
 
+	"github.com/gstamatakis95/argus-platform/internal/app/bedrock"
 	"github.com/gstamatakis95/argus-platform/internal/app/rum"
 )
 
@@ -30,6 +31,9 @@ type Config struct {
 	Cognito     Cognito `yaml:"cognito"`
 	RUM         rum.RUM `yaml:"rum"`          // Datadog's browser monitoring, none without its two ids
 	PolicyStore string  `yaml:"policy_store"` // Verified Permissions, Cedar decides in the process without it
+
+	// Bedrock serves models on AWS, none without a region.
+	Bedrock bedrock.Config `yaml:"bedrock"`
 
 	// These come from the environment.
 	DatabaseURL string `yaml:"-"`
@@ -77,7 +81,7 @@ func (c Config) check() error {
 	case c.Cognito.Issuer != "" && c.Cognito.Issuer != StubIssuer && c.Cognito.ClientID == "":
 		return errors.New("cognito.issuer also needs cognito.client_id")
 	}
-	return nil
+	return c.Bedrock.Check()
 }
 
 // Local tells whether this is a run on somebody's machine or in a test. The deployed environment is called dev, so

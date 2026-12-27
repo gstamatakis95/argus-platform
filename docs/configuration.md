@@ -49,6 +49,13 @@ cognito:                    # who signs people in. With an issuer everybody has 
   client_id: my-app-client
 policy_store: ""            # the Verified Permissions policy store. Without it Cedar decides inside the app
 
+bedrock:                    # models on Amazon Bedrock, see below (none without a region)
+  region: eu-central-1
+  model_prefix: eu.anthropic. # put before a Claude model's name (global.anthropic.)
+  models: {judge: eu.anthropic.claude-opus-5-5} # what to send instead of a name, "*" is any other
+  embed_model: amazon.titan-embed-text-v2:0 # or a Cohere Embed model
+  embed_dim: 1024           # the length of a vector (the model's own)
+
 rum:                        # Datadog's browser monitoring, when serve hands out the page itself. Both ids are public
   application_id: ""
   client_token: ""
@@ -62,6 +69,22 @@ Core's settings stand beside them in the same file. [Core's guide](https://githu
 | `telemetry` | `datadog` | Every integration is on by default. `none` turns it off ([observability](observability.md)) |
 | `sign_in.creators` | `["*"]` | Whoever signs in may make a workspace |
 | `read_memory_mb` | `512` in the chart | The pods may use 1 GB |
+
+### Amazon Bedrock
+
+With a `region`, `bedrock` is one more model provider beside those of core. To use it, name it in the routes, which are core's setting:
+
+```yaml
+bedrock: {region: eu-central-1, model_prefix: eu.anthropic.}
+models:
+  routes:
+    generate: [bedrock, anthropic] # the first that answers
+    decide: [bedrock, anthropic]
+```
+
+- **Credentials** come from the AWS default chain. On the cluster that is the role of the node, which may call only the models in `bedrock_model_ids` of the [aws stack](../deploy/terraform/aws/README.md).
+- **Prices** are the list prices of Claude, with `models.prices` on top. Give a price for every other model, or the budget cannot count it before a call. How budgets, limits and retries work is in core's guide [The LLM Gateway](https://github.com/gstamatakis95/argus-core/blob/main/docs/llm-gateway.md).
+- **Before December 2026** this was `kind: bedrock` under `models.providers`. Move its fields here. `url` replaces the address of AWS, for a private endpoint.
 
 ### On a cluster
 
