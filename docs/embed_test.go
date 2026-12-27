@@ -26,13 +26,13 @@ func TestEveryGuideIsInTheMenu(t *testing.T) {
 	if err := json.Unmarshal(data, &menu); err != nil {
 		t.Fatal(err)
 	}
-	listed := []string{"README.md"}
+	var listed []string
 	for _, g := range menu.Groups {
 		for _, p := range g.Pages {
-			listed = append(listed, p.File)
+			listed = append(listed, "pages/"+p.File)
 		}
 	}
-	there, err := fs.Glob(Files, "*.md")
+	there, err := fs.Glob(Files, "pages/*")
 	if err != nil {
 		t.Fatal(err)
 	}

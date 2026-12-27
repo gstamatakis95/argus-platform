@@ -11,10 +11,10 @@
 #                               Postgres -> outbox -> relay -> OpenSearch), then the relay's log shows the apply
 #  7. GET /search?q=...         through the edge: the API finds it, engine opensearch
 #  8. argus-platform check      in the app pod: an object goes into and out of the uploads bucket (SeaweedFS), the jobs
-#                               table answers (docs/jobs.md), and the Postgres role is bound by row-level security
+#                               table answers (docs/pages/jobs.html), and the Postgres role is bound by row-level security
 #  9. a file                    dropped on the workbench through the edge. The worker takes its job and reads it
 # 10. signing in                somebody signs in through the edge with the stand-in for Cognito, and an agent's token that
-#                               is none is refused (docs/access.md)
+#                               is none is refused (docs/pages/access.html)
 # Exits non-zero at the first failed check.
 # shellcheck source=deploy/local/lib.sh source-path=SCRIPTDIR
 . "$(dirname "$0")/lib.sh"
@@ -52,7 +52,7 @@ else
   fail "GET / did not return the workbench HTML"
 fi
 
-for guide in how-it-works.md platform/hosting.md
+for guide in how-it-works.html platform/hosting.html
 do
   code="$(http -o /tmp/argus-smoke-guide.json -w '%{http_code}' "$EDGE_URL/docs/$guide")" || fail "GET /docs/$guide failed"
   if [ "$code" != 200 ] || ! grep -q '<h1' /tmp/argus-smoke-guide.json
@@ -144,7 +144,7 @@ done
 $(kc logs deployment/"$RELEASE"-worker -c worker --tail 5 2>&1)"
 pass "a dropped file was read by the worker (edge -> app -> S3 and queue -> worker)"
 
-# 10. signing in through the edge (docs/access.md): the way there, the stand-in's page, the way back, and the session
+# 10. signing in through the edge (docs/pages/access.html): the way there, the stand-in's page, the way back, and the session
 jar="$(mktemp)"
 as_browser() {
   http -b "$jar" -c "$jar" -o /dev/null -w '%{redirect_url}' "$@"

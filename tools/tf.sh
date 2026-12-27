@@ -15,7 +15,7 @@
 # Stacks: org, bootstrap, aws, cloudflare, datadog. State key: <stack>.tfstate in the bootstrap stack's bucket. The org
 # stack (management account) keeps its own bucket. Owner stacks (org, bootstrap) start with local state.
 #
-# Who may apply (docs/hosting.md): `apply` (and `migrate`) run only
+# Who may apply (docs/pages/hosting.html): `apply` (and `migrate`) run only
 #   * for the owner stacks org and bootstrap, which the owner applies from their own machine, or
 #   * in GitHub Actions in a job of the protected environment dev, which the workflow declares by setting
 #     ARGUS_DEPLOY_ENVIRONMENT=dev in the job that has `environment: dev`. This guard stops mistakes. The real

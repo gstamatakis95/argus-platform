@@ -1,0 +1,123 @@
+<h1>What Datadog shows</h1>
+<p>The platform reports to Datadog by default. <code>telemetry: none</code> in <a href="configuration.html#the-file"><code>argus.yaml</code></a> turns it off. Everything about Datadog is in this repository. Core alone reports nothing unless you ask it to, and then to any service that takes <a href="https://github.com/gstamatakis95/argus-core/blob/main/docs/pages/telemetry.html">OpenTelemetry</a>.</p>
+<picture><source media="(max-width: 1199px)" srcset="../diagrams/telemetry-phone.svg">
+<img src="../diagrams/telemetry.svg" alt="Where the numbers in Datadog come from"></picture>
+
+<h2 id="where-to-look">Where to look</h2>
+<p>Start with the overview. It is green when all is well, and it links to the others.</p>
+<picture><source media="(max-width: 1199px)" srcset="../diagrams/dashboards-phone.svg">
+<img src="../diagrams/dashboards.svg" alt="Seven dashboards, from the overview to the details"></picture>
+<table>
+<thead><tr><th>Question</th><th>Dashboard</th><th>What is on it</th></tr></thead>
+<tbody>
+<tr><td>Is anything wrong now?</td><td><strong>Argus · Overview</strong></td><td>the monitors, the promises and eight numbers</td></tr>
+<tr><td>How well does each step work?</td><td><strong>Argus · App</strong></td><td>the page in the browser, requests, reading, runs, reviews, automations, answer tests, search and Ask</td></tr>
+<tr><td>What do the models cost, and do they answer?</td><td><strong>Argus · LLM Gateway</strong></td><td>spend by step, model and workspace, failures, speed, tokens</td></tr>
+<tr><td>Who gets in, and who is refused?</td><td><strong>Argus · Access</strong></td><td>sign-ins, permission decisions, policy changes</td></tr>
+<tr><td>How is each cloud service doing?</td><td><strong>Argus · Platform</strong></td><td>the edge and what it reaches, tools for agents, uploads, jobs, Postgres, OpenSearch</td></tr>
+<tr><td>Is a process slow, leaking or restarting?</td><td><strong>Argus · Runtime</strong></td><td>requests, SQL and jobs as traced, memory, containers, the server they run on, logs</td></tr>
+<tr><td>Are changes getting to main?</td><td><strong>Argus · Delivery</strong></td><td>pull requests and tests</td></tr>
+</tbody>
+</table>
+<p>A widget stays empty until somebody uses that part. The deployed environment is <code>env:dev</code>. The workflow <code>datadog</code>, started by hand, runs the programs for a minute and reports under <code>env:ci</code>. Choose <code>ci</code> at the top of a dashboard to see it.</p>
+
+<h2 id="what-alerts">What alerts</h2>
+<p>A number on a dashboard turns red at the same value that alerts, because both read it from one place.</p>
+<picture><source media="(max-width: 1199px)" srcset="../diagrams/alarm-phone.svg">
+<img src="../diagrams/alarm.svg" alt="A number and its limit reach both the dashboard and the monitor, and both lead you to the same place"></picture>
+<table>
+<thead><tr><th>Watched</th><th>Alerts when</th></tr></thead>
+<tbody>
+<tr><td>Requests, search, Ask, the reranker</td><td>they fail or get slow</td></tr>
+<tr><td>Jobs, agent runs, the relay</td><td>they fail, wait too long or fall behind</td></tr>
+<tr><td>Models</td><td>calls fail, get slow, cost more than the daily limit, or their cost could not be written down</td></tr>
+<tr><td>Automations</td><td>a run fails, or stops to ask a person</td></tr>
+<tr><td>The browser</td><td>the page runs into many errors</td></tr>
+<tr><td>Access</td><td>calls about people and rights fail, the two engines disagree, or a policy change is not copied</td></tr>
+<tr><td>Postgres and OpenSearch</td><td>disk, memory, CPU or connections run out</td></tr>
+<tr><td>Programs</td><td>they restart, leak or log many errors. 30 minutes of silence alert too, unless <code>live = false</code>, which is for an environment that is not deployed yet</td></tr>
+<tr><td>The server</td><td>less than a tenth of its memory is free, or the kernel stopped a program for lack of memory</td></tr>
+<tr><td>Public address</td><td>it does not answer from two places in Europe, asked every 5 minutes</td></tr>
+<tr><td>Behind the address</td><td>the app, or a database behind it, does not answer the edge for 15 minutes</td></tr>
+<tr><td>Tests</td><td>one fails on main</td></tr>
+</tbody>
+</table>
+<p>Two checks run every 5 minutes. A stranger may only see that the edge is up, so the edge asks the rest itself.</p>
+<picture><source media="(max-width: 1199px)" srcset="../diagrams/checks-phone.svg">
+<img src="../diagrams/checks.svg" alt="Datadog asks the edge, and the edge asks the app and its databases through the tunnel"></picture>
+<p>The urgent ones (priority 1 and 2) and the broken promises below are also sent by e-mail to the owner. The rest show in Datadog only.</p>
+<p>There are also five promises (SLOs), such as "99.5% of requests do not fail". Each alerts when it is being broken fast.</p>
+
+<h2 id="two-ways-to-send">Two ways to send</h2>
+<table>
+<thead><tr><th></th><th>With an Agent</th><th>Without one</th></tr></thead>
+<tbody>
+<tr><td>Used</td><td>in the cloud and in CI</td><td>on a laptop</td></tr>
+<tr><td>Needs</td><td><code>DD_AGENT_HOST</code></td><td><code>DD_API_KEY</code></td></tr>
+<tr><td>Metrics, logs, model calls</td><td>yes</td><td>yes</td></tr>
+<tr><td>Traces and profiles</td><td>yes</td><td>no</td></tr>
+</tbody>
+</table>
+<p>Argus picks the right one itself, from the address of an Agent or the key in the environment. If Datadog cannot be reached, the service carries on without it.</p>
+
+<h2 id="what-stays-private">What stays private</h2>
+<ul>
+<li>Our metrics carry a short, fixed list of tags. Questions, titles, names and addresses can never become one.</li>
+<li>Model calls are reported as numbers, without the prompt or the answer. With the <a href="model-gateway.html">model gateway</a> on, their text passes through Datadog but is not kept.</li>
+<li>Health checks that pass leave no trace and no log line. They would bury everything else.</li>
+<li>The Agent sees how Postgres runs our statements, but it cannot read a table.</li>
+<li>Session Replay records the page as people see it, so text on the page is included. What they type is hidden.</li>
+</ul>
+
+<h2 id="looking-into-postgres">Looking into Postgres</h2>
+<p><strong>Database Monitoring</strong> in Datadog shows, for the database of <code>dev</code>:</p>
+<table>
+<thead><tr><th>Question</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td>Which statements cost the most, and who sends them?</td><td>Query Metrics. <code>application_name</code> is the program: <code>argus-api</code>, <code>argus-worker</code> or <code>argus-relay</code></td></tr>
+<tr><td>How does Postgres run one of them?</td><td>the plan next to the statement</td></tr>
+<tr><td>What waits or blocks right now?</td><td>Query Samples, Active Connections</td></tr>
+<tr><td>Which tables are large, read from start to end, or need a vacuum?</td><td><strong>Argus · Platform</strong>, and the tables' schemas</td></tr>
+<tr><td>What should change?</td><td>Recommendations, such as an index that is missing or that nothing uses</td></tr>
+</tbody>
+</table>
+<p>OpenSearch reports each index by itself: its size and its documents. The profiler shows for each program where time, memory and waiting for locks go.</p>
+<p>Left out on purpose, because AWS bills them: the logs of Postgres in CloudWatch, and RDS Enhanced Monitoring.</p>
+
+<h2 id="looking-into-kubernetes">Looking into Kubernetes</h2>
+<p>The Agent on the server of <code>dev</code> reports the cluster by itself. None of this needs a line in our programs.</p>
+<picture><source media="(max-width: 1199px)" srcset="../diagrams/kubernetes-phone.svg">
+<img src="../diagrams/kubernetes.svg" alt="The Agent asks Kubernetes, the image store and the kernel, and each answers other questions"></picture>
+<table>
+<thead><tr><th>Question</th><th>Where in Datadog</th></tr></thead>
+<tbody>
+<tr><td>Which pods run, and what changed?</td><td>Kubernetes, Containers, and the events</td></tr>
+<tr><td>Does a container ask for too much or too little?</td><td>Kubernetes, Resource Utilization</td></tr>
+<tr><td>What else runs on the server?</td><td>Processes. Their arguments are hidden, because a password could stand in one</td></tr>
+<tr><td>Who talks to whom, and how much?</td><td>Cloud Network Monitoring</td></tr>
+<tr><td>Which programs answer HTTP, with or without a tracer?</td><td>Universal Service Monitoring</td></tr>
+<tr><td>Does an image contain a known vulnerability?</td><td>Container Images, and Cloud Security</td></tr>
+<tr><td>Does a container do something strange?</td><td>Workload Protection</td></tr>
+<tr><td>Is Kubernetes set up safely?</td><td>Cloud Security, Misconfigurations</td></tr>
+</tbody>
+</table>
+<p>Datadog only watches. It cannot restart, delete or stop anything here.</p>
+<p>Left out on purpose: Kubernetes Actions, because it may delete pods, and the Helm check, because it must read every Secret. The settings are in <code>deploy/aws/datadog-values.yaml</code>. A local cluster reports pods, containers and processes, and nothing that is read from the kernel.</p>
+
+<h2 id="looking-into-the-browser">Looking into the browser</h2>
+<table>
+<thead><tr><th>Question</th><th>Where in Datadog</th></tr></thead>
+<tbody>
+<tr><td>Which screens do people use, and how fast are they?</td><td>RUM. A view is named by its screen, such as <code>/entities/?</code></td></tr>
+<tr><td>What did someone do before an error?</td><td>Session Replay, from the session</td></tr>
+<tr><td>Which code makes a screen slow?</td><td>the browser profile of the view, in Chrome and Edge</td></tr>
+<tr><td>What did the server do for this click?</td><td>the trace linked to the request</td></tr>
+</tbody>
+</table>
+
+<h2 id="adding-a-metric">Adding a metric</h2>
+<ol>
+<li>Add it to the list in <code>internal/app/metrics</code> here, or in core's <code>ports/telemetry</code>. A name that is not listed stops the program, so a typo fails in a test.</li>
+<li>Show it on a dashboard or watch it with a monitor, in <code>deploy/terraform/datadog</code>. A test checks that you did.</li>
+</ol>
+<p>What it costs outside Datadog: about $1 to $3 a month, for the four AWS services whose numbers only AWS has.</p>

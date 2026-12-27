@@ -1,6 +1,6 @@
 # Infrastructure as code
 
-Everything Argus runs on is Terraform in this directory, one stack per provider, so each can be planned on its own. [Hosting](../../docs/hosting.md) explains the design and the cost. OpenTofu reads the same files, but the checks pin Terraform.
+Everything Argus runs on is Terraform in this directory, one stack per provider, so each can be planned on its own. [Hosting](../../docs/pages/hosting.html) explains the design and the cost. OpenTofu reads the same files, but the checks pin Terraform.
 
 <picture><source media="(max-width: 1199px)" srcset="../../docs/diagrams/stacks-phone.svg">
 <img src="../../docs/diagrams/stacks.svg" alt="The Terraform stacks, in the order they are applied"></picture>
@@ -17,7 +17,7 @@ Provider versions were checked against registry.terraform.io on 2026-12-21, each
 their hashes. Terraform itself is pinned to 1.17.3 (`tools/check-terraform.sh` and
 `.github/workflows/terraform.yml`). Every stack needs at least 1.11 for native S3 lock files (`use_lockfile`).
 
-The programs themselves are not Terraform: the [deploy workflow](../../docs/hosting.md#a-deploy) installs them on the
+The programs themselves are not Terraform: the [deploy workflow](../../docs/pages/hosting.html#a-deploy) installs them on the
 node and publishes the edge Worker with its Durable Objects and secrets.
 
 ## Credentials
@@ -38,7 +38,7 @@ Owner steps are done once by hand. CI steps are the Terraform workflow (`.github
 | --- | --- | --- |
 | 1 | Owner | AWS Organizations and IAM Identity Center, then a member account for Argus ([org](org/README.md)). Bedrock model access for the Claude models in the region. |
 | 2 | Owner | Cloudflare: Workers Paid plan, R2 on, Zero Trust team name (no sign-in method, the stack makes it), the workers.dev subdomain. API tokens: read (plans, with Workers Scripts read), edit (applies, Workers, R2, Access, Tunnel, Turnstile, AI Gateway, Logs, Workers VPC), and read-only analytics for the Datadog integration. |
-| 3 | Owner | Datadog (EU): API key and app keys (one read-only for plans, one for applies). The one for applies needs write scopes for dashboards, monitors, SLOs, the software catalog, AWS configuration, integrations, log pipelines, metric tags, RUM apps and Synthetics tests (`synthetics_read` and `synthetics_write`). The [model gateway](../../docs/model-gateway.md#turn-it-on) needs five more. |
+| 3 | Owner | Datadog (EU): API key and app keys (one read-only for plans, one for applies). The one for applies needs write scopes for dashboards, monitors, SLOs, the software catalog, AWS configuration, integrations, log pipelines, metric tags, RUM apps and Synthetics tests (`synthetics_read` and `synthetics_write`). The [model gateway](../../docs/pages/model-gateway.html#turn-it-on) needs five more. |
 | 4 | Owner | `cp bootstrap/terraform.tfvars.example bootstrap/terraform.tfvars`, fill in, then with Identity Center admin credentials: `tools/tf.sh bootstrap plan` and `tools/tf.sh bootstrap apply`. |
 | 5 | Owner | Move the bootstrap state into the bucket: `cp bootstrap/backend.hcl.example bootstrap/backend.hcl`, fill in from `terraform output`, `tools/tf.sh bootstrap migrate`. |
 | 6 | Owner | GitHub: environment `dev` (required reviewer: the owner, deployment branches: `main`), its variable `AWS_DEPLOY_ROLE_ARN` and secrets `CLOUDFLARE_API_TOKEN`, `DD_API_KEY`, `DD_APP_KEY`, `CLOUDFLARE_DATADOG_TOKEN`, repository variables `AWS_REGION`, `AWS_PLAN_ROLE_ARN`, `TF_STATE_BUCKET`, `TF_STATE_REGION`, `CLOUDFLARE_ACCOUNT_ID`, repository secrets `CLOUDFLARE_READ_TOKEN`, `DD_API_KEY`, `DD_APP_KEY_READ`. Non-personal tfvars as variables `TFVARS_AWS`, `TFVARS_CLOUDFLARE`, `TFVARS_DATADOG`, personal ones (e-mail addresses) as secrets of the same names. Store `AWS_PLAN_ROLE_ARN`, `AWS_DEPLOY_ROLE_ARN`, `TF_STATE_BUCKET` and `CLOUDFLARE_ACCOUNT_ID` as secrets of the same names too: they hold account ids, a workflow log shows variables in the clear and hides secrets, and the workflows prefer the secret. Then `ARGUS_CLOUD_READY=true`. |
@@ -61,7 +61,7 @@ tools/check-action-pins.sh        # every workflow action pinned to a commit SHA
 ```
 
 `tf.sh <stack> apply` refuses to run outside a GitHub Actions job of the environment `dev`, except for the owner stacks
-and through `deploy/aws/from-machine.sh`, the owner's way when Actions is not available ([hosting](../../docs/hosting.md)).
+and through `deploy/aws/from-machine.sh`, the owner's way when Actions is not available ([hosting](../../docs/pages/hosting.html)).
 After every apply it writes a copy of the state to `history/<stack>.tfstate/<utc>-<commit>.tfstate` in the state
 bucket (also versioned). A plan that deletes or replaces anything stops the apply unless the dispatch sets
 `allow_destroy`.

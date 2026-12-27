@@ -1,5 +1,5 @@
 # GitHub Pages: one page that forwards https://<owner>.github.io/<repository>/... to the edge Worker of dev
-# (deploy/pages, docs/hosting.md).
+# (deploy/pages, docs/pages/hosting.html).
 #
 # It runs last in a deploy of dev: the deploy workflow calls it with the address `wrangler deploy` printed, or a person
 # dispatches it. It publishes nothing unless the edge answers at that address, so the page never points at a dead one.

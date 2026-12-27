@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The local Argus stack on kind, end to end and with no cloud account (docs/overview.md).
+# The local Argus stack on kind, end to end and with no cloud account (docs/pages/overview.html).
 #
 #   deploy/local/up.sh [all|tools|cluster|images|kind-load|deploy|smoke]   (default: all, `make up`)
 #

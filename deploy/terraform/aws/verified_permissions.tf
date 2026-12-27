@@ -1,4 +1,4 @@
-# Authorization (docs/access.md): one Amazon Verified Permissions policy store for every workspace, with the Cedar schema
+# Authorization (docs/pages/access.html): one Amazon Verified Permissions policy store for every workspace, with the Cedar schema
 # of the Argus namespace that internal/app/cedar generates (access/schema.cedarschema.json, kept current by
 # `UPDATE=1 go test ./internal/app/cedar`, never edit it by hand). STRICT validation rejects any policy that does not fit
 # the schema.

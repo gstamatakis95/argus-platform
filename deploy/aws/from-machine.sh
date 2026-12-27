@@ -77,7 +77,7 @@ stack_credentials() {
       export DD_APP_KEY
       TF_VAR_notify="$(credential datadog/org notify)"
       export TF_VAR_notify
-      # Which provider keys wait in Datadog AI Gateway (docs/model-gateway.md). No such item means no gateway.
+      # Which provider keys wait in Datadog AI Gateway (docs/pages/model-gateway.html). No such item means no gateway.
       items="$(op item list --vault "$VAULT" --format json)" || die "cannot list the 1Password vault $VAULT"
       if jq -e 'any(.[]; .title == "datadog/ai-gateway")' <<<"$items" >/dev/null
       then

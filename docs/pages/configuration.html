@@ -1,0 +1,131 @@
+<h1>Configuration</h1>
+<p>The platform reads one optional file, <code>argus.yaml</code>. Only secrets and the address of the database are in the environment.</p>
+<table>
+<thead><tr><th>What</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td>Secrets, and the address of the database</td><td>the environment. On a cluster it comes from the Kubernetes Secret</td></tr>
+<tr><td>Everything else</td><td><code>argus.yaml</code>. On a cluster it is <code>config</code> in the Helm values</td></tr>
+<tr><td>What changes from run to run, such as <code>--addr</code></td><td>a flag, see <code>argus-platform &lt;command&gt; -h</code></td></tr>
+</tbody>
+</table>
+<p>Every process (<code>serve</code>, <code>relay</code>, <code>worker</code>, <code>migrate</code> and the other commands) reads the same file once, when it starts. A name that does not exist stops the start, so a typo cannot go unnoticed.</p>
+
+<h2 id="the-environment">The environment</h2>
+<table>
+<thead><tr><th>Variable</th><th>What it holds</th></tr></thead>
+<tbody>
+<tr><td><code>ARGUS_DATABASE_URL</code></td><td>Postgres of every process, required. The role must not be a superuser or have <code>BYPASSRLS</code>. <code>memory://</code> keeps everything in the process and needs no server, for <code>env: local</code> and <code>test</code> only</td></tr>
+<tr><td><code>ARGUS_ORIGIN_SHARED_SECRET</code></td><td>The secret the edge Worker sends with each request (the Worker's <code>ORIGIN_SHARED_SECRET</code>)</td></tr>
+<tr><td><code>ARGUS_API_TOKEN</code></td><td>A bearer token for callers that do not come through the edge, such as scripts</td></tr>
+<tr><td><code>ARGUS_SECRETS_KEY</code></td><td>32 bytes in base64 that seal the keys of <a href="https://github.com/gstamatakis95/argus-core/blob/main/docs/pages/automations.html">connections</a>. <code>serve</code> and <code>worker</code> need the same one</td></tr>
+<tr><td><code>ANTHROPIC_API_KEY</code>, <code>OPENAI_API_KEY</code></td><td>Each turns on its model provider</td></tr>
+<tr><td><code>MODEL_GATEWAY_TOKEN</code></td><td>The token for <a href="model-gateway.html">Datadog AI Gateway</a>, when model calls go through it</td></tr>
+</tbody>
+</table>
+<p>In the cloud they come from Secrets Manager, and every one has a copy in the 1Password vault <code>argus</code> (<a href="hosting.html">hosting</a>). <code>make up</code> makes its own.</p>
+<p>Two kinds of standard variables stay as well, because the programs around Argus read them too: those of the AWS SDK (<code>AWS_REGION</code>, <code>AWS_ENDPOINT_URL_S3</code>), and those of Datadog:</p>
+<table>
+<thead><tr><th>Variable</th><th>Default</th></tr></thead>
+<tbody>
+<tr><td><code>DD_AGENT_HOST</code>, <code>DD_TRACE_AGENT_URL</code>, <code>DD_DOGSTATSD_URL</code>, <code>DD_DOGSTATSD_PORT</code></td><td>an Agent on this machine</td></tr>
+<tr><td><code>DD_API_KEY</code></td><td>none. With it and no address of an Agent, the platform sends straight to Datadog</td></tr>
+<tr><td><code>DD_SITE</code></td><td><code>datadoghq.eu</code></td></tr>
+<tr><td><code>DD_ENV</code>, <code>DD_SERVICE</code>, <code>DD_VERSION</code></td><td><code>env</code> of the file, the process (<code>argus-api</code>, <code>argus-relay</code> or <code>argus-worker</code>), the version of the build</td></tr>
+<tr><td><code>DD_TRACE_ENABLED</code>, <code>DD_RUNTIME_METRICS_ENABLED</code>, <code>DD_LLMOBS_ML_APP</code></td><td>on, on, <code>argus</code></td></tr>
+</tbody>
+</table>
+
+<h2 id="the-file">The file</h2>
+<p><code>argus.yaml</code> is read from the folder that the program starts in. <code>--config &lt;file&gt;</code> names another one, and <code>--set path=value</code> changes one value for one run. These are the platform's settings:</p>
+<pre><code class="language-yaml">env: local                  # local, test, or the name of a deployed environment (today only dev)
+log_level: info             # debug, info, warn or error
+search_url: opensearch+http://localhost:9200 # add ?prefix=... or &amp;aws=&lt;region&gt;, which signs the requests (none: search runs in the process)
+uploads_bucket: argus-uploads # the S3 bucket that browsers upload to (none: dropped files stay on the disk of serve)
+open: false                 # true: requests need no secret and no token. Only for env local and test
+
+cognito:                    # who signs people in. With an issuer everybody has to, see access.html (nobody signs in)
+  issuer: https://cognito-idp.eu-central-1.amazonaws.com/&lt;pool id&gt; # stub is a stand-in for local and test
+  client_id: my-app-client
+policy_store: ""            # the Verified Permissions policy store. Without it Cedar decides inside the app
+
+bedrock:                    # models on Amazon Bedrock, see below (none without a region)
+  region: eu-central-1
+  model_prefix: eu.anthropic. # put before a Claude model's name (global.anthropic.)
+  models: {judge: eu.anthropic.claude-opus-5-5} # what to send instead of a name, "*" is any other
+  embed_model: amazon.titan-embed-text-v2:0 # or a Cohere Embed model
+  embed_dim: 1024           # the length of a vector (the model's own)
+
+rum:                        # Datadog's browser monitoring, when serve hands out the page itself. Both ids are public
+  application_id: ""
+  client_token: ""
+</code></pre>
+<p>Core's settings stand beside them in the same file. <a href="https://github.com/gstamatakis95/argus-core/blob/main/docs/pages/configuration.html#the-file">Core's guide</a> shows them all: models, budgets, search, sign-in, limits, and what every namespace starts with. Some have another default here:</p>
+<table>
+<thead><tr><th>Setting</th><th>Here</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td><code>addr</code></td><td><code>:8000</code></td><td>The service runs in a container</td></tr>
+<tr><td><code>telemetry</code></td><td><code>datadog</code></td><td>Every integration is on by default. <code>none</code> turns it off (<a href="observability.html">observability</a>)</td></tr>
+<tr><td><code>sign_in.creators</code></td><td><code>["*"]</code></td><td>Whoever signs in may make a workspace</td></tr>
+<tr><td><code>read_memory_mb</code></td><td><code>512</code> in the chart</td><td>The pods may use 1 GB</td></tr>
+</tbody>
+</table>
+
+<h3 id="amazon-bedrock">Amazon Bedrock</h3>
+<p>With a <code>region</code>, <code>bedrock</code> is one more model provider beside those of core. To use it, name it in the routes, which are core's setting:</p>
+<pre><code class="language-yaml">bedrock: {region: eu-central-1, model_prefix: eu.anthropic.}
+models:
+  routes:
+    generate: [bedrock, anthropic] # the first that answers
+    decide: [bedrock, anthropic]
+</code></pre>
+<ul>
+<li><strong>Credentials</strong> come from the AWS default chain. On the cluster that is the role of the node, which may call only the models in <code>bedrock_model_ids</code> of the <a href="../../deploy/terraform/aws/README.md">aws stack</a>.</li>
+<li><strong>Prices</strong> are the list prices of Claude, with <code>models.prices</code> on top. Give a price for every other model, or the budget cannot count it before a call. How budgets, limits and retries work is in core's guide <a href="https://github.com/gstamatakis95/argus-core/blob/main/docs/pages/llm-gateway.html">The LLM Gateway</a>.</li>
+<li><strong>Before December 2026</strong> this was <code>kind: bedrock</code> under <code>models.providers</code>. Move its fields here. <code>url</code> replaces the address of AWS, for a private endpoint.</li>
+</ul>
+
+<h3 id="on-a-cluster">On a cluster</h3>
+<p>The chart writes <code>config</code> of its values into a ConfigMap, and the pods start again when it changes. It adds <code>env</code> and <code>uploads_bucket</code> itself. On the local stack it also adds the address of OpenSearch, and <code>telemetry: none</code> unless an Agent is installed (<code>DD_API_KEY=... make up</code>).</p>
+<pre><code class="language-bash">ARGUS_HELM_ARGS="--set config.log_level=debug" make deploy
+</code></pre>
+<p>For the cloud, <code>deploy/aws/deploy.sh</code> fills in what Terraform knows. The two ids of Datadog's browser monitoring go into the page that the edge serves, in the same step.</p>
+
+<h2 id="running-without-a-model">Running without a model</h2>
+<p>No language model is needed. With no provider key and the standard settings, core reads, searches and answers with rules. <code>settings: {llm: {off: true}}</code> makes sure that no model is called although a key is there. Core's guide <a href="https://github.com/gstamatakis95/argus-core/blob/main/docs/pages/without-a-model.html">Without a model</a> shows what stands in for it at each step, and what you give up.</p>
+<p><code>settings.search.reranker</code> picks what puts search results in order. The standard one, <code>words</code>, calls no model, and <code>none</code> turns it off.</p>
+
+<h2 id="tests">Tests</h2>
+<table>
+<thead><tr><th>Variable</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>ARGUS_TEST_DATABASE_URL</code></td><td>A Postgres server for the Go tests (a plain role, so row-level security applies, that may create databases). Without it they run in memory</td></tr>
+<tr><td><code>ARGUS_TEST_OS_URL</code></td><td>An OpenSearch server. Tests that need one are skipped without it</td></tr>
+<tr><td><code>ARGUS_TEST_S3_BUCKET</code></td><td>A bucket, with the AWS SDK's own variables naming the endpoint and the credentials</td></tr>
+<tr><td><code>ARGUS_UI_PG</code>, <code>ARGUS_UI_OS</code></td><td>The Postgres and the OpenSearch of the browser suites. <code>make ui</code> sets both</td></tr>
+</tbody>
+</table>
+
+<h2 id="the-edge-worker">The edge Worker</h2>
+<p>Variables and secrets of the Worker are listed in <a href="../../edge/README.md#configuration">edge/README.md</a>. These decide who gets in. The deploy sets them from Terraform's outputs, so there is nothing to fill in by hand.</p>
+<table>
+<thead><tr><th>Name</th><th>Default</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>ACCESS_TEAM_DOMAIN</code></td><td>empty (<em>Terraform</em>)</td><td>Address of the Cloudflare Access team that signs the logins. Empty outside <code>local</code>: every route but <code>/healthz</code> answers 503.</td></tr>
+<tr><td><code>ACCESS_AUD</code></td><td>empty (<em>Terraform</em>)</td><td>The Access application a login must be for. Empty outside <code>local</code>: the same.</td></tr>
+<tr><td><code>EDGE_API_TOKEN</code></td><td>none (secret, <em>Terraform</em>)</td><td>Bearer token a machine needs to write, and anyone needs for <code>/mcp</code>. A request with a sign-in of the app does not need it.</td></tr>
+<tr><td><code>ORIGIN_SHARED_SECRET</code></td><td>none (secret, <em>Terraform</em>)</td><td>Sent to the app with each request. The app's <code>ARGUS_ORIGIN_SHARED_SECRET</code> is the same value.</td></tr>
+</tbody>
+</table>
+
+<h2 id="the-deploy">The deploy</h2>
+<p>What <code>deploy/aws/deploy.sh</code> reads. GitHub holds these, and <a href="../../deploy/terraform/README.md#first-time-setup">the setup list</a> says where each comes from.</p>
+<table>
+<thead><tr><th>Name</th><th>Where</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>AWS_REGION</code>, <code>TF_STATE_BUCKET</code>, <code>TF_STATE_REGION</code>, <code>CLOUDFLARE_ACCOUNT_ID</code></td><td>repository variables</td><td>Where Terraform's results are, and which accounts to use.</td></tr>
+<tr><td><code>AWS_DEPLOY_ROLE_ARN</code></td><td>variable of the environment <code>dev</code></td><td>The role the deploy takes on, only after approval.</td></tr>
+<tr><td><code>CLOUDFLARE_API_TOKEN</code>, <code>DD_API_KEY</code></td><td>secrets of the environment <code>dev</code></td><td>To publish the Worker, and to send numbers to Datadog.</td></tr>
+</tbody>
+</table>
+<p>They stay variables, because Terraform, Wrangler and the Datadog tools read them.</p>
+<p>The Helm values that only matter in the cloud are <code>awsRegion</code>, <code>ingress</code> and <code>database.roles</code>, explained in <a href="../../deploy/charts/argus/values.yaml">values.yaml</a>.</p>

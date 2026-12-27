@@ -1,4 +1,4 @@
-# Generated secrets of the edge (docs/hosting.md). Both live in this state (the encrypted state bucket) and leave it
+# Generated secrets of the edge (docs/pages/hosting.html). Both live in this state (the encrypted state bucket) and leave it
 # only through sensitive outputs, which the deploy workflow reads (deploy/aws/deploy.sh).
 #
 #   origin_secret   the edge-to-origin shared secret: the Worker sends it with each request, and the app refuses

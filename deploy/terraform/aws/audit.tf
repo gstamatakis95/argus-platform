@@ -1,4 +1,4 @@
-# Guard rails (docs/hosting.md): CloudTrail for every region's management events, IAM Access Analyzer
+# Guard rails (docs/pages/hosting.html): CloudTrail for every region's management events, IAM Access Analyzer
 # for resources shared outside the account, and safe defaults for whatever is made in this account later: encrypted
 # volumes, no public buckets, snapshots or images, and instance metadata only with a session token.
 

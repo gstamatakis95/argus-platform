@@ -1,4 +1,4 @@
-# Sign-in (docs/access.md): a Cognito user pool that federates Google and nothing else. People never get a Cognito
+# Sign-in (docs/pages/access.html): a Cognito user pool that federates Google and nothing else. People never get a Cognito
 # password: self-service sign-up is off, the app client offers only the Google identity provider, and its only flow
 # is the authorization code flow with PKCE from the browser (a public client, no secret). The app checks
 # the ID token's issuer, audience and email_verified. Who may do what is decided by Verified Permissions

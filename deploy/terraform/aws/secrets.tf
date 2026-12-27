@@ -1,4 +1,4 @@
-# Secrets Manager entries the node reads (docs/hosting.md). Terraform creates each entry EMPTY: no
+# Secrets Manager entries the node reads (docs/pages/hosting.html). Terraform creates each entry EMPTY: no
 # aws_secretsmanager_secret_version here, so no value is in this repository, a tfvars file or this stack's state, and
 # a plan never has to read one. The deploy workflow fills them (deploy/aws/deploy.sh secrets): it copies the tunnel
 # token and the edge-to-origin secret from the cloudflare stack's outputs and the Datadog key from GitHub, and makes

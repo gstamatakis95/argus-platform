@@ -1,5 +1,5 @@
 variable "datadog_site" {
-  description = "Datadog site (docs/observability.md: the argus organisation is on the EU site)."
+  description = "Datadog site (docs/pages/observability.html: the argus organisation is on the EU site)."
   type        = string
   default     = "datadoghq.eu"
 }

@@ -1,4 +1,4 @@
-# Datadog AI Gateway in front of the models that the platform pays for (docs/model-gateway.md). It holds the provider
+# Datadog AI Gateway in front of the models that the platform pays for (docs/pages/model-gateway.html). It holds the provider
 # keys, counts what is spent and slows down a runaway loop. Everything here waits for ai_gateway_accounts: while that is
 # empty nothing is made, and the platform calls providers directly or not at all.
 #

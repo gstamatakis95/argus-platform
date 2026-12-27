@@ -34,7 +34,7 @@ imagePullSecrets: []
 secrets:
   name: argus-secrets
 
-# argus.yaml, the settings of every pod of the app image (docs/configuration.md lists them). The chart adds env, the
+# argus.yaml, the settings of every pod of the app image (docs/pages/configuration.html lists them). The chart adds env, the
 # uploads bucket and, on the local stack, the address of OpenSearch and no telemetry without an Agent. Nothing secret.
 config:
   # Half of what the worker may use: a small file can unpack to gigabytes of text.
@@ -43,7 +43,7 @@ config:
 extraEnv: []
 
 # The S3 bucket uploads go to (presigned POST from the browser, the worker reads them back). The queue itself is the
-# jobs table in Postgres (docs/jobs.md). Empty: argus-uploads-local in SeaweedFS (local.enabled).
+# jobs table in Postgres (docs/pages/jobs.html). Empty: argus-uploads-local in SeaweedFS (local.enabled).
 uploadsBucket: ""
 
 # Off the local stack: the region the AWS SDK works in (uploads bucket, OpenSearch request signing).
@@ -93,7 +93,7 @@ relay:
 
 worker:
   enabled: true
-  # The jobs worker (argus-platform worker, docs/jobs.md). 0 stops it without removing the Deployment.
+  # The jobs worker (argus-platform worker, docs/pages/jobs.html). 0 stops it without removing the Deployment.
   replicas: 1
   resources:
     requests: { cpu: 50m, memory: 256Mi }

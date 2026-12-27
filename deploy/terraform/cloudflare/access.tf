@@ -1,4 +1,4 @@
-# The login in front of the whole edge hostname (docs/hosting.md). Nobody reaches any page or call of dev without
+# The login in front of the whole edge hostname (docs/pages/hosting.html). Nobody reaches any page or call of dev without
 # signing in at Cloudflare first. The hostname is the free <worker>.<subdomain>.workers.dev. Access protects it by
 # name, so the address is closed before the first deploy of the Worker.
 #

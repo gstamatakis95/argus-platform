@@ -1,6 +1,6 @@
 # cloudflare
 
-The Cloudflare side of Argus for one environment (docs/hosting.md). No zone yet:
+The Cloudflare side of Argus for one environment (docs/pages/hosting.html). No zone yet:
 the edge Worker is served on `<worker>.<subdomain>.workers.dev`.
 
 ## What it creates
