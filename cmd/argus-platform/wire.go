@@ -19,12 +19,14 @@ import (
 
 	coredocs "github.com/gstamatakis95/argus-core/docs"
 	"github.com/gstamatakis95/argus-core/ports/jobs"
+	"github.com/gstamatakis95/argus-core/ports/llmgateway/adapter"
 	"github.com/gstamatakis95/argus-core/ports/scope"
 	"github.com/gstamatakis95/argus-core/ports/telemetry"
 	"github.com/gstamatakis95/argus-core/server"
 
 	"github.com/gstamatakis95/argus-platform/docs"
 	"github.com/gstamatakis95/argus-platform/internal/app/agents"
+	"github.com/gstamatakis95/argus-platform/internal/app/bedrock"
 	"github.com/gstamatakis95/argus-platform/internal/app/cognito"
 	"github.com/gstamatakis95/argus-platform/internal/app/config"
 	"github.com/gstamatakis95/argus-platform/internal/app/datadog"
@@ -65,6 +67,13 @@ func open(ctx context.Context, cfg config.Config) (*app, error) {
 		}
 		a.bucket, o.Blobs = b, b
 	}
+	if cfg.Bedrock.Region != "" {
+		p, err := model(ctx, cfg)
+		if err != nil {
+			return nil, fmt.Errorf("bedrock: %w", err)
+		}
+		o.Models = append(o.Models, p)
+	}
 	g := gate.New(cfg)
 	stub, err := signIn(cfg, &o)
 	if err != nil {
@@ -91,6 +100,12 @@ func open(ctx context.Context, cfg config.Config) (*app, error) {
 	}
 	a.core = core
 	return a, nil
+}
+
+// model is the provider for Bedrock, with the prices that the operator set over the list prices of Claude.
+func model(ctx context.Context, cfg config.Config) (*bedrock.Provider, error) {
+	cfg.Bedrock.Prices = adapter.ClaudePrices.With(cfg.Models.Prices)
+	return bedrock.New(ctx, cfg.Bedrock)
 }
 
 // healthy answers GET /healthz: the process runs.

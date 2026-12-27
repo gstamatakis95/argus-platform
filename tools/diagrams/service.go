@@ -48,7 +48,7 @@ var coreParts = []string{"Algorithms and reasoning", "The workbench", "People, t
 	"The API and the agent tools", "Interfaces, each with a simple default"}
 
 // platformParts is what argus-platform holds.
-var platformParts = []string{"Sign-in with Google, Verified Permissions", "OpenSearch, S3 and Datadog adapters",
+var platformParts = []string{"Sign-in with Google, Verified Permissions", "OpenSearch, S3, Bedrock and Datadog",
 	"Edge Worker and local stack", "Terraform for everything in the cloud"}
 
 // twoRepos shows what belongs to core and what belongs here.

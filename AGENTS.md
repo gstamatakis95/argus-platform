@@ -10,6 +10,7 @@ How to change argus-platform without breaking it. [README.md](README.md) says wh
 | `internal/app/cognito/`, `cedar/` | Who signs people in, and who decides about their rights. People, teams and roles themselves are core's ([docs/access.md](docs/access.md)) |
 | `internal/app/gate/` | Which requests reach core, and as whom |
 | `internal/app/opensearch/`, `objects/`, `database/` | What signs requests to OpenSearch on AWS (the index itself is core's), the adapter of the file store, and the health and row security of the database |
+| `internal/app/bedrock/` | Amazon Bedrock as a model provider of core's gateway, on with `bedrock.region` ([docs/configuration.md](docs/configuration.md#amazon-bedrock)) |
 | `internal/app/uploads/`, `work/` | Files on their way into S3 and the queue, and the workers that run its jobs ([docs/jobs.md](docs/jobs.md)) |
 | `internal/app/datadog/`, `rum/`, `metrics/` | The Datadog sink of core's telemetry port, Datadog's script in the workbench page, and the metrics only the platform has ([docs/observability.md](docs/observability.md)) |
 | `internal/app/agents/` | What agents can do over MCP with the platform's own services |

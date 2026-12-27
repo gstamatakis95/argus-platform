@@ -70,7 +70,8 @@ func TestRefused(t *testing.T) {
 	if err := os.WriteFile("argus.yaml", []byte("env: dev\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for _, set := range []string{"cognito.issuer=stub", "cognito.issuer=https://pool", "nothing=1", "open=maybe"} {
+	for _, set := range []string{"cognito.issuer=stub", "cognito.issuer=https://pool", "nothing=1", "open=maybe",
+		"bedrock.embed_dim=256"} {
 		if _, err := Load("", []string{set}); err == nil {
 			t.Errorf("%s is accepted", set)
 		}

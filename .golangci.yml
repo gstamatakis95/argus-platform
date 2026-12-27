@@ -37,6 +37,13 @@ linters:
           deny:
             - pkg: github.com/aws/aws-sdk-go-v2/service/s3
               desc: S3 stays behind objects.Store (internal/app/objects)
+        bedrock:
+          files:
+            - "!$test"
+            - "!**/internal/app/bedrock/*.go"
+          deny:
+            - pkg: github.com/aws/aws-sdk-go-v2/service/bedrockruntime
+              desc: Bedrock stays behind llmgateway.Provider (internal/app/bedrock)
     gocyclo:
       min-complexity: 15
     lll:
