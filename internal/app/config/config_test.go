@@ -41,7 +41,7 @@ func TestAuthGuards(t *testing.T) {
 	}
 }
 
-// TestLoad checks the defaults, values of core and of the platform in one file.
+// TestLoad checks the defaults.
 func TestLoad(t *testing.T) {
 	clean(t)
 	c, err := Load("", nil)
@@ -49,11 +49,16 @@ func TestLoad(t *testing.T) {
 		c.Telemetry != "datadog" || c.MaxUpload() != 50<<20 || !reflect.DeepEqual(c.SignIn.Creators, []string{"*"}) {
 		t.Fatalf("%+v %v", c, err)
 	}
+}
+
+// TestLoadAFile checks values of core and of the platform in one file, and one given at the start.
+func TestLoadAFile(t *testing.T) {
+	clean(t)
 	file := "env: dev\nsearch_url: opensearch+http://os:9200\nsettings: {uploads: {max_mb: 5}}\n"
 	if err := os.WriteFile("argus.yaml", []byte(file), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	c, err = Load("", []string{"sign_in.creators=[ann@example.org]"})
+	c, err := Load("", []string{"sign_in.creators=[ann@example.org]"})
 	if err != nil || c.Env != "dev" || c.SearchURL == "" || c.MaxUpload() != 5<<20 || len(c.SignIn.Creators) != 1 {
 		t.Fatalf("%+v %v", c, err)
 	}

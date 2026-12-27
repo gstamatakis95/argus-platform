@@ -37,7 +37,7 @@ sql() {
 
 up() {
   running argus-test-pg || docker run -d --rm --name argus-test-pg -p "127.0.0.1:$PG_PORT:5432" \
-    -e POSTGRES_USER=argus -e POSTGRES_PASSWORD=argus -e POSTGRES_DB=argus "$POSTGRES_IMAGE" >/dev/null
+    -e POSTGRES_USER=argus -e POSTGRES_PASSWORD=argus -e POSTGRES_DB=argus "$POSTGRES_IMAGE" -c max_connections=300 >/dev/null
   running argus-test-os || docker run -d --rm --name argus-test-os -p "127.0.0.1:$OS_PORT:9200" \
     -e discovery.type=single-node -e DISABLE_SECURITY_PLUGIN=true -e OPENSEARCH_JAVA_OPTS="-Xms1g -Xmx1g" \
     "$OPENSEARCH_IMAGE" >/dev/null
