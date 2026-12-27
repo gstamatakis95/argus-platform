@@ -75,3 +75,34 @@ func TestHealthIsOpen(t *testing.T) {
 		}
 	}
 }
+
+// TestAnotherSite sends a change from a page of another site: the gate lends it no token, and one that has its own
+// comes through.
+func TestAnotherSite(t *testing.T) {
+	g := New(config.Config{Env: "test", EdgeSecret: "edge", APIToken: "tok"})
+	h := g.Wrap(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	for _, c := range []struct {
+		method, site, token string
+		code                int
+	}{
+		{http.MethodPost, "cross-site", "", http.StatusForbidden},
+		{http.MethodPost, "same-origin", "", http.StatusOK},
+		{http.MethodPost, "", "", http.StatusOK},
+		{http.MethodGet, "cross-site", "", http.StatusOK},
+		{http.MethodPost, "cross-site", "Bearer tok", http.StatusOK},
+	} {
+		r := httptest.NewRequest(c.method, "/entities", nil)
+		r.Header.Set(edgeHeader, "edge")
+		if c.site != "" {
+			r.Header.Set("Sec-Fetch-Site", c.site)
+		}
+		if c.token != "" {
+			r.Header.Set("Authorization", c.token)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != c.code {
+			t.Errorf("%s from %q with token %q: %d, want %d", c.method, c.site, c.token, w.Code, c.code)
+		}
+	}
+}

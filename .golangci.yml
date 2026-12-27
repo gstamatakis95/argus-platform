@@ -18,7 +18,7 @@ linters:
     - unconvert
   settings:
     cyclop:
-      max-complexity: 15
+      max-complexity: 14
     depguard:
       rules:
         database:
@@ -38,7 +38,7 @@ linters:
             - pkg: github.com/aws/aws-sdk-go-v2/service/s3
               desc: S3 stays behind objects.Store (internal/app/objects)
     gocyclo:
-      min-complexity: 16
+      min-complexity: 15
     lll:
       line-length: 120
       tab-width: 4

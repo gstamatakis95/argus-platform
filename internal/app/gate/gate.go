@@ -90,12 +90,23 @@ func (g *Gate) Wrap(next http.Handler) http.Handler {
 			count("none", "refused")
 			Answer(w, http.StatusUnauthorized, map[string]string{"detail": "missing or wrong credentials"})
 			return
+		case g.cfg.Cognito.Issuer == "" && fromElsewhere(r):
+			count("none", "refused")
+			Answer(w, http.StatusForbidden, map[string]string{"detail": "this request came from another site"})
+			return
 		case g.cfg.Cognito.Issuer == "":
 			count("machine", "ok")
 			g.asRunner(r)
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), edgeKey{}, edge && !signed && !token)))
 	})
+}
+
+// fromElsewhere tells whether another site made a browser send a change. The gate asks before it lends its own token,
+// because core trusts a request that brings a token.
+func fromElsewhere(r *http.Request) bool {
+	var own http.CrossOriginProtection
+	return own.Check(r) != nil
 }
 
 // asRunner makes a request one of whoever runs Argus.

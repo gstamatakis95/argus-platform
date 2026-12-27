@@ -15,14 +15,19 @@ const (
 	alertsRPC = "/argus.alerts.v1.AlertsService/"
 )
 
+// Two people of one workspace.
+const ada, bob = "ada@example.org", "bob@example.org"
+
+// asActor is the sign-in of a person of the workspace acme who says to be somebody.
+func (p *platform) asActor(who, actor string) []string {
+	name, _, _ := strings.Cut(who, "@")
+	return append(p.through(name, "acme"), "x-argus-actor", url.PathEscape(actor))
+}
+
 // TestPeopleReachTheirOwnAlerts lets two people of one workspace set preferences, and refuses who names the other.
 func TestPeopleReachTheirOwnAlerts(t *testing.T) {
 	p := launch(t)
-	const ada, bob = "ada@example.org", "bob@example.org"
-	as := func(who, actor string) []string {
-		name, _, _ := strings.Cut(who, "@")
-		return append(p.through(name, "acme"), "x-argus-actor", url.PathEscape(actor))
-	}
+	as := p.asActor
 	if code, got := p.call("PUT", prefsPath, map[string]any{"soon_days": 9}, as(ada, ada)...); code !=
 		http.StatusOK {
 		t.Fatalf("ada: %d %v", code, got)
@@ -48,6 +53,15 @@ func TestPeopleReachTheirOwnAlerts(t *testing.T) {
 			t.Errorf("the bell of %s: %d %v", who, code, got)
 		}
 	}
+}
+
+// TestPeopleReachTheirOwnAlertsOverRPC does the same over RPC, where a request can name a member.
+func TestPeopleReachTheirOwnAlertsOverRPC(t *testing.T) {
+	p := launch(t)
+	if code, got := p.call("PUT", prefsPath, map[string]any{"soon_days": 9}, p.asActor(ada, ada)...); code !=
+		http.StatusOK {
+		t.Fatalf("ada: %d %v", code, got)
+	}
 	for _, c := range []struct {
 		who, member string
 		want        int
@@ -55,7 +69,7 @@ func TestPeopleReachTheirOwnAlerts(t *testing.T) {
 		{bob, "", 200}, {bob, "Bob@Example.org", 200}, {bob, ada, 403}, {bob, "Vera", 403},
 		{ada, bob, 403},
 	} {
-		code, got := p.call("POST", alertsRPC+"GetPrefs", map[string]any{"memberId": c.member}, as(c.who, "")...)
+		code, got := p.call("POST", alertsRPC+"GetPrefs", map[string]any{"memberId": c.member}, p.asActor(c.who, "")...)
 		if code != c.want || c.want == 200 && got["soonDays"] == 9.0 {
 			t.Errorf("%s asks for %q over RPC: %d %v, want %d", c.who, c.member, code, got, c.want)
 		}
