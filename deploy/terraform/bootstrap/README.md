@@ -47,7 +47,7 @@ repository created or renamed after 15 July 2026 has numeric ids in it (`repo:<o
 `github_owner_id` and `github_repository_id`. An older one is `repo:<owner>/<repo>` and needs neither.
 
 When the repository is renamed, change `github_repository`, set the ids and apply again: until then CI cannot assume the
-roles (docs/hosting.md).
+roles (docs/pages/hosting.html).
 
 ## Not verified
 

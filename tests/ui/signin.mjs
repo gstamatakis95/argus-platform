@@ -1,4 +1,4 @@
-// End-to-end check of signing in against a running argus-platform with the stand-in for Cognito (docs/access.md): the
+// End-to-end check of signing in against a running argus-platform with the stand-in for Cognito (docs/pages/access.html): the
 // first owner, somebody they invite, an access token that an agent works with, and signing out. What the screens can do
 // beyond that is tested in argus-core. tools/access-e2e.sh starts the server. Exits non-zero on the first failure.
 //

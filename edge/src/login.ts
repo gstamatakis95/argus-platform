@@ -3,7 +3,7 @@ import { EdgeError } from "./errors.ts"
 import { isReadMethod } from "./http.ts"
 
 /**
- * The login in front of the whole address (docs/hosting.md). Cloudflare Access asks a visitor for a one-time code
+ * The login in front of the whole address (docs/pages/hosting.html). Cloudflare Access asks a visitor for a one-time code
  * before the Worker runs and adds a signed token, `cf-access-jwt-assertion`. The edge checks that token itself, so
  * a mistake in the Access settings does not open the data.
  *

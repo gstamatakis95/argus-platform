@@ -7,14 +7,14 @@ How to change argus-platform without breaking it. [README.md](README.md) says wh
 | Path | What it holds |
 | --- | --- |
 | `cmd/argus-platform/` | The binary: core with OpenSearch, S3, the access gate and Datadog around it |
-| `internal/app/cognito/`, `cedar/` | Who signs people in, and who decides about their rights. People, teams and roles themselves are core's ([docs/access.md](docs/access.md)) |
+| `internal/app/cognito/`, `cedar/` | Who signs people in, and who decides about their rights. People, teams and roles themselves are core's ([docs/pages/access.html](docs/pages/access.html)) |
 | `internal/app/gate/` | Which requests reach core, and as whom |
 | `internal/app/opensearch/`, `objects/`, `database/` | What signs requests to OpenSearch on AWS (the index itself is core's), the adapter of the file store, and the health and row security of the database |
-| `internal/app/bedrock/` | Amazon Bedrock as a model provider of core's gateway, on with `bedrock.region` ([docs/configuration.md](docs/configuration.md#amazon-bedrock)) |
-| `internal/app/uploads/`, `work/` | Files on their way into S3 and the queue, and the workers that run its jobs ([docs/jobs.md](docs/jobs.md)) |
-| `internal/app/datadog/`, `rum/`, `metrics/` | The Datadog sink of core's telemetry port, Datadog's script in the workbench page, and the metrics only the platform has ([docs/observability.md](docs/observability.md)) |
+| `internal/app/bedrock/` | Amazon Bedrock as a model provider of core's gateway, on with `bedrock.region` ([docs/pages/configuration.html](docs/pages/configuration.html#amazon-bedrock)) |
+| `internal/app/uploads/`, `work/` | Files on their way into S3 and the queue, and the workers that run its jobs ([docs/pages/jobs.html](docs/pages/jobs.html)) |
+| `internal/app/datadog/`, `rum/`, `metrics/` | The Datadog sink of core's telemetry port, Datadog's script in the workbench page, and the metrics only the platform has ([docs/pages/observability.html](docs/pages/observability.html)) |
 | `internal/app/agents/` | What agents can do over MCP with the platform's own services |
-| `internal/app/config/` | The settings of every process: `argus.yaml` and the secrets ([docs/configuration.md](docs/configuration.md)) |
+| `internal/app/config/` | The settings of every process: `argus.yaml` and the secrets ([docs/pages/configuration.html](docs/pages/configuration.html)) |
 | `contracts/` | The JSON schema of one change event from an outside source |
 | `edge/` | The Cloudflare Worker in front of everything: sign-in, limits, routing ([edge/README.md](edge/README.md)) |
 | `deploy/charts/argus/`, `deploy/images/` | The Helm chart and the container images |
@@ -22,7 +22,7 @@ How to change argus-platform without breaking it. [README.md](README.md) says wh
 | `deploy/aws/` | The steps that bring a release to the cluster on AWS |
 | `deploy/terraform/` | Every managed service: AWS, Cloudflare, Datadog, the organization ([deploy/terraform/README.md](deploy/terraform/README.md)) |
 | `deploy/site/`, `deploy/pages/` | The public site's Worker, and the page that forwards from GitHub Pages |
-| `docs/` | Short guides with their diagrams. `docs/site.json` is their menu |
+| `docs/` | The guides, one HTML file each in `docs/pages/`, with their diagrams. `docs/site.json` is their menu |
 | `tests/` | The browser suite of signing in, and traffic for the telemetry check |
 | `tools/` | The checks, the test services, the browser suites on real services, and the diagrams (`diagrams`) |
 | `examples/temper/` | An app that acts on what Argus knows |
@@ -33,18 +33,18 @@ How to change argus-platform without breaking it. [README.md](README.md) says wh
 - **Only core's public packages** (`server`, `ports/*`, `workbench`, `docs`). Go enforces it: everything else in core is under `internal/`.
 - **Go code rules**, checked by `make check` (`golangci-lint`, argus-core's `tools/gostyle`): cyclomatic complexity at most 14, a comment at the top of every file and on every function, none inside function bodies, lines of at most 120 characters.
 - **Tenancy is enforced below the app.** Postgres tables have row-level security (`scope_wall`, FORCE), bound per transaction with `set_config('argus.tenant'|'argus.namespace')`. The app's role is never a superuser and has no `BYPASSRLS`. On the local stack the migrate Job's `db-roles` step creates that role (`local.postgres.appUser`, `argus_app`) as the admin role. Every service and `migrate` itself then connect as it, and smoke check 8 (`argus-platform check`) fails if it bypasses RLS. OpenSearch documents carry `f_tenant`/`f_namespace`, are routed by tenant, and every query filters on both.
-- **Every outside service is behind an interface** with a version in memory ([docs/overview.md](docs/overview.md)). SQL stays in `internal/app/database`, the S3 client in `internal/app/objects`, and `golangci-lint` refuses them elsewhere. The sign-in passes core's `identitytest.Run`.
+- **Every outside service is behind an interface** with a version in memory ([docs/pages/overview.html](docs/pages/overview.html)). SQL stays in `internal/app/database`, the S3 client in `internal/app/objects`, and `golangci-lint` refuses them elsewhere. The sign-in passes core's `identitytest.Run`.
 - **No LISTEN/NOTIFY and no Postgres triggers**, ever (argus-core's `tools/gostyle` refuses both).
-- **No queue service.** The queue is the Postgres jobs table (`argus_ops.jobs`, defined by argus-core's `internal/kit/jobs` migrations, change it only with a new numbered migration there) and S3 holds the bytes ([docs/jobs.md](docs/jobs.md)). Platform-only metrics go in `internal/app/metrics`, whose tests want a widget or a monitor for each.
+- **No queue service.** The queue is the Postgres jobs table (`argus_ops.jobs`, defined by argus-core's `internal/kit/jobs` migrations, change it only with a new numbered migration there) and S3 holds the bytes ([docs/pages/jobs.html](docs/pages/jobs.html)). Platform-only metrics go in `internal/app/metrics`, whose tests want a widget or a monitor for each.
 - **Datadog lives here.** Core names no vendor. It has a telemetry port with an OpenTelemetry adapter, and `server.Options.Head` for a script in the page.
 - **Integrations are on by default** (Datadog, Cloudflare, AWS). `telemetry: none` turns telemetry off.
 - **Every managed service is Terraform** under `deploy/terraform`. Where a provider lacks a resource, a Terraform-driven API call, documented next to it.
 - **Agents reach everything.** A new route of the platform gets its entry in a catalogue in `internal/app/agents`, else a test there fails. Core's own are in core.
-- **Few environment variables, one config file.** Whatever an operator decides is a field of `config.Config` (`internal/app/config`), read once from `argus.yaml` and handed down. The environment holds only secrets, the address of the database, and the standard variables of AWS and Datadog. Before you add a setting, ask whether a constant does. What changes per run is a flag. Tests refuse any other package that reads the environment, and a field that [docs/configuration.md](docs/configuration.md) does not show.
+- **Few environment variables, one config file.** Whatever an operator decides is a field of `config.Config` (`internal/app/config`), read once from `argus.yaml` and handed down. The environment holds only secrets, the address of the database, and the standard variables of AWS and Datadog. Before you add a setting, ask whether a constant does. What changes per run is a flag. Tests refuse any other package that reads the environment, and a field that [docs/pages/configuration.html](docs/pages/configuration.html) does not show.
 - **No secrets, account ids or personal e-mail addresses in the repository.** Inputs are rendered from the 1Password vault `argus` (`op inject`, `tools/tf.sh`). GitHub secrets hold only the copies CI needs.
 - **The cloud is changed only from GitHub Actions**, and only on a person's instruction. While Actions is not available, the owner may allow a deploy from their own machine with `deploy/aws/from-machine.sh`, which runs the same steps on the same state. There is one deployed environment, `dev`.
 - **Diagrams are Go code** in `tools/diagrams`, drawn with argus-core's `tools/draw`. Each is drawn twice, wide and for a phone, and a page shows both with a `<picture>`. `make diagrams` redraws them, and `make check` fails when a picture is out of date, a text does not fit or a link is dead. Look at a new diagram before you commit it.
-- **Docs are short guides in plain words**, one per subject, in `docs/`. Each has a line in `docs/site.json`, the menu of the public site (`make site`). No em dashes and no semicolons in prose or comments (`make diagrams` checks). Long design notes go to `docs/archive/`.
+- **Docs are short guides in plain words**, one per subject, each an HTML file in `docs/pages/` ([how to write one](https://github.com/gstamatakis95/argus-core/blob/main/site/README.md#change-a-guide)). Each has a line in `docs/site.json`, the menu of the public site (`make site`). No em dashes and no semicolons in prose or comments (`make diagrams` checks). Long design notes go to `docs/archive/`.
 - Actions are pinned to commit SHAs (`tools/check-action-pins.sh`). The repository uses SHA-1 objects (recreated from the SHA-256 gstamatakis95/argus on 21 December 2026) so that Datadog Code Security can read it.
 
 ## Checks

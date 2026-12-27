@@ -1,6 +1,6 @@
 # org
 
-The AWS Organization: applied by the owner, from a machine, in the **management account** (docs/hosting.md). Nothing
+The AWS Organization: applied by the owner, from a machine, in the **management account** (docs/pages/hosting.html). Nothing
 of Argus runs there. Everything inside the member account `argus-dev` is the bootstrap stack's and CI's.
 
 <picture><source media="(max-width: 1199px)" srcset="../../../docs/diagrams/organization-phone.svg">

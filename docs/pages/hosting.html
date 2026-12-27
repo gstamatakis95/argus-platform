@@ -1,0 +1,95 @@
+<h1>Hosting</h1>
+<p>Cloudflare is the front door, AWS holds the data and runs the program, and Datadog watches both. All of it is Terraform in <a href="../../deploy/terraform/README.md">deploy/terraform</a>, so a fork can build the same in its own accounts.</p>
+<p>There is one environment, <code>dev</code>.</p>
+
+<h2 id="the-stacks">The stacks</h2>
+<picture><source media="(max-width: 1199px)" srcset="../diagrams/stacks-phone.svg">
+<img src="../diagrams/stacks.svg" alt="The Terraform stacks, in the order they are applied"></picture>
+<p>The <a href="../../deploy/terraform/README.md">step by step list</a> says what to do once by hand.</p>
+
+<h2 id="a-deploy">A deploy</h2>
+<picture><source media="(max-width: 1199px)" srcset="../diagrams/deployment-phone.svg">
+<img src="../diagrams/deployment.svg" alt="One deploy: what happens after a person starts it"></picture>
+<p>The workflow <a href="../../.github/workflows/deploy.yml"><code>deploy</code></a> puts one commit of <code>main</code> online. Start it from the Actions page and approve it once. The steps are in <a href="../../deploy/aws/deploy.sh">deploy/aws</a>, and running it again is safe.</p>
+<p>Our machine is not reachable from outside, so the workflow hands it the install script through AWS Systems Manager. The machine then fetches the programs from our private registry and the secrets from AWS Secrets Manager. The secrets never pass through the workflow's log.</p>
+<p>When GitHub Actions is not available, the owner can run the same steps from their own machine with <a href="../../deploy/aws/from-machine.sh">from-machine.sh</a>. It deploys only a clean copy of the latest <code>main</code>, uses the same Terraform state, and reads its credentials from 1Password. Do not run it while a workflow is running. It needs Node.js 22.19 or later (22.23.4 for the docs site), and someone at the machine: 1Password asks for approval and waits one minute.</p>
+<pre><code class="language-sh">aws sso login --profile argus-dev
+export AWS_PROFILE=argus-dev
+deploy/aws/from-machine.sh plan aws          # read the list, then apply exactly that
+deploy/aws/from-machine.sh apply aws
+deploy/aws/from-machine.sh plan cloudflare
+deploy/aws/from-machine.sh apply cloudflare
+deploy/aws/from-machine.sh deploy
+</code></pre>
+
+<h2 id="who-can-open-it">Who can open it</h2>
+<picture><source media="(max-width: 1199px)" srcset="../diagrams/front-door-phone.svg">
+<img src="../diagrams/front-door.svg" alt="Who gets in, and how often that is checked"></picture>
+<ul>
+<li>Members of our Cloudflare account sign in with that account. Other people can be invited with <code>access_emails</code>, and get a one-time code by mail.</li>
+<li>A machine sends the service token that Terraform makes. It may read. To write facts it also needs the edge's API token, or a sign-in of the app.</li>
+<li>A person who is signed in may also change things, but only from our own pages, so another website cannot do it for them.</li>
+<li>Without the login set up, the edge refuses everything. It never falls back to open.</li>
+</ul>
+<p>The health check at <code>/healthz</code> stays open. It says that the edge is up and nothing else.</p>
+
+<h2 id="who-can-change-what">Who can change what</h2>
+<picture><source media="(max-width: 1199px)" srcset="../diagrams/credentials-phone.svg">
+<img src="../diagrams/credentials.svg" alt="Who can change what, and how they prove who they are"></picture>
+<picture><source media="(max-width: 1199px)" srcset="../diagrams/secrets-phone.svg">
+<img src="../diagrams/secrets.svg" alt="The original of every secret is in 1Password. Copies are in GitHub secrets, AWS Secrets Manager, Worker secrets and a local file, each read by one kind of program"></picture>
+<table>
+<thead><tr><th>Kind of secret</th><th>Where it lives</th></tr></thead>
+<tbody>
+<tr><td>Everything, as the original</td><td>1Password, vault <code>argus</code></td></tr>
+<tr><td>What CI needs</td><td>GitHub secrets, as copies</td></tr>
+<tr><td>What the running service needs</td><td>AWS Secrets Manager and Worker secrets</td></tr>
+<tr><td>Access to AWS</td><td>Nowhere. Short-lived tokens are made when needed</td></tr>
+</tbody>
+</table>
+<p>Nothing secret, no account number and no personal address is ever committed. Files that hold them are ignored by git and have an example next to them.</p>
+
+<h2 id="the-aws-accounts">The AWS accounts</h2>
+<picture><source media="(max-width: 1199px)" srcset="../diagrams/organization-phone.svg">
+<img src="../diagrams/organization.svg" alt="The AWS organisation: one account to manage, one to run in"></picture>
+<p>The management account runs nothing, so a mistake in the running system cannot reach billing or sign-in.</p>
+
+<h2 id="the-network">The network</h2>
+<picture><source media="(max-width: 1199px)" srcset="../diagrams/network-phone.svg">
+<img src="../diagrams/network.svg" alt="Everyone reaches Cloudflare, Cloudflare reaches our machine through a tunnel, and only our machine reaches the data"></picture>
+<ul>
+<li>The database and the search service have no public address. Only our machine can reach them.</li>
+<li>Our machine accepts no connections from outside. It opens a tunnel to Cloudflare, and requests arrive through that.</li>
+<li>The edge signs each request it passes on, and the program refuses any other.</li>
+</ul>
+
+<h2 id="the-public-site">The public site</h2>
+<p>The guides of this repository and of argus-core are also a <a href="https://github.com/gstamatakis95/argus-core/blob/main/site/README.md">website</a> with search, interactive examples and a demo that runs in the reader's browser. It is files only and never touches the service or its data.</p>
+<table>
+<thead><tr><th>Command</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>make site</code></td><td>Builds the whole site from this checkout and the argus-core pinned in <code>go.mod</code></td></tr>
+<tr><td><code>make site-serve</code></td><td>Shows it on <code>http://localhost:4321</code></td></tr>
+<tr><td><code>deploy/aws/from-machine.sh deploy site</code></td><td>Publishes it as the Worker <code>argus-docs</code>, at an address of its own that <strong>anyone can open</strong></td></tr>
+</tbody>
+</table>
+<p>A full deploy leaves the site alone. In the workflow <code>deploy</code>, tick "Publish the public site" to include it. The menu of our guides is <a href="../site.json">site.json</a>, so a new guide needs a line there.</p>
+
+<h2 id="the-github-pages-address">The GitHub Pages address</h2>
+<p><code>https://&lt;owner&gt;.github.io/&lt;repository&gt;/</code> is one static page that forwards to the edge, and links to a page of the app keep their path. The workflow <a href="../../.github/workflows/pages.yml"><code>pages</code></a> publishes it as the last step of a deploy, and only after the edge has answered. The page itself is in <a href="../../deploy/pages/redirect.html">deploy/pages</a>.</p>
+
+<h2 id="what-it-costs">What it costs</h2>
+<table>
+<thead><tr><th>Part</th><th style="text-align:right">A month</th></tr></thead>
+<tbody>
+<tr><td>OpenSearch</td><td style="text-align:right">$64</td></tr>
+<tr><td>Private links to AWS services</td><td style="text-align:right">$35</td></tr>
+<tr><td>The machine that runs the program, with its address</td><td style="text-align:right">$35</td></tr>
+<tr><td>Postgres</td><td style="text-align:right">$30</td></tr>
+<tr><td>Logs, files, images and secrets</td><td style="text-align:right">about $5</td></tr>
+<tr><td>Cloudflare</td><td style="text-align:right">$6</td></tr>
+<tr><td><strong>Total</strong></td><td style="text-align:right"><strong>about $175</strong></td></tr>
+</tbody>
+</table>
+<p>These are list prices from 22 December 2026, before tax, without the models and Datadog. Set <code>budget_amount_usd</code> in the <code>bootstrap</code> stack to the amount you want to be warned at. It is $200 unless you change it.</p>
+<p>About $65 of this can be saved. <code>opensearch_instance_type = "t3.small.search"</code> has half the memory and costs half. <code>enable_interface_endpoints = false</code> drops the private links, and our machine then reaches the same services over its own connection.</p>

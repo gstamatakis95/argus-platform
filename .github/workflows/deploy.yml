@@ -1,4 +1,4 @@
-# Puts Argus on AWS and Cloudflare (docs/hosting.md). Only a person starts it, from the Actions page or the API, and it
+# Puts Argus on AWS and Cloudflare (docs/pages/hosting.html). Only a person starts it, from the Actions page or the API, and it
 # waits for the approval of the environment dev before it gets any credential. No push, merge or schedule runs it.
 #
 # It needs the stacks aws and cloudflare applied (.github/workflows/terraform.yml), and creates nothing they own. The

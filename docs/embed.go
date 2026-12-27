@@ -6,5 +6,5 @@ import "embed"
 
 // Files holds the guides, their menu (site.json) and the diagrams.
 //
-//go:embed *.md site.json diagrams/*.svg
+//go:embed pages/*.html site.json diagrams/*.svg
 var Files embed.FS

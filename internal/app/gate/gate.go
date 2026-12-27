@@ -1,5 +1,5 @@
 // Package gate decides which requests reach core at all, and which of them act for whoever runs Argus. Who a person or
-// an agent is and what they may do is core's (docs/access.md).
+// an agent is and what they may do is core's (docs/pages/access.html).
 //
 // A request needs the edge Worker's shared secret, the API token or a sign-in of its own, which core checks. Health
 // checks need nothing. The holder of the API token runs Argus. While nothing signs people in, so does everybody

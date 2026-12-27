@@ -1,0 +1,52 @@
+<h1>Uploads and jobs</h1>
+<p>Work that takes time, such as reading a file, is a <strong>job</strong>: one row in a Postgres table. There is no separate queue to run or pay for.</p>
+
+<h2 id="from-a-file-to-facts">From a file to facts</h2>
+<picture><source media="(max-width: 1199px)" srcset="../diagrams/upload-phone.svg">
+<img src="../diagrams/upload.svg" alt="An upload goes straight to S3, and a job in Postgres does the rest"></picture>
+<ol>
+<li>The browser asks to send a file. The API checks its type and size, writes a job that is <code>waiting</code>, and returns an address that accepts this one file for 15 minutes.</li>
+<li>The browser sends the file to S3.</li>
+<li>The browser says it is done. The API checks that the file is there and is the one that was announced. The job becomes <code>ready</code>.</li>
+<li>A worker takes the job, reads the file and extracts the facts. It notices the job within about a second.</li>
+<li>When the job is done, the worker deletes the file from S3. Its text is in the knowledge base by then, and deleting the source there leaves nothing behind. S3 deletes any other upload after 30 days.</li>
+</ol>
+<p>An idle worker asks the table once a second whether anything is due. That is one indexed read, and it takes no lock.</p>
+<p>The workbench does not use this path yet. It still sends files through the API, which stores them in the same place and writes the same kind of job.</p>
+<p>Cloning a namespace is a job as well, one for each clone, and so is loading a sample. So is every run of a rule on graph changes. So is keeping a <a href="https://github.com/gstamatakis95/argus-core/blob/main/docs/pages/live-documents.html">live document</a> current. A rule that waits is a job with a later start, so it costs nothing until then.</p>
+
+<h2 id="whose-turn-it-is">Whose turn it is</h2>
+<picture><source media="(max-width: 1199px)" srcset="../diagrams/fair-queue-phone.svg">
+<img src="../diagrams/fair-queue.svg" alt="Each workspace gets its turn"></picture>
+<p>A worker takes at most one job from each workspace at a time, so a thousand files from one team never hold up a single file from another. At most 2 jobs of a workspace run at once.</p>
+
+<h2 id="when-something-goes-wrong">When something goes wrong</h2>
+<table>
+<thead><tr><th>What happens</th><th>What Argus does</th></tr></thead>
+<tbody>
+<tr><td>The job fails</td><td>Tries again after 15 seconds, then 30, then 60, and so on up to an hour</td></tr>
+<tr><td>It fails 5 times, or the file cannot be read at all</td><td>Parks it as <code>dead</code>, for a person to look at</td></tr>
+<tr><td>The worker crashes</td><td>Gives the job to another worker within about 6 minutes</td></tr>
+<tr><td>The worker is told to stop</td><td>Takes no new job and lets running ones end. Kubernetes ends it after 30 seconds, and then it is as if it had crashed</td></tr>
+<tr><td><code>serve</code> is told to stop</td><td>Gives open requests up to 8 seconds, then its own jobs up to 15 seconds. It has jobs only when there is no bucket</td></tr>
+<tr><td>The jobs of <code>serve</code> cannot run any more</td><td>Stops the whole process, so that it is started again</td></tr>
+<tr><td>The file never arrives</td><td>Parks the job about an hour after the address stops working</td></tr>
+<tr><td>A job runs twice</td><td>Nothing is doubled, because writes are keyed by document and version</td></tr>
+</tbody>
+</table>
+<pre><code class="language-sh">argus-platform jobs stats                  # how many, in which state
+argus-platform jobs requeue --kind upload  # give the parked ones another try
+</code></pre>
+
+<h2 id="where-it-is">Where it is</h2>
+<table>
+<thead><tr><th>Where</th><th>What</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/gstamatakis95/argus-core/tree/main/internal/kit/jobs">core's <code>internal/kit/jobs</code></a></td><td>The table <code>argus_ops.jobs</code> and the rules for taking a job, in SQL</td></tr>
+<tr><td><code>internal/app/work</code></td><td>What the worker does for each kind of job</td></tr>
+<tr><td><code>internal/app/uploads</code></td><td>The upload API</td></tr>
+<tr><td><code>internal/app/agents</code></td><td>What agents can do over MCP besides everything in core</td></tr>
+<tr><td><code>edge/src/jobs.ts</code></td><td>How the live Wikipedia tap adds a job</td></tr>
+</tbody>
+</table>
+<p>The limits are listed in <a href="configuration.html">configuration.md</a>.</p>

@@ -1,6 +1,6 @@
 # edge: the Argus edge Worker
 
-One Cloudflare Worker (TypeScript, wrangler 4) with three jobs. Where it sits in the whole service is in the [overview](../docs/overview.md).
+One Cloudflare Worker (TypeScript, wrangler 4) with three jobs. Where it sits in the whole service is in the [overview](../docs/pages/overview.html).
 
 1. **Gateway.** Serves the workbench UI from Workers static assets (after the login, `run_worker_first`) and proxies everything else to the origin,
    checking the Cloudflare Access login of every request (`src/login.ts`),
@@ -10,7 +10,7 @@ One Cloudflare Worker (TypeScript, wrangler 4) with three jobs. Where it sits in
    and Wikidata items, archives accepted events to R2 and hands them to a per-page debouncer.
 3. **Per-page debounce.** One Durable Object per page coalesces a burst of edits into one `SourceEvent`, files it
    as a job on the origin (`POST /internal/jobs`, `src/jobs.ts`), and drops bursts that undo themselves. There is
-   no queue service: the origin's Postgres jobs table is the queue ([docs/jobs.md](../docs/jobs.md)).
+   no queue service: the origin's Postgres jobs table is the queue ([docs/pages/jobs.html](../docs/pages/jobs.html)).
 
 Code borrowed from argus (`apps/gateway/src/{auth,limits,log,trace,http,errors}.ts`) and the behaviour of
 `crates/argus-wiki` (SSE parser, offset-array `Last-Event-ID`, canaries, backoff) were ported and cut down. Nothing
@@ -56,7 +56,7 @@ answers 503. The column *Auth* says what is needed on top of that.
 | other | anything else | proxied | a signed-in person on our own pages (`Origin` is the edge itself), a sign-in of the app, or the API token |
 
 *Sign-in of the app* = an access token (`argus_…`) or an ID token as `Authorization: Bearer`, or the session cookie on our
-own pages. The edge only sees that it is there. The app checks it, and [what the person may do](../docs/access.md).
+own pages. The edge only sees that it is there. The app checks it, and [what the person may do](../docs/pages/access.html).
 
 *API token* = `Authorization: Bearer <EDGE_API_TOKEN>`, off in env `local` while the secret is unset, 503 elsewhere
 while it is unset. *Shared secret* = `x-argus-edge-auth: <ORIGIN_SHARED_SECRET>` or
@@ -112,6 +112,6 @@ Secrets: `EDGE_API_TOKEN`, `ORIGIN_SHARED_SECRET`, `WIKI_CONTACT`, `DD_API_KEY`.
 `TAP`, `PAGE`, `RAW` (R2), `RL` (rate limiting), and optionally
 `ORIGIN` (a Workers VPC service to the Tunnel, then `ORIGIN_URL` only supplies the path base and Host). env `dev` is `argus-edge-dev` on workers.dev.
 
-The workflow `deploy` publishes it ([a deploy](../docs/hosting.md#a-deploy)). No account id is committed:
+The workflow `deploy` publishes it ([a deploy](../docs/pages/hosting.html#a-deploy)). No account id is committed:
 `scripts/deploy-config.mjs` writes the git-ignored `wrangler.deploy.json` with the ids from Terraform. Nothing else here
 deploys, `pnpm build` is `wrangler deploy --dry-run`.

@@ -1,4 +1,4 @@
-# Uploads go straight from the browser to S3 (docs/jobs.md). The API signs a presigned POST that pins the
+# Uploads go straight from the browser to S3 (docs/pages/jobs.html). The API signs a presigned POST that pins the
 # key (tenants/<tenant>/<namespace>/uploads/<job id>/<file>), the content type and the size range. The app's role
 # needs Put/Get/Delete under tenants/ only. A worker deletes a file once it has read it, and the bucket deletes what is
 # left after 30 days: files nobody finished sending, and those of jobs that were given up. There is no versioning and no

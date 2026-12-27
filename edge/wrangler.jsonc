@@ -5,7 +5,7 @@
  *   local  `wrangler dev --env local --local`: no Cloudflare account. The origin is argus-platform on
  *          127.0.0.1:8000, the stream is the mock (`pnpm mock-stream`, 127.0.0.1:8099). The tap files each
  *          debounced change as a job on the origin (POST /internal/jobs): the queue is the origin's Postgres
- *          jobs table, there is no queue service (docs/jobs.md). Also what the test suite loads.
+ *          jobs table, there is no queue service (docs/pages/jobs.html). Also what the test suite loads.
  *   dev    the cloud demo on workers.dev (`argus-edge-dev`). No account id is committed: Wrangler reads
  *          CLOUDFLARE_ACCOUNT_ID from the environment.
  *
@@ -37,7 +37,7 @@
 	},
 
 	// SQLite-backed Durable Objects. v2 deletes QueueBuffer, the local stand-in for Cloudflare Queues: the queue is
-	// the origin's Postgres jobs table now (docs/jobs.md). The history stays the same in every environment.
+	// the origin's Postgres jobs table now (docs/pages/jobs.html). The history stays the same in every environment.
 	"migrations": [
 		{ "tag": "v1", "new_sqlite_classes": ["WikiTap", "PageDebouncer", "QueueBuffer"] },
 		{ "tag": "v2", "deleted_classes": ["QueueBuffer"] }

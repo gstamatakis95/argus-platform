@@ -1,6 +1,6 @@
 # aws
 
-The AWS side of Argus ([hosting](../../../docs/hosting.md)): managed data, one k3s node for the app.
+The AWS side of Argus ([hosting](../../../docs/pages/hosting.html)): managed data, one k3s node for the app.
 
 ## What it creates
 
@@ -16,7 +16,7 @@ The AWS side of Argus ([hosting](../../../docs/hosting.md)): managed data, one k
 | Node role | SSM core, pull from those three repositories, read the named Secrets Manager entries and the RDS master secret, Bedrock `InvokeModel` on `bedrock_model_ids` only, OpenSearch HTTP on this domain, pass the snapshot role |
 | Secrets Manager | `argus/<env>/{cloudflare-tunnel-token, origin-shared-secret, database-app-password, database-datadog-password, datadog-api-key, secrets-key, wikimedia-oauth-token, wikimedia-contact}`, created **empty**. The deploy fills the first six |
 | Sign-in | Cognito user pool `argus-<env>` (tier Lite: 10,000 monthly active users free), Google as the only identity provider, no passwords and no self-service sign-up, public web client (authorization code with PKCE, `openid email profile`, ID token 1 h, refresh 30 days), hosted domain `<cognito_domain_prefix>-<env>.auth.<region>.amazoncognito.com`, deletion protection |
-| Authorization | Verified Permissions policy store (STRICT validation, deletion protection) with the Cedar schema `access/schema.cedarschema.json`, generated from core's list of rights. **No policies in Terraform**: the service writes one static policy per grant at runtime (docs/access.md). The node role may decide and manage policies on that store only |
+| Authorization | Verified Permissions policy store (STRICT validation, deletion protection) with the Cedar schema `access/schema.cedarschema.json`, generated from core's list of rights. **No policies in Terraform**: the service writes one static policy per grant at runtime (docs/pages/access.html). The node role may decide and manage policies on that store only |
 | Guard rails | CloudTrail (all regions, log file validation) into its own bucket, IAM Access Analyzer (account). Defaults of the account: encrypted volumes, no public buckets, snapshots or images, no serial console, instance metadata only with a token. The unused default VPC is closed |
 
 Every role here carries the bootstrap boundary `argus-boundary` (`permissions_boundary_name`), without which

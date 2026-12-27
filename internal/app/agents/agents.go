@@ -1,6 +1,6 @@
 // Package agents says what agents can do over MCP with the platform's own routes, besides everything in core: files too
-// large for a tool call. How operations work is in core's docs/agents.md. This package has no rules of its own, the
-// routes ask core.
+// large for a tool call. How operations work is in core's docs/pages/agents.html. This package has no rules of its own,
+// the routes ask core.
 package agents
 
 import (

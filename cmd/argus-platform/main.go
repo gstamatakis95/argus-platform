@@ -14,7 +14,7 @@
 //	argus-platform check                  tries what this process depends on and says what it found
 //	argus-platform version
 //
-// Every command but version reads argus.yaml (docs/configuration.md). The flag --config names another file, and
+// Every command but version reads argus.yaml (docs/pages/configuration.html). The flag --config names another file, and
 // --set path=value changes one value of it.
 package main
 

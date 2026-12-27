@@ -1,4 +1,4 @@
-# One Synthetics test that calls the public address every 5 minutes from two EU places (docs/observability.md). Off
+# One Synthetics test that calls the public address every 5 minutes from two EU places (docs/pages/observability.html). Off
 # unless synthetics_health_url is set. It asks for /healthz, the one path that stays open (../cloudflare/access.tf), so
 # Datadog needs no sign-in token. The edge answers it alone, and asks the programs behind it itself (monitor origin-down).
 

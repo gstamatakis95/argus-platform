@@ -111,7 +111,7 @@ make access-e2e                                                                 
 
 With no issuer configured in `local` or `test`, the service mounts the stub issuer at `/stub-idp` (the same `/oauth2/authorize`, `/oauth2/token` and `/logout` paths as Cognito's managed login, a key made at start, redirects only to the service's own `/access/`). It refuses to start the stub anywhere else. In the kind stack the access service runs as its own Deployment behind the edge (`/access/*`, `/argus.access.v1.AccessService/*`, and `/stub-idp/*` in env local), and the app's gate points at it. `make up` then `ACCESS_URL=http://localhost:8787 make access-e2e` runs the whole browser flow through the edge (checked on kind on 21 December 2026).
 
-In the cloud: the aws stack's `access_env` output gives `ARGUS_ACCESS_ENGINE=verified-permissions`, the policy store id, the issuer, the client id and the three Cognito URLs. The one manual step is the Google OAuth client (Google Cloud console, redirect URI `https://<prefix>-<env>.auth.eu-central-1.amazoncognito.com/oauth2/idpresponse`), stored in 1Password as `google/oauth-argus` ([deploy/terraform/aws/README.md](README.md)). Every setting is in [configuration.md](../configuration.md).
+In the cloud: the aws stack's `access_env` output gives `ARGUS_ACCESS_ENGINE=verified-permissions`, the policy store id, the issuer, the client id and the three Cognito URLs. The one manual step is the Google OAuth client (Google Cloud console, redirect URI `https://<prefix>-<env>.auth.eu-central-1.amazoncognito.com/oauth2/idpresponse`), stored in 1Password as `google/oauth-argus` ([deploy/terraform/aws/README.md](README.md)). Every setting is in [configuration.md](../pages/configuration.html).
 
 ## 9. Checks
 

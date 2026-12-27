@@ -3,14 +3,14 @@
     {
       "label": "Run it for many teams",
       "pages": [
-        {"file": "overview.md", "label": "The hosted service"},
-        {"file": "access.md", "label": "Sign-in and rights in the service"},
-        {"file": "hosting.md", "label": "Hosting and cost"},
-        {"file": "jobs.md"},
-        {"file": "observability.md"},
-        {"file": "model-gateway.md"},
-        {"file": "configuration.md", "label": "Platform configuration"},
-        {"file": "datadog-on-pull-requests.md", "label": "Datadog on platform pull requests"}
+        {"file": "overview.html", "label": "The hosted service"},
+        {"file": "access.html", "label": "Sign-in and rights in the service"},
+        {"file": "hosting.html", "label": "Hosting and cost"},
+        {"file": "jobs.html"},
+        {"file": "observability.html"},
+        {"file": "model-gateway.html"},
+        {"file": "configuration.html", "label": "Platform configuration"},
+        {"file": "datadog-on-pull-requests.html", "label": "Datadog on platform pull requests"}
       ]
     }
   ]

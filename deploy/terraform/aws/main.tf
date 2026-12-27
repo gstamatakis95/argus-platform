@@ -1,4 +1,4 @@
-# The AWS side of Argus (docs/hosting.md): one VPC with the k3s node, RDS for PostgreSQL,
+# The AWS side of Argus (docs/pages/hosting.html): one VPC with the k3s node, RDS for PostgreSQL,
 # OpenSearch Service, the OpenSearch snapshot bucket, empty Secrets Manager entries, CloudTrail and IAM Access
 # Analyzer. Applied only from the GitHub environment `dev` (tools/tf.sh refuses elsewhere).
 #
@@ -7,8 +7,8 @@
 #   database.tf    RDS for PostgreSQL 17 with the Datadog DBM parameter group
 #   search.tf      OpenSearch Service domain, its snapshot bucket and snapshot role
 #   node.tf        the k3s node (EC2 t4g.medium), its instance role and user data
-#   cognito.tf     the sign-in user pool, Google only (docs/access.md)
-#   verified_permissions.tf  the access policy store and its Cedar schema (docs/access.md)
+#   cognito.tf     the sign-in user pool, Google only (docs/pages/access.html)
+#   verified_permissions.tf  the access policy store and its Cedar schema (docs/pages/access.html)
 #   registry.tf    the private image registry (ECR) for the app image and the Helm chart
 #   secrets.tf     Secrets Manager entries, created empty: the deploy workflow and the owner put the values
 #   audit.tf       CloudTrail, IAM Access Analyzer, safe defaults for the account

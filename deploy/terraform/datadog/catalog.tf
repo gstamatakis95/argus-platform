@@ -106,7 +106,7 @@ locals {
       depends_on  = ["service:${local.services.edge}"]
       paths       = ["tools/workbench/**"]
       core_paths  = ["workbench/**"]
-      docs        = "docs/observability.md"
+      docs        = "docs/pages/observability.html"
     }
     (local.services.edge) = {
       display     = "Argus edge"
@@ -135,7 +135,7 @@ locals {
         ],
         local.catalog_app_shared,
       )
-      docs = "docs/hosting.md"
+      docs = "docs/pages/hosting.html"
     }
     (local.services.worker) = {
       display     = "Argus worker"
@@ -148,7 +148,7 @@ locals {
       paths = concat(
         ["internal/app/work/**", "internal/app/objects/**", "internal/app/opensearch/**"], local.catalog_app_shared,
       )
-      docs = "docs/hosting.md"
+      docs = "docs/pages/hosting.html"
     }
     (local.services.relay) = {
       display     = "Argus relay"
@@ -159,7 +159,7 @@ locals {
       depends_on  = [local.catalog_store_refs.postgres, local.catalog_store_refs.search]
       core_paths  = local.catalog_core_shared
       paths       = concat(["internal/app/opensearch/**"], local.catalog_app_shared)
-      docs        = "docs/hosting.md"
+      docs        = "docs/pages/hosting.html"
     }
     "${var.service_prefix}-migrate" = {
       display     = "Argus migrate"
@@ -170,7 +170,7 @@ locals {
       depends_on  = [local.catalog_store_refs.postgres, local.catalog_store_refs.search]
       core_paths  = local.catalog_core_shared
       paths       = concat(["internal/app/opensearch/**"], local.catalog_app_shared)
-      docs        = "docs/hosting.md"
+      docs        = "docs/pages/hosting.html"
     }
   }
 }
@@ -195,13 +195,13 @@ resource "datadog_software_catalog" "system" {
             name     = "Design overview"
             type     = "doc"
             provider = "GitHub"
-            url      = "${local.catalog_docs_url}/docs/overview.md"
+            url      = "${local.catalog_docs_url}/docs/pages/overview.html"
           },
           {
             name     = "Core and platform"
             type     = "doc"
             provider = "GitHub"
-            url      = "${local.catalog_docs_url}/docs/hosting.md"
+            url      = "${local.catalog_docs_url}/docs/pages/hosting.html"
           },
         ],
         local.catalog_dashboard_links,
@@ -279,7 +279,7 @@ resource "datadog_software_catalog" "datastore" {
       tags        = ["team:argus"]
       links = concat(
         [
-          { name = "Docs", type = "doc", provider = "GitHub", url = "${local.catalog_docs_url}/docs/hosting.md" },
+          { name = "Docs", type = "doc", provider = "GitHub", url = "${local.catalog_docs_url}/docs/pages/hosting.html" },
           { name = each.value.link.name, type = "other", url = each.value.link.url },
         ],
         local.catalog_dashboard_links,

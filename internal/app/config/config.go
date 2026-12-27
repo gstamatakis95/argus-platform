@@ -1,7 +1,7 @@
 // Package config is what an operator decides about the platform's processes, read once at the start. Most of it comes
 // from argus.yaml, which holds core's settings (server.Config) and the platform's own side by side. The environment
-// holds only secrets and the address of the database. docs/configuration.md lists both, which a test checks. Datadog's
-// and the AWS SDK's own variables are read by their packages.
+// holds only secrets and the address of the database. docs/pages/configuration.html lists both, which a test checks.
+// Datadog's and the AWS SDK's own variables are read by their packages.
 package config
 
 import (

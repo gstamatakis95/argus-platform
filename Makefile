@@ -1,6 +1,6 @@
 # Argus: one entry point for the local stack and the checks. `make help` lists the targets.
 #
-# The local stack (docs/overview.md) runs on kind with no cloud account: Postgres, OpenSearch,
+# The local stack (docs/pages/overview.html) runs on kind with no cloud account: Postgres, OpenSearch,
 # SeaweedFS, the platform app, relay, worker, the migrate Job and the edge Worker under workerd, at
 # http://localhost:8787. Scripts and pinned tool versions: deploy/local/ (versions.env).
 

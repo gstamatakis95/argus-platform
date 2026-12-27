@@ -1,0 +1,81 @@
+<h1>One gateway for model calls</h1>
+<p>The calls that the platform pays for can go through <a href="https://docs.datadoghq.com/ai_gateway/">Datadog AI Gateway</a>. It holds the keys of Anthropic and OpenRouter, counts what is spent, and slows down a loop that runs away. It is <strong>off</strong> until its keys are in Datadog.</p>
+<picture><source media="(max-width: 1199px)" srcset="../diagrams/model-gateway-phone.svg">
+<img src="../diagrams/model-gateway.svg" alt="The platform's own calls pass argus's limits and then the gateway's. A customer's key goes straight to its provider"></picture>
+<p>Only the platform's own calls take this road. argus-core and its benchmarks talk to the provider directly, and so will a customer's own key once customers can bring one.</p>
+
+<h2 id="two-sets-of-limits">Two sets of limits</h2>
+<table>
+<thead><tr><th></th><th>In argus</th><th>In the gateway</th></tr></thead>
+<tbody>
+<tr><td>Counts</td><td>one run</td><td>everything the platform spends</td></tr>
+<tr><td>Acts</td><td>before the call, so a run never passes its cap</td><td>after the answer, so it can go over a little</td></tr>
+<tr><td>If it breaks</td><td>the call is refused</td><td>the call goes through</td></tr>
+<tr><td>Good for</td><td>the exact limit</td><td>a second net, and one place to look</td></tr>
+</tbody>
+</table>
+<p>So the gateway never replaces the budget in <a href="configuration.html"><code>argus.yaml</code></a>. A spending cap set at the provider itself is the last net.</p>
+<table>
+<thead><tr><th>Limit</th><th>Standard</th><th>Name in Terraform</th></tr></thead>
+<tbody>
+<tr><td>Spend in a month</td><td>$50, a warning at 80%</td><td><code>ai_gateway_monthly_budget_usd</code></td></tr>
+<tr><td>Calls in a minute</td><td>300</td><td><code>ai_gateway_requests_per_minute</code></td></tr>
+<tr><td>Tokens sent in a minute</td><td>2 million</td><td><code>ai_gateway_input_tokens_per_minute</code></td></tr>
+<tr><td>What happens above them</td><td>calls are refused</td><td><code>ai_gateway_enforce</code>. With <code>false</code> there is only an alert</td></tr>
+</tbody>
+</table>
+<p>With another provider or new models, start with alerts and refuse calls once the spend in Datadog matches the bill.</p>
+<p>When the gateway refuses a call, argus does this:</p>
+<table>
+<thead><tr><th>Answer</th><th>Meaning</th><th>argus</th></tr></thead>
+<tbody>
+<tr><td>402</td><td>the month's budget is used up</td><td>stops, and does not try another provider</td></tr>
+<tr><td>429</td><td>too many calls in a minute</td><td>waits as long as the answer says, then tries again</td></tr>
+<tr><td>5xx</td><td>the gateway or the provider is down</td><td>tries four times, then asks the other provider</td></tr>
+</tbody>
+</table>
+
+<h2 id="turn-it-on">Turn it on</h2>
+<ol>
+<li>
+<p>In Datadog, open <a href="https://app.datadoghq.eu/llm/gateway/providers">AI Gateway, Providers</a> and add two providers. Paste each key there and nowhere else. This is by hand because Datadog has no API that takes these two keys. Use a key made for the platform, with a cap of its own.</p>
+<table>
+<thead><tr><th>Provider</th><th>Slug, which can never change</th><th>Address</th></tr></thead>
+<tbody>
+<tr><td>Anthropic</td><td><code>argus-anthropic</code></td><td></td></tr>
+<tr><td>Custom</td><td><code>argus-openrouter</code></td><td><code>https://openrouter.ai/api/v1</code></td></tr>
+</tbody>
+</table>
+</li>
+<li>
+<p>Put the ids of both into the 1Password item <code>datadog/ai-gateway</code>, field <code>accounts</code>. On GitHub it is <code>ai_gateway_accounts</code> in <code>TFVARS_DATADOG</code>. One provider alone works too.</p>
+<pre><code class="language-json">{"anthropic": {"integration_account_id": "&lt;id&gt;", "provider_id": "&lt;id&gt;"},
+ "openrouter": {"integration_account_id": "&lt;id&gt;", "provider_id": "&lt;id&gt;"}}
+</code></pre>
+</li>
+<li>
+<p>Give the Terraform app key the scopes <code>ai_gateway_config_read</code>, <code>ai_gateway_config_write</code>, <code>user_access_read</code>, <code>user_access_manage</code> and <code>service_account_write</code>.</p>
+</li>
+<li>
+<p>Apply <code>aws</code>, which makes the empty entry for the token, then <code>datadog</code>. Then <a href="hosting.html#a-deploy">deploy</a>.</p>
+</li>
+</ol>
+<p>Terraform takes over the two providers and makes a service account whose token can call models and nothing else. The deploy copies that token to Secrets Manager and adds the gateway to <code>argus.yaml</code>.</p>
+<p><strong>From then on the service has a model</strong>, so Ask and other steps that worked by rules start to make paid calls. <code>settings: {llm: {off: true}}</code> stops that.</p>
+
+<h2 id="go-back-to-direct-calls">Go back to direct calls</h2>
+<p>The gateway is only an address in <code>argus.yaml</code>. Leave it out and set <code>ANTHROPIC_API_KEY</code>, or name OpenRouter itself:</p>
+<pre><code class="language-yaml">models:
+  providers:
+    - {kind: openai, name: openrouter, url: https://openrouter.ai/api/v1, key_env: OPENROUTER_API_KEY}
+</code></pre>
+<p>In the cloud, empty <code>accounts</code> and apply <code>datadog</code> with <code>TF_ALLOW_DESTROY=1</code>, because that removes the gateway. Then deploy.</p>
+
+<h2 id="good-to-know">Good to know</h2>
+<ul>
+<li>OpenRouter is asked first and Anthropic steps in, with the same Claude models at both. <code>ai_gateway_order</code> turns that around.</li>
+<li><code>mistral-5-flash</code> can be chosen for a step as well. Only OpenRouter has it.</li>
+<li>A new model needs a line in <code>ai_gateway_models</code> and, for OpenRouter, its price in <code>ai_gateway_prices</code>, so that argus's own budget counts it. Datadog reads OpenRouter's prices by itself.</li>
+<li>Prompts pass through Datadog. It keeps the numbers of a call and not its text, unless somebody changes the data capture there.</li>
+<li>AI Gateway is a preview at Datadog, so details may change.</li>
+</ul>

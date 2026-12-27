@@ -3,6 +3,7 @@
 package config
 
 import (
+	"html"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -82,18 +83,19 @@ func TestRefused(t *testing.T) {
 	}
 }
 
-// TestTheGuideShowsEverything reads the example of docs/configuration.md as a file and looks up each setting in it.
+// TestTheGuideShowsEverything reads the example of docs/pages/configuration.html as a file and looks up each
+// setting in it.
 func TestTheGuideShowsEverything(t *testing.T) {
-	doc, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "configuration.md"))
+	doc, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "pages", "configuration.html"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	clean(t)
-	m := regexp.MustCompile("(?s)```yaml\n(.*?)```").FindSubmatch(doc)
+	m := regexp.MustCompile(`(?s)<code class="language-yaml">(.*?)</code>`).FindSubmatch(doc)
 	if m == nil {
 		t.Fatal("no file in the guide")
 	}
-	if err := os.WriteFile("argus.yaml", m[1], 0o600); err != nil {
+	if err := os.WriteFile("argus.yaml", []byte(html.UnescapeString(string(m[1]))), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Load("", nil); err != nil {
@@ -106,7 +108,7 @@ func TestTheGuideShowsEverything(t *testing.T) {
 		}
 	}
 	for _, name := range []string{originSecret, "ARGUS_DATABASE_URL", "ARGUS_API_TOKEN", "ARGUS_SECRETS_KEY"} {
-		if !strings.Contains(string(doc), "`"+name+"`") {
+		if !strings.Contains(string(doc), "<code>"+name+"</code>") {
 			t.Errorf("the guide does not list %s", name)
 		}
 	}

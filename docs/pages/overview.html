@@ -1,0 +1,66 @@
+<h1>How the service is built</h1>
+<p>Argus reads documents and turns them into a graph of facts that people can check. <a href="https://github.com/gstamatakis95/argus-core">argus-core</a> does that work. This repository runs it as a service for many teams at once.</p>
+<picture><source media="(max-width: 1199px)" srcset="../diagrams/overview-phone.svg">
+<img src="../diagrams/overview.svg" alt="The whole service: Cloudflare in front, one Go program, and data in AWS"></picture>
+<p>There is one Go program, <code>argus-platform</code>, started in different roles.</p>
+<table>
+<thead><tr><th>Role</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>serve</code></td><td>Answers the web UI, REST, gRPC and MCP</td></tr>
+<tr><td><code>worker</code></td><td>Takes jobs, reads files, extracts facts</td></tr>
+<tr><td><code>relay</code></td><td>Copies what is new in Postgres to OpenSearch</td></tr>
+<tr><td><code>migrate</code></td><td>Brings the tables up to date, then stops</td></tr>
+</tbody>
+</table>
+<p>Who is in which workspace, and what they may do, is part of core. The service adds <a href="access.html">the sign-in and a second engine for rights</a>.</p>
+
+<h2 id="what-is-core-and-what-is-platform">What is core and what is platform</h2>
+<picture><source media="(max-width: 1199px)" srcset="../diagrams/two-repos-phone.svg">
+<img src="../diagrams/two-repos.svg" alt="What is in argus-core and what is in argus-platform"></picture>
+<p>Core works alone and knows nothing about this repository. It offers interfaces, for example for search, files and telemetry, and this repository plugs in S3, Amazon Bedrock and Datadog, and signs what core sends to OpenSearch on AWS. <code>go.mod</code> names the exact version of core in use.</p>
+<p>Nothing is tied to one product. Each outside service is behind an interface, with a stand-in that needs no server.</p>
+<table>
+<thead><tr><th>What</th><th>In the cloud</th><th>Without a server</th><th>Interface</th></tr></thead>
+<tbody>
+<tr><td>Facts, documents, jobs, people, teams, roles</td><td>Postgres</td><td><code>ARGUS_DATABASE_URL=memory://</code></td><td>in core</td></tr>
+<tr><td>Uploaded files</td><td>S3</td><td><code>uploads_bucket: memory</code></td><td><code>internal/app/objects</code></td></tr>
+<tr><td>Search</td><td>OpenSearch</td><td>leave out <code>search_url</code></td><td>core's <code>ports/search</code></td></tr>
+<tr><td>Models</td><td>Anthropic, OpenRouter or <a href="configuration.html#amazon-bedrock">Bedrock</a></td><td><a href="configuration.html#running-without-a-model">none is needed</a></td><td>core's <code>ports/llmgateway</code></td></tr>
+<tr><td>Permission checks</td><td>Verified Permissions</td><td>leave out <code>policy_store</code></td><td>core's <code>ports/access</code></td></tr>
+<tr><td>Sign-in</td><td>Cognito</td><td><code>cognito: {issuer: stub}</code></td><td>core's <code>ports/identity</code></td></tr>
+</tbody>
+</table>
+
+<h2 id="what-happens-to-a-request">What happens to a request</h2>
+<picture><source media="(max-width: 1199px)" srcset="../diagrams/one-request-phone.svg">
+<img src="../diagrams/one-request.svg" alt="The checks a request passes before it reaches any data"></picture>
+<p>A <strong>workspace</strong> is one customer's space, and the code calls it a tenant. Inside it, a <strong>namespace</strong> is one graph.</p>
+<p>The workspace always comes from the checked caller, never from what the request says. The last check is in the database: Postgres hides every row of another workspace, so a mistake in our code cannot leak one. OpenSearch gets the same filter on every query.</p>
+
+<h2 id="what-happens-to-a-write">What happens to a write</h2>
+<picture><source media="(max-width: 1199px)" srcset="../diagrams/write-to-search-phone.svg">
+<img src="../diagrams/write-to-search.svg" alt="A write goes to Postgres, and the relay brings it to OpenSearch"></picture>
+<p>Postgres holds the truth. OpenSearch is a copy that is good at finding things. The write and the note that something changed are saved together, so the copy can be late but it cannot miss anything.</p>
+
+<h2 id="on-your-laptop">On your laptop</h2>
+<picture><source media="(max-width: 1199px)" srcset="../diagrams/local-and-cloud-phone.svg">
+<img src="../diagrams/local-and-cloud.svg" alt="The same code on a laptop and in the cloud"></picture>
+<pre><code class="language-sh">make up      # everything, on http://localhost:8787
+make smoke   # checks it end to end
+make down    # removes it, with its data
+</code></pre>
+<p>The programs, the tables and the edge Worker are the same as in the cloud. Only what surrounds them is swapped.</p>
+
+<h2 id="what-works-today">What works today</h2>
+<table>
+<thead><tr><th>Part</th><th>State</th></tr></thead>
+<tbody>
+<tr><td>The service, the worker, the relay, uploads, the local stack</td><td>Built, and tested on every change</td></tr>
+<tr><td>What core offers: agent suggestions, cloned namespaces, samples to explore, answer tests, fast reads of the ontology</td><td>Built, and part of the service</td></tr>
+<tr><td>Hosting on AWS and Cloudflare, with Datadog dashboards and alerts</td><td>Built, as Terraform and a <a href="hosting.html#a-deploy">deploy script</a></td></tr>
+<tr><td>The GitHub Pages address that forwards to the service</td><td>Built. The deploy workflow publishes it</td></tr>
+<tr><td>People, teams, roles, invites, access tokens for agents</td><td>Built, in core</td></tr>
+<tr><td>Sign-in with Google</td><td>Built, not <a href="access.html#not-there-yet">set up</a> yet</td></tr>
+<tr><td>Customers' own model keys, with a spend limit each</td><td>Not built yet</td></tr>
+</tbody>
+</table>
