@@ -5,7 +5,7 @@
 <picture><source media="(max-width: 1199px)" srcset="docs/diagrams/overview-phone.svg">
 <img src="docs/diagrams/overview.svg" alt="The whole service: Cloudflare in front, one Go program, and data in AWS"></picture>
 
-The guides are web pages, in [docs/pages](docs/pages). GitHub shows them only as source, so read them in the running service (below) or on the public site (`make site site-serve`).
+Read the guides on the [public site](https://argus-docs.argus-wiki.workers.dev/docs/platform/overview/), or in the running service (below). Their source is in [docs/pages](docs/pages).
 
 ## Run it
 
@@ -31,18 +31,18 @@ go run ./cmd/argus-platform demo --set telemetry=none --gold ../argus-core/bench
 | Path | What |
 | --- | --- |
 | `cmd/argus-platform` | The program: `serve`, `worker`, `relay`, `migrate` and a few helpers |
-| `internal/app/cognito`, `internal/app/cedar` | Sign-in with Google, and who may do what ([guide](docs/pages/access.html)) |
+| `internal/app/cognito`, `internal/app/cedar` | Sign-in with Google, and who may do what ([guide](https://argus-docs.argus-wiki.workers.dev/docs/platform/access/)) |
 | `internal/app/gate` | The check in front of every request |
 | `internal/app/opensearch` | Search on AWS: signs the requests of core's index |
-| `internal/app/bedrock` | Models on Amazon Bedrock ([guide](docs/pages/configuration.html#amazon-bedrock)) |
-| `internal/app/objects`, `uploads`, `work` | Files, the upload API and the worker ([guide](docs/pages/jobs.html)) |
-| `internal/app/datadog`, `metrics` | Telemetry ([guide](docs/pages/observability.html)) |
+| `internal/app/bedrock` | Models on Amazon Bedrock ([guide](https://argus-docs.argus-wiki.workers.dev/docs/platform/configuration/#amazon-bedrock)) |
+| `internal/app/objects`, `uploads`, `work` | Files, the upload API and the worker ([guide](https://argus-docs.argus-wiki.workers.dev/docs/platform/jobs/)) |
+| `internal/app/datadog`, `metrics` | Telemetry ([guide](https://argus-docs.argus-wiki.workers.dev/docs/platform/observability/)) |
 | `edge` | The Cloudflare Worker ([guide](edge/README.md)) |
 | `deploy/local`, `deploy/charts` | The local cluster and the Helm chart |
-| `deploy/aws` | Installs it in the cloud, run by the `deploy` workflow ([guide](docs/pages/hosting.html#a-deploy)) |
+| `deploy/aws` | Installs it in the cloud, run by the `deploy` workflow ([guide](https://argus-docs.argus-wiki.workers.dev/docs/platform/hosting/#a-deploy)) |
 | `deploy/terraform` | Everything in the cloud ([guide](deploy/terraform/README.md)) |
-| `deploy/site` | Settings of the public site with the guides ([guide](docs/pages/hosting.html#the-public-site)) |
-| `deploy/pages` | The page on GitHub Pages that forwards to the service ([guide](docs/pages/hosting.html#the-github-pages-address)) |
+| `deploy/site` | Settings of the public site with the guides ([guide](https://argus-docs.argus-wiki.workers.dev/docs/platform/hosting/#the-public-site)) |
+| `deploy/pages` | The page on GitHub Pages that forwards to the service ([guide](https://argus-docs.argus-wiki.workers.dev/docs/platform/hosting/#the-github-pages-address)) |
 | `examples/temper` | A demo of an app that acts on what argus knows, with approvals kept in memory or on Temper ([guide](examples/temper/README.md)) |
 | `tests/telemetry`, `tests/ui` | Traffic for the dashboards, and a browser test of the sign-in |
 
