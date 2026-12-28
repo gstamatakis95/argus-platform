@@ -44,8 +44,9 @@ text{font-family:"Argus Sans",system-ui,sans-serif;fill:var(--ink)}
 <path class="flow" d="M600 115L645 115Q655 115 655 125L655 158Q655 168 665 168L703 168"/>
 <path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(710 168) rotate(0)"/>
 <rect class="box people" x="30" y="246" width="220" height="76" rx="8"/>
-<text class="strong" x="44" y="277.5">A customer's own key</text>
-<text class="body" x="44" y="299.5">and argus-core by itself</text>
+<text class="strong" x="44" y="267.5">A customer's own key</text>
+<text class="body" x="44" y="289.5">and argus-knowledge-base</text>
+<text class="body" x="44" y="309.5">by itself</text>
 <rect class="box store" x="710" y="246" width="220" height="76" rx="8"/>
 <text class="strong" x="724" y="277.5">Their provider</text>
 <text class="body" x="724" y="299.5">no Datadog in between</text>

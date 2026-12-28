@@ -8,7 +8,7 @@ Why: the platform already runs Postgres for core's tables, so a table adds no se
 
 ## The table
 
-Core defines the table, because core's own background work (reading a dropped file) runs on it too: the goose migrations in argus-core [`internal/kit/jobs/migrations`](https://github.com/gstamatakis95/argus-core/tree/main/internal/kit/jobs/migrations). A change is a new numbered migration there, never an edit of an old one. The table lives in schema `argus_ops`, and `argus-platform migrate` creates it. Claiming, finishing, extending a lease and reaping are SQL functions of the same migration, so every client follows the same rules, Go code uses them through core's public package `ports/jobs`.
+Core defines the table, because core's own background work (reading a dropped file) runs on it too: the goose migrations in argus-knowledge-base [`internal/kit/jobs/migrations`](https://github.com/gstamatakis95/argus-knowledge-base/tree/main/internal/kit/jobs/migrations). A change is a new numbered migration there, never an edit of an old one. The table lives in schema `argus_ops`, and `argus-platform migrate` creates it. Claiming, finishing, extending a lease and reaping are SQL functions of the same migration, so every client follows the same rules, Go code uses them through core's public package `ports/jobs`.
 
 | Column | Meaning |
 | --- | --- |

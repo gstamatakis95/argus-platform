@@ -17,13 +17,13 @@ func TestBedrockAnswers(t *testing.T) {
 		path, signed = r.URL.Path, r.Header.Get("Authorization")
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, `{"output":{"message":{"role":"assistant","content":[{"text":"Hello"}]}},
-			"stopReason":"end_turn","usage":{"inputTokens":1000000,"outputTokens":0,"totalTokens":1000000}}`)
+			"stopReason":"end_turn","usage":{"inputTokens":100000,"outputTokens":0,"totalTokens":100000}}`)
 	}))
 	t.Cleanup(aws.Close)
 	t.Setenv("AWS_ACCESS_KEY_ID", "AKIDEXAMPLE")
 	t.Setenv("AWS_SECRET_ACCESS_KEY", "secret")
 	p := launch(t, "bedrock", "{region: eu-central-1, model_prefix: eu.anthropic., url: \""+aws.URL+"\"}",
-		"models", "{routes: {generate: [bedrock]}, prices: {claude-haiku-5-5: [3, 5]}}")
+		"models", "{routes: {generate: [bedrock]}, prices: {claude-haiku-5-5: [30, 50]}}")
 	code, got := p.as("ada", "POST", "/argus.llmgateway.v1.LLMGatewayService/Generate", map[string]any{
 		"model": map[string]any{"model": "fast"}, "maxTokens": 100,
 		"messages": []any{map[string]any{"role": "user", "content": []any{map[string]any{"text": "Hi"}}}}})

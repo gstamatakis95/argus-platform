@@ -118,7 +118,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/ssooidc v1.46.2 // indirect
 	github.com/aws/aws-sdk-go-v2/service/sts v1.57.2 // indirect
 	github.com/go-json-experiment/json v1.27.2 // indirect
-	github.com/gstamatakis95/argus-core v0.2.1-0.20261227174511-5123610d87cd
+	github.com/gstamatakis95/argus-knowledge-base v0.0.0
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
 	github.com/jackc/puddle/v2 v2.2.3 // indirect
@@ -127,3 +127,5 @@ require (
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 )
+
+replace github.com/gstamatakis95/argus-knowledge-base => ../argus-core

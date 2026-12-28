@@ -184,7 +184,7 @@ locals {
       EOT
     }
 
-    # The app's own metrics (argus-core ports/telemetry), also when there is no Agent (agentless).
+    # The app's own metrics (argus-knowledge-base ports/telemetry), also when there is no Agent (agentless).
     "llm-error-rate" = {
       name = "Model call failures"
       type = "query alert"

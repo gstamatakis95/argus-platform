@@ -1,7 +1,7 @@
 // The diagrams about running it: telemetry, Terraform, credentials, and what the edge does beside serving pages.
 package main
 
-import "github.com/gstamatakis95/argus-core/tools/draw"
+import "github.com/gstamatakis95/argus-knowledge-base/tools/draw"
 
 // sources are where the numbers come from.
 var sources = [][2]string{
@@ -411,7 +411,7 @@ func modelGateway() *canvas {
 	c.Across("one token", argus.Right(0), gateway.X)
 	c.Arrow("", gateway.Right(0), pt{X: 655, Y: 115}, pt{X: 655, Y: 68}, router.Left(0))
 	c.Arrow("", gateway.Right(0), pt{X: 655, Y: 115}, pt{X: 655, Y: 168}, claude.Left(0))
-	direct := c.Box(30, 246, 220, 76, draw.People, "A customer's own key", "and argus-core by itself")
+	direct := c.Box(30, 246, 220, 76, draw.People, "A customer's own key", "and argus-knowledge-base by itself")
 	own := c.Box(710, 246, 220, 76, draw.Store, "Their provider", "no Datadog in between")
 	c.Across("straight to the provider", direct.Right(0), own.X)
 	return c
@@ -427,7 +427,7 @@ func modelGatewayPhone(p *phone) {
 		p.Box(draw.Store, "Anthropic", "when OpenRouter is down")
 	})
 	p.Skip()
-	p.Box(draw.People, "A customer's own key", "and argus-core by itself")
+	p.Box(draw.People, "A customer's own key", "and argus-knowledge-base by itself")
 	p.Down("straight to the provider")
 	p.Box(draw.Store, "Their provider", "no Datadog in between")
 }

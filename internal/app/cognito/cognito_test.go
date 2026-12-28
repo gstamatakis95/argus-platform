@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gstamatakis95/argus-core/ports/identity"
-	"github.com/gstamatakis95/argus-core/ports/identity/identitytest"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/identity"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/identity/identitytest"
 )
 
 // stub makes a stub and its provider.

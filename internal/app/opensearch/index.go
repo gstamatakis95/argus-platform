@@ -16,7 +16,7 @@ import (
 	v4 "github.com/aws/aws-sdk-go-v2/aws/signer/v4"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 
-	"github.com/gstamatakis95/argus-core/ports/search/opensearch"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/search/opensearch"
 )
 
 // Open reads the URL. The cluster is first asked when something is written or searched.

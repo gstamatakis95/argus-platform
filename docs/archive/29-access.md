@@ -2,7 +2,7 @@
 
 Who may do what in a workspace, managed by people in the product itself. An admin invites a Google account address. Nothing is e-mailed and there is no invite link. When that person signs in with Google they find the invite under **Invites** and accept or reject it. Admins see what they sent and can revoke it while it is pending. Everything is in the platform's own screens at `/access/`: Members, Teams, Sent invites, Roles and the audit log.
 
-Built in Go as one service, `argus-access` (`cmd/argus-access`, `internal/access/`), with the contract `argus.access.v1.AccessService` (`proto/argus/access/v1/access.proto`) served over Connect, so the browser calls it with JSON and services call it with gRPC. It follows argus-core's Go rules: cyclomatic complexity at most 15, a doc comment on every function, a comment at the top of every file, none inside bodies, 120 columns (`.golangci.yml`, `tools/gostyle`).
+Built in Go as one service, `argus-access` (`cmd/argus-access`, `internal/access/`), with the contract `argus.access.v1.AccessService` (`proto/argus/access/v1/access.proto`) served over Connect, so the browser calls it with JSON and services call it with gRPC. It follows argus-knowledge-base's Go rules: cyclomatic complexity at most 15, a doc comment on every function, a comment at the top of every file, none inside bodies, 120 columns (`.golangci.yml`, `tools/gostyle`).
 
 | Decision | How it is built |
 | --- | --- |
@@ -72,7 +72,7 @@ Postgres is the truth. The service reads the tenant's grants, the person's teams
 
 The **relay** (`internal/access/relay`) runs inside the service and follows the outbox continuously, with no batch job: it applies only the newest change of each grant (`CreatePolicy` or `UpdatePolicy`, `DeletePolicy`), keeps the grant-to-policy-id map in `avp_policies`, and retries a failure after 5 s, doubling up to 10 minutes.
 
-**Who calls Check.** The platform's app checks every request that carries a person's ID token (`x-argus-user-token`, forwarded by the edge after sign-in) with `AccessService.Check`, using that token, before core's routes run (`internal/app/gate`, on when `ARGUS_ACCESS_URL` is set). The action comes from the method and path (reads `ontology.read`, writes `ontology.edit`, `/ask` `ask.query`, review routes `review.decide`, uploads `sources.upload`, source deletes `sources.delete`, exports `export.run`, settings `settings.manage`). Machine calls (the edge's secret, the API token) are unchanged. argus-core's Go gateway is getting a matching port, `ports/access` (landing with its settings PR: an `Authorizer` its RPC interceptor calls before each handler, with each domain registering the action of its procedures). The platform will plug `Check` into it when the gateway serves traffic. Services may also call `Check` for someone else with `ARGUS_ACCESS_SERVICE_TOKEN`.
+**Who calls Check.** The platform's app checks every request that carries a person's ID token (`x-argus-user-token`, forwarded by the edge after sign-in) with `AccessService.Check`, using that token, before core's routes run (`internal/app/gate`, on when `ARGUS_ACCESS_URL` is set). The action comes from the method and path (reads `ontology.read`, writes `ontology.edit`, `/ask` `ask.query`, review routes `review.decide`, uploads `sources.upload`, source deletes `sources.delete`, exports `export.run`, settings `settings.manage`). Machine calls (the edge's secret, the API token) are unchanged. argus-knowledge-base's Go gateway is getting a matching port, `ports/access` (landing with its settings PR: an `Authorizer` its RPC interceptor calls before each handler, with each domain registering the action of its procedures). The platform will plug `Check` into it when the gateway serves traffic. Services may also call `Check` for someone else with `ARGUS_ACCESS_SERVICE_TOKEN`.
 
 ## 5. Invites
 
@@ -129,7 +129,7 @@ In the cloud: the aws stack's `access_env` output gives `ARGUS_ACCESS_ENGINE=ver
 
 - **Never applied in the cloud.** Cognito, the Google provider and the policy store validate offline (`tools/check-terraform.sh`) but have not been planned or applied, so Google federation and the schema upload are unproven. Needs the Google OAuth client first.
 - **The edge does not validate the Cognito token yet**, or forward it as `x-argus-user-token`. Until it does, the app's gate only sees tokens from direct callers. The access service validates tokens itself regardless.
-- **The Go gateway** (argus-core) gets the `ports/access` hook. The platform's adapter that calls `Check` from it comes when the gateway serves traffic.
+- **The Go gateway** (argus-knowledge-base) gets the `ports/access` hook. The platform's adapter that calls `Check` from it comes when the gateway serves traffic.
 - Transferring ownership, deleting a workspace and renaming a namespace have actions in the catalogue but no screens yet.
 - Telemetry: the service logs JSON lines, `argus.access.*` metrics and a Datadog widget are not added yet.
 - Local Postgres in kind runs the services as a superuser, which skips row-level security there (the Go tests and CI use a plain role).

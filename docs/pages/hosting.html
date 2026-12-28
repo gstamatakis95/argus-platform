@@ -64,11 +64,11 @@ deploy/aws/from-machine.sh deploy
 </ul>
 
 <h2 id="the-public-site">The public site</h2>
-<p>The guides of this repository and of argus-core are also a <a href="https://github.com/gstamatakis95/argus-core/blob/main/site/README.md">website</a> with search, interactive examples and a demo that runs in the reader's browser. It is files only and never touches the service or its data.</p>
+<p>The guides of this repository and of argus-knowledge-base are also a <a href="https://github.com/gstamatakis95/argus-knowledge-base/blob/main/site/README.md">website</a> with search, interactive examples and a demo that runs in the reader's browser. It is files only and never touches the service or its data.</p>
 <table>
 <thead><tr><th>Command</th><th>What it does</th></tr></thead>
 <tbody>
-<tr><td><code>make site</code></td><td>Builds the whole site from this checkout and the argus-core pinned in <code>go.mod</code></td></tr>
+<tr><td><code>make site</code></td><td>Builds the whole site from this checkout and the argus-knowledge-base pinned in <code>go.mod</code></td></tr>
 <tr><td><code>make site-serve</code></td><td>Shows it on <code>http://localhost:4321</code></td></tr>
 <tr><td><code>deploy/aws/from-machine.sh deploy site</code></td><td>Publishes it as the Worker <code>argus-docs</code>, at an address of its own that <strong>anyone can open</strong></td></tr>
 </tbody>

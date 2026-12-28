@@ -60,7 +60,7 @@ do
     fail "GET /docs/$guide: HTTP $code"
   fi
 done
-pass "GET /docs/ (the guides of argus-core and of the platform, edge -> app)"
+pass "GET /docs/ (the guides of argus-knowledge-base and of the platform, edge -> app)"
 
 # 4. the migration
 succeeded="$(kc get job "$RELEASE-migrate" -o jsonpath='{.status.succeeded}' 2>/dev/null || true)"

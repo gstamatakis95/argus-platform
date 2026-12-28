@@ -2,8 +2,8 @@
 # workflow of each repository, so this one has data without any deployment. It is not filtered by env.
 
 locals {
-  delivery_repos = "repo IN (argus-core,argus-platform)"
-  delivery_tests = "test_level:test @test.service:(argus-core OR argus-platform)"
+  delivery_repos = "repo IN (argus-knowledge-base,argus-platform)"
+  delivery_tests = "test_level:test @test.service:(argus-knowledge-base OR argus-platform)"
 
   delivery_dashboard_groups = [
     {

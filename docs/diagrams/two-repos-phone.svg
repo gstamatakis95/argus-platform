@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 336 714" width="336" height="714" role="img">
-<title>What is in argus-core and what is in argus-platform</title>
+<title>What is in argus-knowledge-base and what is in argus-platform</title>
 <style>
 :root{--sheet:#f7f9f8;--area:#e7ecea;--ink:#13262c;--ink2:#4c5f64;--plain:#fff;--edge:#c6d0cc;--source:#f4e7c8;--agent:#dfe3f8;--store:#d3ebdd;--people:#f6dbe1;--mark:#f8dc7c;--source-s:#a16400;--agent-s:#2a3fcb;--store-s:#17734d;--people-s:#b02a4c}
 @media (prefers-color-scheme:dark){:root{--sheet:#142329;--area:#0e191c;--ink:#e3ebe8;--ink2:#a3b4b3;--plain:#22363d;--edge:#3a525a;--source:#44370f;--agent:#28367a;--store:#17452f;--people:#54213a;--mark:#806a14;--source-s:#e2ad4a;--agent-s:#93a5ff;--store-s:#62c99d;--people-s:#f08aa2}}
@@ -35,7 +35,7 @@ text{font-family:"Argus Sans",system-ui,sans-serif;fill:var(--ink)}
 <text class="strong" x="36" y="276">Terraform for everything in the</text>
 <text class="strong" x="36" y="296">cloud</text>
 <rect class="area" x="12" y="358" width="312" height="344" rx="14"/>
-<text class="strong" x="24" y="382">argus-core, the product</text>
+<text class="strong" x="24" y="382">argus-knowledge-base, the product</text>
 <rect class="box agent" x="22" y="394" width="292" height="42" rx="8"/>
 <text class="strong" x="36" y="420">Algorithms and reasoning</text>
 <rect class="box agent" x="22" y="448" width="292" height="42" rx="8"/>

@@ -24,8 +24,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/smithy-go"
 
-	"github.com/gstamatakis95/argus-core/ports/blob"
-	"github.com/gstamatakis95/argus-core/ports/scope"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/blob"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/scope"
 )
 
 // root is the prefix everything is under.

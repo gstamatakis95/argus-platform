@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gstamatakis95/argus-core/ports/access/accesstest"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/access/accesstest"
 )
 
 // schemaFile is the schema Terraform gives Verified Permissions.

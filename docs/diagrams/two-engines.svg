@@ -22,9 +22,10 @@ text{font-family:"Argus Sans",system-ui,sans-serif;fill:var(--ink)}
 </style>
 <rect class="sheet" width="960" height="310" rx="16"/>
 <rect class="box plain" x="30" y="105" width="200" height="100" rx="8"/>
-<text class="strong" x="44" y="138.5">argus-core asks</text>
-<text class="body" x="44" y="160.5">may this person do this</text>
-<text class="body" x="44" y="180.5">here?</text>
+<text class="strong" x="44" y="128.5">argus-knowledge-base</text>
+<text class="strong" x="44" y="148.5">asks</text>
+<text class="body" x="44" y="170.5">may this person do this</text>
+<text class="body" x="44" y="190.5">here?</text>
 <rect class="box agent" x="310" y="40" width="270" height="86" rx="8"/>
 <text class="strong" x="324" y="76.5">Cedar, in the app</text>
 <text class="body" x="324" y="98.5">reads the roles in Postgres</text>

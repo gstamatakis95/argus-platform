@@ -17,12 +17,12 @@ import (
 	"sync"
 	"time"
 
-	coredocs "github.com/gstamatakis95/argus-core/docs"
-	"github.com/gstamatakis95/argus-core/ports/jobs"
-	"github.com/gstamatakis95/argus-core/ports/llmgateway/adapter"
-	"github.com/gstamatakis95/argus-core/ports/scope"
-	"github.com/gstamatakis95/argus-core/ports/telemetry"
-	"github.com/gstamatakis95/argus-core/server"
+	coredocs "github.com/gstamatakis95/argus-knowledge-base/docs"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/jobs"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/llmgateway/adapter"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/scope"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/telemetry"
+	"github.com/gstamatakis95/argus-knowledge-base/server"
 
 	"github.com/gstamatakis95/argus-platform/docs"
 	"github.com/gstamatakis95/argus-platform/internal/app/agents"
@@ -51,7 +51,7 @@ func open(ctx context.Context, cfg config.Config) (*app, error) {
 	o := server.Options{DatabaseURL: cfg.DatabaseURL, Config: cfg.Config, Version: version, AccessLog: true,
 		Head: cfg.RUM.Head(cfg.Env, version),
 		Guides: []server.Guides{
-			{Repository: "argus-core", Files: coredocs.Files},
+			{Repository: "argus-knowledge-base", Files: coredocs.Files},
 			{Folder: "platform", Repository: "argus-platform", Files: docs.Files}}}
 	if cfg.SearchOutside() {
 		ix, err := opensearch.Open(ctx, cfg.SearchURL)

@@ -15,11 +15,11 @@ import (
 	"slices"
 	"time"
 
-	"github.com/gstamatakis95/argus-core/ports/blob"
-	"github.com/gstamatakis95/argus-core/ports/jobs"
-	"github.com/gstamatakis95/argus-core/ports/scope"
-	"github.com/gstamatakis95/argus-core/ports/telemetry"
-	"github.com/gstamatakis95/argus-core/server"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/blob"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/jobs"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/scope"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/telemetry"
+	"github.com/gstamatakis95/argus-knowledge-base/server"
 
 	"github.com/gstamatakis95/argus-platform/internal/app/config"
 	_ "github.com/gstamatakis95/argus-platform/internal/app/metrics" // argus.jobs.*

@@ -17,7 +17,7 @@
 <tr><td><code>ARGUS_DATABASE_URL</code></td><td>Postgres of every process, required. The role must not be a superuser or have <code>BYPASSRLS</code>. <code>memory://</code> keeps everything in the process and needs no server, for <code>env: local</code> and <code>test</code> only</td></tr>
 <tr><td><code>ARGUS_ORIGIN_SHARED_SECRET</code></td><td>The secret the edge Worker sends with each request (the Worker's <code>ORIGIN_SHARED_SECRET</code>)</td></tr>
 <tr><td><code>ARGUS_API_TOKEN</code></td><td>A bearer token for callers that do not come through the edge, such as scripts</td></tr>
-<tr><td><code>ARGUS_SECRETS_KEY</code></td><td>32 bytes in base64 that seal the keys of <a href="https://github.com/gstamatakis95/argus-core/blob/main/docs/pages/automations.html">connections</a>. <code>serve</code> and <code>worker</code> need the same one</td></tr>
+<tr><td><code>ARGUS_SECRETS_KEY</code></td><td>32 bytes in base64 that seal the keys of <a href="https://github.com/gstamatakis95/argus-knowledge-base/blob/main/docs/pages/automations.html">connections</a>. <code>serve</code> and <code>worker</code> need the same one</td></tr>
 <tr><td><code>ANTHROPIC_API_KEY</code>, <code>OPENAI_API_KEY</code></td><td>Each turns on its model provider</td></tr>
 <tr><td><code>MODEL_GATEWAY_TOKEN</code></td><td>The token for <a href="model-gateway.html">Datadog AI Gateway</a>, when model calls go through it</td></tr>
 </tbody>
@@ -59,7 +59,7 @@ rum:                        # Datadog's browser monitoring, when serve hands out
   application_id: ""
   client_token: ""
 </code></pre>
-<p>Core's settings stand beside them in the same file. <a href="https://github.com/gstamatakis95/argus-core/blob/main/docs/pages/configuration.html#the-file">Core's guide</a> shows them all: models, budgets, search, sign-in, limits, and what every namespace starts with. Some have another default here:</p>
+<p>Core's settings stand beside them in the same file. <a href="https://github.com/gstamatakis95/argus-knowledge-base/blob/main/docs/pages/configuration.html#the-file">Core's guide</a> shows them all: models, budgets, search, sign-in, limits, and what every namespace starts with. Some have another default here:</p>
 <table>
 <thead><tr><th>Setting</th><th>Here</th><th>Why</th></tr></thead>
 <tbody>
@@ -80,7 +80,7 @@ models:
 </code></pre>
 <ul>
 <li><strong>Credentials</strong> come from the AWS default chain. On the cluster that is the role of the node, which may call only the models in <code>bedrock_model_ids</code> of the <a href="../../deploy/terraform/aws/README.md">aws stack</a>.</li>
-<li><strong>Prices</strong> are the list prices of Claude, with <code>models.prices</code> on top. Give a price for every other model, or the budget cannot count it before a call. How budgets, limits and retries work is in core's guide <a href="https://github.com/gstamatakis95/argus-core/blob/main/docs/pages/llm-gateway.html">The LLM Gateway</a>.</li>
+<li><strong>Prices</strong> are the list prices of Claude, with <code>models.prices</code> on top. Give a price for every other model, or the budget cannot count it before a call. How budgets, limits and retries work is in core's guide <a href="https://github.com/gstamatakis95/argus-knowledge-base/blob/main/docs/pages/llm-gateway.html">The LLM Gateway</a>.</li>
 <li><strong>Before December 2026</strong> this was <code>kind: bedrock</code> under <code>models.providers</code>. Move its fields here. <code>url</code> replaces the address of AWS, for a private endpoint.</li>
 </ul>
 
@@ -91,7 +91,7 @@ models:
 <p>For the cloud, <code>deploy/aws/deploy.sh</code> fills in what Terraform knows. The two ids of Datadog's browser monitoring go into the page that the edge serves, in the same step.</p>
 
 <h2 id="running-without-a-model">Running without a model</h2>
-<p>No language model is needed. With no provider key and the standard settings, core reads, searches and answers with rules. <code>settings: {llm: {off: true}}</code> makes sure that no model is called although a key is there. Core's guide <a href="https://github.com/gstamatakis95/argus-core/blob/main/docs/pages/without-a-model.html">Without a model</a> shows what stands in for it at each step, and what you give up.</p>
+<p>No language model is needed. With no provider key and the standard settings, core reads, searches and answers with rules. <code>settings: {llm: {off: true}}</code> makes sure that no model is called although a key is there. Core's guide <a href="https://github.com/gstamatakis95/argus-knowledge-base/blob/main/docs/pages/without-a-model.html">Without a model</a> shows what stands in for it at each step, and what you give up.</p>
 <p><code>settings.search.reranker</code> picks what puts search results in order. The standard one, <code>words</code>, calls no model, and <code>none</code> turns it off.</p>
 
 <h2 id="tests">Tests</h2>

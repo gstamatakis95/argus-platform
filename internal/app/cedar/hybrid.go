@@ -8,8 +8,8 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/gstamatakis95/argus-core/ports/access"
-	"github.com/gstamatakis95/argus-core/ports/telemetry"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/access"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/telemetry"
 
 	_ "github.com/gstamatakis95/argus-platform/internal/app/metrics" // argus.access.engine_errors
 )

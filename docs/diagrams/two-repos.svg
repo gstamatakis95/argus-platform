@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 330" width="960" height="330" role="img">
-<title>What is in argus-core and what is in argus-platform</title>
+<title>What is in argus-knowledge-base and what is in argus-platform</title>
 <style>
 :root{--sheet:#f7f9f8;--area:#e7ecea;--ink:#13262c;--ink2:#4c5f64;--plain:#fff;--edge:#c6d0cc;--source:#f4e7c8;--agent:#dfe3f8;--store:#d3ebdd;--people:#f6dbe1;--mark:#f8dc7c;--source-s:#a16400;--agent-s:#2a3fcb;--store-s:#17734d;--people-s:#b02a4c}
 @media (prefers-color-scheme:dark){:root{--sheet:#142329;--area:#0e191c;--ink:#e3ebe8;--ink2:#a3b4b3;--plain:#22363d;--edge:#3a525a;--source:#44370f;--agent:#28367a;--store:#17452f;--people:#54213a;--mark:#806a14;--source-s:#e2ad4a;--agent-s:#93a5ff;--store-s:#62c99d;--people-s:#f08aa2}}
@@ -22,7 +22,7 @@ text{font-family:"Argus Sans",system-ui,sans-serif;fill:var(--ink)}
 </style>
 <rect class="sheet" width="960" height="330" rx="16"/>
 <rect class="area" x="30" y="30" width="400" height="270" rx="14"/>
-<text class="strong" x="46" y="55">argus-core, the product</text>
+<text class="strong" x="46" y="55">argus-knowledge-base, the product</text>
 <rect class="box agent" x="50" y="66" width="360" height="38" rx="8"/>
 <text class="strong" x="64" y="90">Algorithms and reasoning</text>
 <rect class="box agent" x="50" y="112" width="360" height="38" rx="8"/>

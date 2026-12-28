@@ -1,6 +1,6 @@
 // End-to-end check of signing in against a running argus-platform with the stand-in for Cognito (docs/pages/access.html): the
 // first owner, somebody they invite, an access token that an agent works with, and signing out. What the screens can do
-// beyond that is tested in argus-core. tools/access-e2e.sh starts the server. Exits non-zero on the first failure.
+// beyond that is tested in argus-knowledge-base. tools/access-e2e.sh starts the server. Exits non-zero on the first failure.
 //
 //   node tests/ui/signin.mjs http://localhost:8791        (NODE_PATH must reach playwright)
 import assert from "node:assert/strict"

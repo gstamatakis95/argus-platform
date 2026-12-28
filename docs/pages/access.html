@@ -1,10 +1,10 @@
 <h1>People and rights in the service</h1>
-<p>People, agents, teams, roles, workspaces and invites are part of argus-core. Its guide <a href="https://github.com/gstamatakis95/argus-core/blob/main/docs/pages/people-and-access.html">People and access</a> explains them, with the screens and the calls that agents use. This page is about what the service adds: signing in with Google, the gate in front of core, and a second engine that decides about rights.</p>
+<p>People, agents, teams, roles, workspaces and invites are part of argus-knowledge-base. Its guide <a href="https://github.com/gstamatakis95/argus-knowledge-base/blob/main/docs/pages/people-and-access.html">People and access</a> explains them, with the screens and the calls that agents use. This page is about what the service adds: signing in with Google, the gate in front of core, and a second engine that decides about rights.</p>
 
 <h2 id="signing-in">Signing in</h2>
 <picture><source media="(max-width: 1199px)" srcset="../diagrams/sign-in-phone.svg">
 <img src="../diagrams/sign-in.svg" alt="The browser goes from Argus to Cognito, which asks Google, and comes back to Argus with a session"></picture>
-<p>Cognito is a <a href="https://github.com/gstamatakis95/argus-core/blob/main/docs/pages/identity-providers.html">provider</a> in core's sense: it says who somebody is, and core does the rest. It is in <code>internal/app/cognito</code>. Only a verified address counts.</p>
+<p>Cognito is a <a href="https://github.com/gstamatakis95/argus-knowledge-base/blob/main/docs/pages/identity-providers.html">provider</a> in core's sense: it says who somebody is, and core does the rest. It is in <code>internal/app/cognito</code>. Only a verified address counts.</p>
 <p>Whoever signs in with an address in <code>sign_in.owners</code> owns the workspace <code>default</code>, as long as it has no owner.</p>
 
 <h2 id="who-a-request-is-from">Who a request is from</h2>

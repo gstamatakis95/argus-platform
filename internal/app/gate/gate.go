@@ -14,8 +14,8 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/gstamatakis95/argus-core/ports/telemetry"
-	"github.com/gstamatakis95/argus-core/server"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/telemetry"
+	"github.com/gstamatakis95/argus-knowledge-base/server"
 
 	"github.com/gstamatakis95/argus-platform/internal/app/config"
 	_ "github.com/gstamatakis95/argus-platform/internal/app/metrics" // argus.auth.requests
