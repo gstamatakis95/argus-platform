@@ -50,4 +50,4 @@ argus-platform jobs requeue --kind upload  # give the parked ones another try
 <tr><td><code>edge/src/jobs.ts</code></td><td>How the live Wikipedia tap adds a job</td></tr>
 </tbody>
 </table>
-<p>The limits are listed in <a href="configuration.html">configuration.md</a>.</p>
+<p>The limits are constants next to the code: how often a job is tried and how long a browser may send its file are in <code>internal/app/uploads</code>, and how long a worker holds a job is in <code>internal/app/work</code>.</p>
