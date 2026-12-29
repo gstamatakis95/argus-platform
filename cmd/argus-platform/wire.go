@@ -239,7 +239,7 @@ func relay(ctx context.Context, p *process, out io.Writer) error {
 	return a.core.Relay(ctx, relayEvery)
 }
 
-// worker runs the jobs of the queue.
+// worker runs the jobs of the queue and listens to the streams.
 func worker(ctx context.Context, p *process, out io.Writer) error {
 	once := false
 	cfg, err := p.begin("worker", func(fs *flag.FlagSet) {
