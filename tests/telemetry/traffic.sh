@@ -9,7 +9,6 @@ out="$(mktemp -d)"
 export DD_ENV="${DD_ENV:-ci}"
 
 go build -o "$out/" ./cmd/argus-platform
-core="$(go list -m -f '{{.Dir}}' github.com/gstamatakis95/argus-core)"
 pids=()
 trap 'kill "${pids[@]}" 2>/dev/null || true
   wait || true
@@ -34,7 +33,7 @@ ready() {
   return 1
 }
 
-up argus-api "$out/argus-platform" demo --set env=test --gold "$core/benchmarks/gold"
+up argus-api "$out/argus-platform" demo --set env=test
 ready http://localhost:8000/health
 up argus-worker "$out/argus-platform" worker --set env=test
 

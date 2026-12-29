@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gstamatakis95/argus-core/ports/blob"
-	"github.com/gstamatakis95/argus-core/ports/scope"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/blob"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/scope"
 )
 
 // TestUploadKey checks that names are cleaned and stay in their scope.

@@ -12,8 +12,8 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/gstamatakis95/argus-core/ports/scope"
-	"github.com/gstamatakis95/argus-core/server"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/scope"
+	"github.com/gstamatakis95/argus-knowledge-base/server"
 
 	"github.com/gstamatakis95/argus-platform/internal/app/database"
 	"github.com/gstamatakis95/argus-platform/internal/app/objects"
@@ -27,7 +27,6 @@ func demo(ctx context.Context, p *process, out io.Writer) error {
 	cfg, err := p.begin("demo", func(fs *flag.FlagSet) {
 		fs.StringVar(&addr, "addr", "127.0.0.1:8000", "where to listen")
 		fs.StringVar(&d.Domain, "domain", "saas_support", "saas_support | insurance_claims | knowledge | temporal")
-		fs.StringVar(&d.GoldDir, "gold", "benchmarks/gold", "folder of the gold sets (in a checkout of argus-core)")
 		fs.BoolVar(&alerts, "alerts", true, "add watches and a few calls that raise alerts")
 		fs.BoolVar(&d.Backdate, "backdate", false, "temporal only: learn each call the day after it took place")
 		fs.BoolVar(&d.Team, "team", false, "make the demo team members, as the browser suites need it")

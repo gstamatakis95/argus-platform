@@ -20,11 +20,11 @@ import (
 	"github.com/aws/smithy-go/eventstream"
 	"google.golang.org/protobuf/types/known/structpb"
 
-	commonv1 "github.com/gstamatakis95/argus-core/gen/go/argus/common/v1"
-	gatewayv1 "github.com/gstamatakis95/argus-core/gen/go/argus/llmgateway/v1"
-	"github.com/gstamatakis95/argus-core/ports/llmgateway"
-	"github.com/gstamatakis95/argus-core/ports/llmgateway/adapter"
-	"github.com/gstamatakis95/argus-core/ports/llmgateway/adapter/adaptertest"
+	commonv1 "github.com/gstamatakis95/argus-knowledge-base/gen/go/argus/common/v1"
+	gatewayv1 "github.com/gstamatakis95/argus-knowledge-base/gen/go/argus/llmgateway/v1"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/llmgateway"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/llmgateway/adapter"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/llmgateway/adapter/adaptertest"
 )
 
 // fakeRuntime answers Bedrock runtime paths and records requests.

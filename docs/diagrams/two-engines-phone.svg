@@ -22,7 +22,7 @@ text{font-family:"Argus Sans",system-ui,sans-serif;fill:var(--ink)}
 </style>
 <rect class="sheet" width="336" height="336" rx="16"/>
 <rect class="box plain" x="12" y="12" width="312" height="65" rx="8"/>
-<text class="strong" x="26" y="38">argus-core asks</text>
+<text class="strong" x="26" y="38">argus-knowledge-base asks</text>
 <text class="body" x="26" y="60">may this person do this here?</text>
 <rect class="box agent" x="44" y="89" width="280" height="65" rx="8"/>
 <text class="strong" x="58" y="115">Cedar, in the app</text>

@@ -46,7 +46,7 @@ answers 503. The column *Auth* says what is needed on top of that.
 
 | Method | Path | What | Auth |
 | --- | --- | --- | --- |
-| GET | `/`, `/app/*` | workbench UI (static assets, argus-core's, via `scripts/sync-assets.mjs`) | none |
+| GET | `/`, `/app/*` | workbench UI (static assets, argus-knowledge-base's, via `scripts/sync-assets.mjs`) | none |
 | GET | `/healthz` | edge liveness, does not call the origin | none |
 | GET | `/internal/tap/status` | connected, last event id and time, lag, counts, tracked totals, next alarm | shared secret or API token |
 | GET, PUT | `/internal/tap/pages` | read or replace the tracked set: JSON list of `{wiki, title, page_id?}` or `"Q123"` | shared secret or API token |

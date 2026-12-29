@@ -1,5 +1,5 @@
 <h1>How the service is built</h1>
-<p>Argus reads documents and turns them into a graph of facts that people can check. <a href="https://github.com/gstamatakis95/argus-core">argus-core</a> does that work. This repository runs it as a service for many teams at once.</p>
+<p>Argus reads documents and turns them into a graph of facts that people can check. <a href="https://github.com/gstamatakis95/argus-knowledge-base">argus-knowledge-base</a> does that work. This repository runs it as a service for many teams at once.</p>
 <picture><source media="(max-width: 1199px)" srcset="../diagrams/overview-phone.svg">
 <img src="../diagrams/overview.svg" alt="The whole service: Cloudflare in front, one Go program, and data in AWS"></picture>
 <p>There is one Go program, <code>argus-platform</code>, started in different roles.</p>
@@ -16,7 +16,7 @@
 
 <h2 id="what-is-core-and-what-is-platform">What is core and what is platform</h2>
 <picture><source media="(max-width: 1199px)" srcset="../diagrams/two-repos-phone.svg">
-<img src="../diagrams/two-repos.svg" alt="What is in argus-core and what is in argus-platform"></picture>
+<img src="../diagrams/two-repos.svg" alt="What is in argus-knowledge-base and what is in argus-platform"></picture>
 <p>Core works alone and knows nothing about this repository. It offers interfaces, for example for search, files and telemetry, and this repository plugs in S3, Amazon Bedrock and Datadog, and signs what core sends to OpenSearch on AWS. <code>go.mod</code> names the exact version of core in use.</p>
 <p>Nothing is tied to one product. Each outside service is behind an interface, with a stand-in that needs no server.</p>
 <table>

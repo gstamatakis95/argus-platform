@@ -16,7 +16,7 @@ import (
 	"github.com/DataDog/dd-trace-go/v2/llmobs"
 	"github.com/DataDog/dd-trace-go/v2/profiler"
 
-	"github.com/gstamatakis95/argus-core/ports/telemetry"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/telemetry"
 )
 
 // sink sends to Datadog.

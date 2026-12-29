@@ -9,7 +9,7 @@ Argus knows what customers said. This demo shows how another app can use that to
 
 ## Run it
 
-Start Argus with its sample calls, from a checkout of [argus-core](https://github.com/gstamatakis95/argus-core):
+Start Argus with its sample calls, from a checkout of [argus-knowledge-base](https://github.com/gstamatakis95/argus-knowledge-base):
 
 ```sh
 ARGUS_DATABASE_URL=memory:// go run ./cmd/argus demo --domain temporal --backdate

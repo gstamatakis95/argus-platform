@@ -8,8 +8,8 @@ import (
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	vp "github.com/aws/aws-sdk-go-v2/service/verifiedpermissions"
 
-	"github.com/gstamatakis95/argus-core/ports/identity"
-	"github.com/gstamatakis95/argus-core/server"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/identity"
+	"github.com/gstamatakis95/argus-knowledge-base/server"
 
 	"github.com/gstamatakis95/argus-platform/internal/app/cedar"
 	"github.com/gstamatakis95/argus-platform/internal/app/cognito"

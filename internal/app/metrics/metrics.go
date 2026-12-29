@@ -6,7 +6,7 @@ package metrics
 import (
 	"maps"
 
-	"github.com/gstamatakis95/argus-core/ports/telemetry"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/telemetry"
 )
 
 // platform are the metrics only the platform sends.

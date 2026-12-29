@@ -10,7 +10,7 @@ ARG NODE_IMAGE=mirror.gcr.io/library/node:22.24.0-trixie-slim
 
 ARG GO_IMAGE=mirror.gcr.io/library/golang:1.26.12-trixie
 
-# The workbench UI is argus-core's: its files at the commit go.mod pins.
+# The workbench UI is argus-knowledge-base's: its files at the commit go.mod pins.
 FROM ${GO_IMAGE} AS core
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOFLAGS=-mod=readonly
 WORKDIR /src

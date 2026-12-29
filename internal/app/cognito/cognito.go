@@ -17,8 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gstamatakis95/argus-core/ports/identity"
-	"github.com/gstamatakis95/argus-core/ports/telemetry"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/identity"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/telemetry"
 )
 
 // maxAnswer bounds what the token endpoint may answer.

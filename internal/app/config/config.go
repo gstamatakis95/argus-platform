@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gstamatakis95/argus-core/server"
+	"github.com/gstamatakis95/argus-knowledge-base/server"
 
 	"github.com/gstamatakis95/argus-platform/internal/app/bedrock"
 	"github.com/gstamatakis95/argus-platform/internal/app/rum"

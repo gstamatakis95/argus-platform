@@ -14,7 +14,7 @@ import (
 
 	"github.com/cedar-policy/cedar-go"
 
-	"github.com/gstamatakis95/argus-core/ports/access"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/access"
 )
 
 // namespace is the Cedar namespace of every Argus entity type and action.

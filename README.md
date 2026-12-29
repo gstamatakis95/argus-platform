@@ -1,6 +1,6 @@
 # Argus platform
 
-[argus-core](https://github.com/gstamatakis95/argus-core) reads documents and builds a graph of facts that people can check. This repository runs it as a service for many teams: sign-in, workspaces, roles, storage in the cloud, and one command to run all of it on a laptop.
+[argus-knowledge-base](https://github.com/gstamatakis95/argus-knowledge-base) reads documents and builds a graph of facts that people can check. This repository runs it as a service for many teams: sign-in, workspaces, roles, storage in the cloud, and one command to run all of it on a laptop.
 
 <picture><source media="(max-width: 1199px)" srcset="docs/diagrams/overview-phone.svg">
 <img src="docs/diagrams/overview.svg" alt="The whole service: Cloudflare in front, one Go program, and data in AWS"></picture>
@@ -23,7 +23,7 @@ To run only the program, with sample data and a Postgres of your own:
 
 ```sh
 export ARGUS_DATABASE_URL=postgres://argus_app:argus_app@localhost:5432/argus
-go run ./cmd/argus-platform demo --set telemetry=none --gold ../argus-core/benchmarks/gold     # http://127.0.0.1:8000
+go run ./cmd/argus-platform demo --set telemetry=none     # http://127.0.0.1:8000
 ```
 
 ## Where things are

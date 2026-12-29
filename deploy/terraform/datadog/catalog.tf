@@ -32,9 +32,9 @@ variable "repository_url" {
 }
 
 variable "core_repository_url" {
-  description = "URL of argus-core, which holds most of the code the programs run (go.mod pins the commit)."
+  description = "URL of argus-knowledge-base, which holds most of the code the programs run (go.mod pins the commit)."
   type        = string
-  default     = "https://github.com/gstamatakis95/argus-core"
+  default     = "https://github.com/gstamatakis95/argus-knowledge-base"
 }
 
 locals {
@@ -49,7 +49,7 @@ locals {
     url  = "${local.catalog_app_url}${datadog_dashboard_json.overview[0].url}"
   }] : []
 
-  # Shared by every process of the app image: go.mod pins argus-core.
+  # Shared by every process of the app image: go.mod pins argus-knowledge-base.
   catalog_app_shared = [
     "cmd/argus-platform/**", "go.mod", "go.sum", "internal/app/config/**", "internal/app/database/**",
     "internal/app/datadog/**", "internal/app/metrics/**",
@@ -99,7 +99,7 @@ locals {
   catalog_services = {
     (local.services.web) = {
       display     = "Argus workbench"
-      description = "The workbench in people's browsers, watched by Real User Monitoring. Its files are argus-core's, the edge serves them."
+      description = "The workbench in people's browsers, watched by Real User Monitoring. Its files are argus-knowledge-base's, the edge serves them."
       tier        = "2"
       type        = "web"
       languages   = ["js"]

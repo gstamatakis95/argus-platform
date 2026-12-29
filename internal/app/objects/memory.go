@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gstamatakis95/argus-core/ports/blob"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/blob"
 )
 
 // Memory keeps objects in the process.

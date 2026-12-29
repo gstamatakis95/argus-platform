@@ -6,7 +6,7 @@ package agents
 import (
 	_ "embed"
 
-	"github.com/gstamatakis95/argus-core/ports/operations"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/operations"
 )
 
 //go:embed uploads.json

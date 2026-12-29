@@ -1,7 +1,7 @@
 // The diagrams about how the service runs: what is where, and what happens to a request, a write and an upload.
 package main
 
-import "github.com/gstamatakis95/argus-core/tools/draw"
+import "github.com/gstamatakis95/argus-knowledge-base/tools/draw"
 
 // programs are the parts of the service that run as programs.
 var programs = [][2]string{
@@ -43,7 +43,7 @@ func overview() *canvas {
 	return c
 }
 
-// coreParts is what argus-core holds.
+// coreParts is what argus-knowledge-base holds.
 var coreParts = []string{"Algorithms and reasoning", "The workbench", "People, teams, roles and workspaces",
 	"The API and the agent tools", "Interfaces, each with a simple default"}
 
@@ -53,8 +53,8 @@ var platformParts = []string{"Sign-in with Google, Verified Permissions", "OpenS
 
 // twoRepos shows what belongs to core and what belongs here.
 func twoRepos() *canvas {
-	c := draw.New(960, 330, "What is in argus-core and what is in argus-platform")
-	c.Area(30, 30, 400, 270, "argus-core, the product")
+	c := draw.New(960, 330, "What is in argus-knowledge-base and what is in argus-platform")
+	c.Area(30, 30, 400, 270, "argus-knowledge-base, the product")
 	for i, t := range coreParts {
 		c.Box(50, 66+float64(i)*46, 360, 38, draw.Agent, t)
 	}
@@ -259,7 +259,7 @@ func twoReposPhone(p *phone) {
 		}
 	})
 	p.Down("builds on")
-	p.Area("argus-core, the product", func() {
+	p.Area("argus-knowledge-base, the product", func() {
 		for _, t := range coreParts {
 			p.Box(draw.Agent, t)
 		}

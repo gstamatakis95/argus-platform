@@ -23,7 +23,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/gstamatakis95/argus-core/ports/blob"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/blob"
 
 	"github.com/gstamatakis95/argus-platform/internal/app/cognito"
 	"github.com/gstamatakis95/argus-platform/internal/app/config"

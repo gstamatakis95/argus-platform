@@ -4,7 +4,7 @@ The Datadog integration has to be **opt-in**, so nobody who does not use Datadog
 
 ## 1. One port in core, a sink chosen at start
 
-Core reports what it does through its public package [`ports/telemetry`](https://github.com/gstamatakis95/argus-core/tree/main/ports/telemetry) and never imports a vendor library. `ARGUS_TELEMETRY` picks the sink when the process starts. Core's own binary defaults to `none`, which makes every call a no-op. `argus-platform` registers the sink `datadog` (`internal/app/datadog`) and defaults to it, so the platform runs with every integration on, `ARGUS_TELEMETRY=none` opts out anywhere. A sink that cannot start (no API key in agentless mode) leaves telemetry off with one warning: telemetry never fails a request. LLM Observability asks the Agent first whether it takes its data, while no Agent answers, everything else runs and the sink asks again once a minute.
+Core reports what it does through its public package [`ports/telemetry`](https://github.com/gstamatakis95/argus-knowledge-base/tree/main/ports/telemetry) and never imports a vendor library. `ARGUS_TELEMETRY` picks the sink when the process starts. Core's own binary defaults to `none`, which makes every call a no-op. `argus-platform` registers the sink `datadog` (`internal/app/datadog`) and defaults to it, so the platform runs with every integration on, `ARGUS_TELEMETRY=none` opts out anywhere. A sink that cannot start (no API key in agentless mode) leaves telemetry off with one warning: telemetry never fails a request. LLM Observability asks the Agent first whether it takes its data, while no Agent answers, everything else runs and the sink asks again once a minute.
 
 ![One port, a sink chosen at start](diagrams/27-observability/01-telemetry-port.svg)
 
@@ -16,7 +16,7 @@ Rules the port enforces:
 
 ## 2. Where the hooks are
 
-| Where (argus-core unless noted) | Metrics | Span |
+| Where (argus-knowledge-base unless noted) | Metrics | Span |
 | --- | --- | --- |
 | HTTP (`server/observe.go`, the span is `internal/app/datadog/http.go` here) | `argus.http.requests`, `.latency`, `.in_flight` | `http.request`, named by the route |
 | gRPC (`internal/kit/rpc`) | `argus.rpc.requests`, `.latency` by service, method and code | inside the request's span |

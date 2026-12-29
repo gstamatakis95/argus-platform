@@ -1,5 +1,5 @@
-// Command argus-platform is Argus as the platform runs it: core (github.com/gstamatakis95/argus-core/server) with
-// OpenSearch for the search documents, S3 for files, the access gate in front and Datadog behind. Every process is
+// Command argus-platform is Argus as the platform runs it: core (github.com/gstamatakis95/argus-knowledge-base/server)
+// with OpenSearch for the search documents, S3 for files, the access gate in front and Datadog behind. Every process is
 // this binary with a subcommand:
 //
 //	argus-platform serve [--addr :8000]   the API, the workbench, gRPC and MCP at /mcp
@@ -29,7 +29,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/gstamatakis95/argus-core/ports/telemetry"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/telemetry"
 
 	"github.com/gstamatakis95/argus-platform/internal/app/config"
 	"github.com/gstamatakis95/argus-platform/internal/app/database"

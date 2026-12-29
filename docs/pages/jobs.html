@@ -13,7 +13,7 @@
 </ol>
 <p>An idle worker asks the table once a second whether anything is due. That is one indexed read, and it takes no lock.</p>
 <p>The workbench does not use this path yet. It still sends files through the API, which stores them in the same place and writes the same kind of job.</p>
-<p>Cloning a namespace is a job as well, one for each clone, and so is loading a sample. So is every run of a rule on graph changes. So is keeping a <a href="https://github.com/gstamatakis95/argus-core/blob/main/docs/pages/live-documents.html">live document</a> current. A rule that waits is a job with a later start, so it costs nothing until then.</p>
+<p>Cloning a namespace is a job as well, one for each clone, and so is loading a sample. So is every run of a rule on graph changes. So is keeping a <a href="https://github.com/gstamatakis95/argus-knowledge-base/blob/main/docs/pages/live-documents.html">live document</a> current. A rule that waits is a job with a later start, so it costs nothing until then.</p>
 
 <h2 id="whose-turn-it-is">Whose turn it is</h2>
 <picture><source media="(max-width: 1199px)" srcset="../diagrams/fair-queue-phone.svg">
@@ -42,7 +42,7 @@ argus-platform jobs requeue --kind upload  # give the parked ones another try
 <table>
 <thead><tr><th>Where</th><th>What</th></tr></thead>
 <tbody>
-<tr><td><a href="https://github.com/gstamatakis95/argus-core/tree/main/internal/kit/jobs">core's <code>internal/kit/jobs</code></a></td><td>The table <code>argus_ops.jobs</code> and the rules for taking a job, in SQL</td></tr>
+<tr><td><a href="https://github.com/gstamatakis95/argus-knowledge-base/tree/main/internal/kit/jobs">core's <code>internal/kit/jobs</code></a></td><td>The table <code>argus_ops.jobs</code> and the rules for taking a job, in SQL</td></tr>
 <tr><td><code>internal/app/work</code></td><td>What the worker does for each kind of job</td></tr>
 <tr><td><code>internal/app/uploads</code></td><td>The upload API</td></tr>
 <tr><td><code>internal/app/agents</code></td><td>What agents can do over MCP besides everything in core</td></tr>

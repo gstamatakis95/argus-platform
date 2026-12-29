@@ -8,4 +8,4 @@ Design notes from the time each part was built. They keep the reasons behind a c
 | [28](28-jobs-queue.md) | Why the queue is a Postgres table, and how it works | [jobs](../pages/jobs.html) |
 | [29](29-access.md) | How roles become Cedar policies, and every rule about people | [access](../pages/access.html) |
 
-Notes with lower numbers belonged to argus-core. What still holds is in [its guides](https://github.com/gstamatakis95/argus-core/blob/main/docs/pages/index.html), the rest is in its git history.
+Notes with lower numbers belonged to argus-knowledge-base. What still holds is in [its guides](https://github.com/gstamatakis95/argus-knowledge-base/blob/main/docs/pages/index.html), the rest is in its git history.

@@ -1,7 +1,7 @@
 // The diagrams about people: how somebody signs in, who a request is from, and how two engines decide about a right.
 package main
 
-import "github.com/gstamatakis95/argus-core/tools/draw"
+import "github.com/gstamatakis95/argus-knowledge-base/tools/draw"
 
 // signInSteps are the steps of a sign-in with Google.
 var signInSteps = []struct {
@@ -87,7 +87,7 @@ func whoAsksPhone(p *phone) {
 // twoEngines shows how Cedar and Verified Permissions decide together.
 func twoEngines() *canvas {
 	c := draw.New(960, 310, "Two engines answer the same question, and both have to say yes")
-	core := c.Box(30, 105, 200, 100, draw.Plain, "argus-core asks", "may this person do this here?")
+	core := c.Box(30, 105, 200, 100, draw.Plain, "argus-knowledge-base asks", "may this person do this here?")
 	local := c.Box(310, 40, 270, 86, draw.Agent, "Cedar, in the app", "reads the roles in Postgres")
 	cloud := c.Box(310, 184, 270, 86, draw.Agent, "Verified Permissions", "reads its copy of the roles")
 	c.Box(670, 105, 260, 100, draw.Store, "Yes, if both say yes", "when they disagree it is no, and an alert")
@@ -100,7 +100,7 @@ func twoEngines() *canvas {
 
 // twoEnginesPhone is twoEngines for a phone.
 func twoEnginesPhone(p *phone) {
-	p.Box(draw.Plain, "argus-core asks", "may this person do this here?")
+	p.Box(draw.Plain, "argus-knowledge-base asks", "may this person do this here?")
 	p.Branch(func() {
 		p.Box(draw.Agent, "Cedar, in the app", "reads the roles in Postgres")
 		p.Box(draw.Agent, "Verified Permissions", "reads its copy of the roles")

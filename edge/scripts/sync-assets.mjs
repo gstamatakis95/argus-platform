@@ -2,10 +2,10 @@
 /**
  * Copies the workbench UI into ./public (git-ignored), which wrangler.jsonc serves as static assets.
  *
- * The UI belongs to argus-core. Source, first that exists:
+ * The UI belongs to argus-knowledge-base. Source, first that exists:
  *   the folder in the first argument, as the edge image does
- *   the pinned argus-core, written out with `go run ./tools/workbench` (go.mod names the commit), which gets every
- *   argument that starts with a dash and what follows it, such as -version
+ *   the pinned argus-knowledge-base, written out with `go run ./tools/workbench` (go.mod names the commit), which gets
+ *   every argument that starts with a dash and what follows it, such as -version
  * The files land under public/app/ (the URLs the UI uses: /app/app.css, /app/js/main.js) and the UI's
  * index.html also becomes public/index.html, so `/` serves the workbench as the lab server does.
  * With no source it writes a placeholder index.html and exits 0.
@@ -22,7 +22,7 @@ const args = process.argv.slice(2)
 const given = args[0]?.startsWith("-") ? undefined : args[0]
 const pinned = mkdtempSync(join(tmpdir(), "workbench-"))
 
-/** Writes the UI of the pinned argus-core into a temporary folder, undefined without Go. */
+/** Writes the UI of the pinned argus-knowledge-base into a temporary folder, undefined without Go. */
 function fromGo() {
 	try {
 		execFileSync("go", ["run", "./tools/workbench", ...args, pinned], {
@@ -44,9 +44,11 @@ mkdirSync(publicDir, { recursive: true })
 if (source === undefined) {
 	writeFileSync(
 		join(publicDir, "index.html"),
-		"<!doctype html><title>Argus</title><p>Workbench UI not synced: there is no Go to read argus-core with.</p>\n",
+		"<!doctype html><title>Argus</title><p>Workbench UI not synced: there is no Go to read argus-knowledge-base with.</p>\n",
 	)
-	console.warn("sync-assets: no argus-core UI found (name a folder with it or install Go), wrote a placeholder")
+	console.warn(
+		"sync-assets: no argus-knowledge-base UI found (name a folder with it or install Go), wrote a placeholder",
+	)
 } else {
 	cpSync(source, join(publicDir, "app"), { recursive: true })
 	cpSync(join(source, "index.html"), join(publicDir, "index.html"))

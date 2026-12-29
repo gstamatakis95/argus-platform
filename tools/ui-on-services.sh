@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Run argus-core's workbench browser suites against argus-platform on Postgres + OpenSearch. Core's own runner gives
-# each suite an empty database and an index prefix of its own, runs some side by side and tries a failed one again. The
-# suites and the sample data are those of the argus-core commit go.mod pins, read from the Go module cache.
+# Run argus-knowledge-base's workbench browser suites against argus-platform on Postgres + OpenSearch. Core's own runner
+# gives each suite an empty database and an index prefix of its own, runs some side by side and tries a failed one again.
+# The suites and the sample data are those of the argus-knowledge-base commit go.mod pins, read from the Go module cache.
 #
 #   tools/ui-on-services.sh [suite ...]
 #
@@ -13,8 +13,8 @@ set -u
 cd "$(dirname "$0")/.." || exit 1
 export UI_PG_URL=${ARGUS_UI_PG:-postgresql://argus_app:argus_app@localhost:5432/argus}
 export UI_OS_URL=${ARGUS_UI_OS:-opensearch+http://localhost:9200}
-go mod download github.com/gstamatakis95/argus-core || exit 1
-core=$(go list -m -f '{{.Dir}}' github.com/gstamatakis95/argus-core) || exit 1
+go mod download github.com/gstamatakis95/argus-knowledge-base || exit 1
+core=$(go list -m -f '{{.Dir}}' github.com/gstamatakis95/argus-knowledge-base) || exit 1
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 platform=${ARGUS_BIN:-$work/argus-platform}

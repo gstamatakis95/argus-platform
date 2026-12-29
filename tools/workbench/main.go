@@ -1,5 +1,5 @@
-// Command workbench writes the workbench UI of the argus-core release go.mod pins into a folder, for the edge Worker
-// to serve as static assets (edge/scripts/sync-assets.mjs and deploy/images/edge.Dockerfile):
+// Command workbench writes the workbench UI of the argus-knowledge-base release go.mod pins into a folder, for the edge
+// Worker to serve as static assets (edge/scripts/sync-assets.mjs and deploy/images/edge.Dockerfile):
 //
 //	go run ./tools/workbench [-rum-application ID -rum-token TOKEN] [-env NAME] [-version V] DIR
 //
@@ -15,7 +15,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/gstamatakis95/argus-core/workbench"
+	"github.com/gstamatakis95/argus-knowledge-base/workbench"
 
 	"github.com/gstamatakis95/argus-platform/internal/app/rum"
 )

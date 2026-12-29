@@ -16,7 +16,7 @@ export KUBECONFIG := $(CURDIR)/.argus/kubeconfig
 TOOLS := .argus/bin/ready
 TOOL_MODULES := github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 \
 	gotest.tools/gotestsum@v1.13.0
-CORE := github.com/gstamatakis95/argus-core
+CORE := github.com/gstamatakis95/argus-knowledge-base
 # Every file git knows, so that build output in edge/ is not read.
 PROSE = $(shell git ls-files -co --exclude-standard | grep -vE '(^|/)(gen|vendor|testdata|dist)/')
 
@@ -81,7 +81,7 @@ test: ## Every Go test, in memory without a server (ARGUS_TEST_DATABASE_URL, ARG
 race: services ## Every Go test on Postgres, OpenSearch and S3, with the race detector
 	$(TEST_ENV) go test -race -timeout 30m ./...
 
-ui: services ## argus-core's browser suites on this program, Postgres and OpenSearch (SUITES="smoke graph" for some, needs Node and Playwright)
+ui: services ## argus-knowledge-base's browser suites on this program, Postgres and OpenSearch (SUITES="smoke graph" for some, needs Node and Playwright)
 	ARGUS_UI_PG="$(TEST_PG)" ARGUS_UI_OS=opensearch+http://localhost:59200 SETTLE_MS=$${SETTLE_MS:-2000} tools/ui-on-services.sh $(SUITES)
 
 edge: ## The edge Worker: types, lint, tests in workerd, a bundle (needs Node and pnpm)

@@ -48,7 +48,7 @@ locals {
     }
     delivery = {
       title       = "Argus · Delivery"
-      description = "How changes reach main in argus-core and argus-platform: pull requests, tests, and what keeps failing."
+      description = "How changes reach main in argus-knowledge-base and argus-platform: pull requests, tests, and what keeps failing."
       groups      = local.delivery_dashboard_groups
     }
   }
