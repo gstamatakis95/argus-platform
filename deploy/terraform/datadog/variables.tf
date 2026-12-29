@@ -308,6 +308,18 @@ variable "refused_sign_ins_critical" {
   default     = 100
 }
 
+variable "stream_interruptions_critical" {
+  description = "Interruptions of one stream in 15 minutes that alert. A queue that is down is tried about 20 times."
+  type        = number
+  default     = 5
+}
+
+variable "stream_refused_critical" {
+  description = "Entries of one stream refused in an hour that alert."
+  type        = number
+  default     = 20
+}
+
 variable "rate_limited_critical" {
   description = "Requests refused at the edge in 15 minutes that alert."
   type        = number

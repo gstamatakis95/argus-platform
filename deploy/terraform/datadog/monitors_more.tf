@@ -171,6 +171,42 @@ locals {
       on_missing_data = "resolve"
     }
 
+    "stream-interrupted" = {
+      name = "A stream keeps failing"
+      type = "query alert"
+      query = join("", [
+        "sum(last_15m):sum:argus.stream.interruptions{env:${var.env}} by {stream}.as_count()",
+        " > ${var.stream_interruptions_critical}",
+      ])
+      service         = local.services.worker
+      priority        = 2
+      critical        = var.stream_interruptions_critical
+      message         = <<-EOT
+        {{#is_alert}}The stream {{stream.name}} was interrupted {{value}} times in 15 minutes, so little or nothing comes in.{{/is_alert}}
+        {{#is_recovery}}The stream {{stream.name}} runs again.{{/is_recovery}}
+        The worker's log says whether the queue or the database failed. The queue keeps the messages until they are stored.
+      EOT
+      on_missing_data = "resolve"
+    }
+
+    "stream-refused" = {
+      name = "Entries of a stream are refused"
+      type = "query alert"
+      query = join("", [
+        "sum(last_1h):sum:argus.stream.entries{env:${var.env},outcome:refused} by {stream}.as_count()",
+        " > ${var.stream_refused_critical}",
+      ])
+      service         = local.services.worker
+      priority        = 3
+      critical        = var.stream_refused_critical
+      message         = <<-EOT
+        {{#is_alert}}{{value}} entries of {{stream.name}} could not be stored in the last hour. They are left out.{{/is_alert}}
+        {{#is_recovery}}The entries of {{stream.name}} are stored again.{{/is_recovery}}
+        The worker's log names each entry and what is wrong with it. Often the sender changed its format.
+      EOT
+      on_missing_data = "resolve"
+    }
+
     "rate-limited" = {
       name = "Many requests refused at the edge"
       type = "query alert"

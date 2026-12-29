@@ -23,7 +23,7 @@ locals {
   dashboards = {
     app = {
       title       = "Argus · App"
-      description = "The app step by step: the browser, requests, documents in, agent runs, reviews, automations, answer tests, search and Ask, the relay."
+      description = "The app step by step: the browser, requests, documents and streams in, records, clusters, taxonomies, agent runs, reviews, automations, answer tests, search and Ask, the relay."
       groups      = local.app_dashboard_groups
     }
     platform = {

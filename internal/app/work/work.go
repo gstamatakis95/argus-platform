@@ -1,7 +1,7 @@
 // Package work runs the jobs of the queue: files the browser put into S3, and core's own, which are
 // files dropped on the workbench, facts to learn from a document, copies of namespaces and rules. Beside the jobs it
-// returns expired leases, gives up on uploads that never came and on jobs no handler knows, and samples the table into
-// argus.jobs.*.
+// returns expired leases, gives up on uploads that never came and on jobs no handler knows, samples the table into
+// argus.jobs.*, and takes in the messages of the streams.
 package work
 
 import (
@@ -46,6 +46,7 @@ type Reader interface {
 	ReadFile(ctx context.Context, s scope.Scope, f server.File) (map[string]any, error)
 	JobHandlers() map[string]jobs.Handler
 	ResumeRules(ctx context.Context) error
+	Listen(ctx context.Context) error
 }
 
 // Worker works the queue. Bucket is nil when no bucket is configured: then the process that took a dropped file reads
@@ -180,12 +181,25 @@ func (w *Worker) resume(ctx context.Context) {
 	}
 }
 
-// Run works the queue until ctx ends, then waits for running jobs to finish.
+// Run works the queue and listens to the streams until ctx ends, then waits for running jobs to finish. A stream that
+// can never work stops it with an error.
 func (w *Worker) Run(ctx context.Context) error {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	heard := make(chan error, 1)
+	go func() {
+		err := w.Core.Listen(ctx)
+		if err != nil {
+			stop()
+		}
+		heard <- err
+	}()
 	go w.resume(ctx)
 	go repeat(ctx, reapEvery, "sweep the jobs", w.Sweep)
 	go repeat(ctx, sampleEvery, "sample the jobs", w.Sample)
-	return w.Queue.Run(ctx, w.queueWorker())
+	err := w.Queue.Run(ctx, w.queueWorker())
+	stop()
+	return errors.Join(err, <-heard)
 }
 
 // repeat calls fn now and then every interval until ctx ends. A failure is logged and tried again.

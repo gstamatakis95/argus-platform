@@ -11,10 +11,12 @@ locals {
   no_probes = "!route:/healthz,!route:/readyz,!route:/health"
 
   # Requests that wait for a language model take seconds by nature. They have their own limits, on argus.ask.latency
-  # and argus.llm.latency, so the limit for ordinary requests leaves them out.
+  # and argus.llm.latency, so the limit for ordinary requests leaves them out. Clusters are left out as a whole: the first
+  # look at them loads and groups all documents of a workspace, which argus.clusters.duration measures.
   no_models = join(",", [
     "!route:/ask", "!route:/argus.ask.v1.askservice/ask", "!route:/argus.reasoner.v1.reasonerservice/ask",
     "!route:/argus.extraction.v1.extractionservice/preview", "!route:/argus.llmgateway.v1.*",
+    "!route:/argus.clusters.v1.*", "!route:/argus.taxonomies.v1.taxonomiesservice/askforchanges",
   ])
 
   monitor_definitions = {
