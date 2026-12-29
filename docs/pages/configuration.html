@@ -88,6 +88,11 @@ models:
 <p>The chart writes <code>config</code> of its values into a ConfigMap, and the pods start again when it changes. It adds <code>env</code> and <code>uploads_bucket</code> itself. On the local stack it also adds the address of OpenSearch, and <code>telemetry: none</code> unless an Agent is installed (<code>DD_API_KEY=... make up</code>).</p>
 <pre><code class="language-bash">ARGUS_HELM_ARGS="--set config.log_level=debug" make deploy
 </code></pre>
+<p>A password that <code>config</code> only names, such as <code>password_env</code> of a <a href="https://github.com/gstamatakis95/argus-knowledge-base/blob/main/docs/pages/streams.html">Kafka topic</a>, reaches the pods through <code>extraEnv</code>. Keep the password itself in a Kubernetes Secret:</p>
+<pre><code class="language-yaml">extraEnv:
+  - name: KAFKA_PASSWORD
+    valueFrom: {secretKeyRef: {name: argus-kafka, key: password}}
+</code></pre>
 <p>For the cloud, <code>deploy/aws/deploy.sh</code> fills in what Terraform knows. The two ids of Datadog's browser monitoring go into the page that the edge serves, in the same step.</p>
 
 <h2 id="running-without-a-model">Running without a model</h2>
