@@ -66,18 +66,24 @@ locals {
       rows = [
         [
           {
-            title = "Calls by result", w = 3, display = "bars"
+            title = "Calls by result", w = 4, display = "bars"
             q     = "sum:argus.llm.calls{${local.e}} by {outcome}.as_count()"
           },
-          { title = "Failed calls by provider and model", w = 3, display = "bars"
+          { title = "Failed calls by provider and model", w = 4, display = "bars"
             q     = "sum:argus.llm.calls{${local.e},outcome:error} by {provider,model}.as_count()"
           },
           {
-            title = "Refused by the budget cap", w = 3, display = "bars"
+            title = "Answers that could not be read, by step", w = 4, display = "bars"
+            q     = "sum:argus.llm.unusable{${local.e}} by {step}.as_count()"
+          },
+        ],
+        [
+          {
+            title = "Refused by the budget cap", w = 6, display = "bars"
             q     = "sum:argus.llm.budget_exceeded{${local.e}} by {step}.as_count()"
           },
           {
-            title = "Costs that could not be written down", w = 3, display = "bars"
+            title = "Costs that could not be written down", w = 6, display = "bars"
             q     = "sum:argus.llm.ledger_errors{${local.e}} by {op}.as_count()"
           },
         ],

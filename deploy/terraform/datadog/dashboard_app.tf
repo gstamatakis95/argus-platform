@@ -1,5 +1,5 @@
 # "Argus · App": the app's own metrics, in the order work flows: the page in the browser, requests, documents in,
-# agent runs, the knowledge base, people reviewing, automations, answer tests and alerts, search and Ask, then the relay
+# streams, records, clusters, taxonomies, agent runs, the knowledge base, people reviewing, automations, answer tests and alerts, search and Ask, then the relay
 # that keeps search up to date. The names are the catalogue of core's
 # telemetry port. Model calls have their own dashboard (dashboard_llm.tf).
 
@@ -91,6 +91,71 @@ locals {
           q     = "sum:argus.uploads.files{${local.e}} by {outcome}.as_count()"
         },
         { title = "Bytes dropped", q = "sum:argus.uploads.bytes{${local.e}}.as_count()", w = 4, display = "bars" },
+      ]]
+    },
+    {
+      title = "Streams, such as a topic of Kafka", color = "outside"
+      rows = [[
+        {
+          title = "Entries by result", w = 3, display = "bars"
+          q     = "sum:argus.stream.entries{${local.e}} by {stream,outcome}.as_count()"
+        },
+        {
+          title = "Age of a message once it is stored, slowest 5% (s)", w = 3
+          q     = "p95:argus.stream.delay{${local.e}} by {stream}"
+        },
+        {
+          title = "Interruptions", w = 3, display = "bars"
+          q     = "sum:argus.stream.interruptions{${local.e}} by {stream}.as_count()"
+          crit  = var.stream_interruptions_critical
+        },
+        {
+          title = "Paused, because many documents wait to be read (1 is yes)", w = 3, display = "area"
+          q     = "max:argus.stream.paused{${local.e}} by {stream}"
+        },
+      ]]
+    },
+    {
+      title = "Records with fields, and links between them", color = "ours"
+      rows = [[
+        {
+          title = "Records written to the graph or taken out", w = 6, display = "bars"
+          q     = "sum:argus.records.written{${local.e}} by {outcome}.as_count()"
+        },
+        {
+          title = "Fields that name another record: found, or not there yet", w = 6, display = "bars"
+          q     = "sum:argus.records.links{${local.e}} by {outcome}.as_count()"
+        },
+      ]]
+    },
+    {
+      title = "Clusters", color = "ours"
+      rows = [[
+        {
+          title = "Documents by step: taken in, read by a model, added to a pin", w = 4, display = "bars"
+          q     = "sum:argus.clusters.documents{${local.e}} by {step}.as_count()"
+        },
+        {
+          title = "Time per step, slowest 5% (s)", w = 4
+          q     = "p95:argus.clusters.duration{${local.e}} by {step}"
+        },
+        {
+          title = "Documents a program keeps in memory", w = 4
+          q     = "max:argus.clusters.held{${local.e}} by {service}"
+        },
+      ]]
+    },
+    {
+      title = "Taxonomies", color = "ours"
+      rows = [[
+        {
+          title = "Documents filed, by who found the place", w = 6, display = "bars"
+          q     = "sum:argus.taxonomies.documents{${local.e}} by {found_by}.as_count()"
+        },
+        {
+          title = "Changes of a tree: made, suggested, accepted, rejected", w = 6, display = "bars"
+          q     = "sum:argus.taxonomies.changes{${local.e}} by {outcome}.as_count()"
+        },
       ]]
     },
     {
