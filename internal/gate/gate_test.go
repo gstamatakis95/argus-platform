@@ -74,7 +74,7 @@ func TestGate(t *testing.T) {
 		{"a session", []string{edgeHeader, "edge", "Cookie", "argus_session=x"}, 200, "false  false", "false  false"},
 	} {
 		for want, g := range map[*string]*Gate{&c.loose: New(cfg), &c.required: New(strict)} {
-			if code, got := ask(g, "/ontology", c.headers...); code != c.code || got != *want {
+			if code, got := ask(g, "/ontology/export", c.headers...); code != c.code || got != *want {
 				t.Errorf("%s: %d %q, want %d %q", c.name, code, got, c.code, *want)
 			}
 		}
@@ -84,7 +84,7 @@ func TestGate(t *testing.T) {
 // TestHealthIsOpen asks for the health checks without credentials, and that a missing secret opens nothing.
 func TestHealthIsOpen(t *testing.T) {
 	g := New(config.Config{Env: "test"})
-	for path, want := range map[string]int{"/health": 200, "/healthz": 200, "/readyz": 200, "/ontology": 401} {
+	for path, want := range map[string]int{"/health": 200, "/healthz": 200, "/readyz": 200, "/ontology/export": 401} {
 		if code, _ := ask(g, path, "Authorization", ""); code != want {
 			t.Errorf("%s: %d, want %d", path, code, want)
 		}

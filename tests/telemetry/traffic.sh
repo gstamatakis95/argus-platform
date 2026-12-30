@@ -40,13 +40,21 @@ up argus-worker "$out/argus-platform" worker --set env=test
 end=$((SECONDS + seconds))
 while ((SECONDS < end))
 do
-  for path in health documents entities ontology review/items "search?q=refund" "search?q=price&mode=lexical" \
-    "ask?q=Who+asked+for+a+refund" ui/queue nowhere
+  curl -s -o /dev/null http://localhost:8000/health
+  curl -s -o /dev/null http://localhost:8000/nowhere
+  while read -r service message
   do
-    curl -s -o /dev/null "http://localhost:8000/$path"
-  done
-  curl -s -o /dev/null -X POST -H "content-type: application/json" -d "{}" \
-    http://localhost:8000/argus.access.v1.AccessService/Me
+    curl -s -o /dev/null -H "content-type: application/json" -d "$message" "http://localhost:8000/argus.$service"
+  done <<'CALLS'
+knowledge.v1.SourcesService/ListSources {}
+knowledge.v1.KnowledgeService/ListEntities {}
+registry.v1.OntologyService/GetDocument {}
+review.v1.ReviewService/ListItems {}
+search.v1.SearchService/Search {"query":"refund"}
+search.v1.SearchService/Search {"query":"price"}
+ask.v1.AskService/Ask {"question":"Who asked for a refund"}
+access.v1.AccessService/Me {}
+CALLS
   sleep 2
 done
 for pid in "${pids[@]}"

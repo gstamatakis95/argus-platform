@@ -26,7 +26,7 @@ text{font-family:"Argus Sans",system-ui,sans-serif;fill:var(--ink)}
 <text class="body" x="44" y="75.5">in the browser</text>
 <rect class="box plain" x="495" y="30" width="435" height="60" rx="8"/>
 <text class="strong" x="509" y="53.5">Programs and agents</text>
-<text class="body" x="509" y="75.5">REST, gRPC and MCP</text>
+<text class="body" x="509" y="75.5">Connect, gRPC and MCP</text>
 <rect class="area" x="30" y="124" width="900" height="104" rx="14"/>
 <text class="strong" x="46" y="149">Cloudflare</text>
 <rect class="box plain" x="50" y="156" width="860" height="60" rx="8"/>

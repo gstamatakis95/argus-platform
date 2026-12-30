@@ -77,7 +77,13 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 describe("login", () => {
-	const paths = ["/ui/entities", "/health", "/mcp", "/sign-in", "/internal/tap/status"]
+	const paths = [
+		"/argus.knowledge.v1.KnowledgeService/ListEntities",
+		"/health",
+		"/mcp",
+		"/sign-in",
+		"/internal/tap/status",
+	]
 
 	it("refuses a stranger on every route but /healthz", async () => {
 		for (const path of paths) expect(await call(path)).toEqual({ status: 401, reached: 0 })
@@ -108,7 +114,10 @@ describe("login", () => {
 		const headers = { [LOGIN_HEADER]: await token() }
 		expect(await call("/", {}, { ASSETS })).toEqual({ status: 401, reached: 0 })
 		expect(await call("/", { headers }, { ASSETS })).toEqual({ status: 200, reached: 0 })
-		expect(await call("/ui/entities", { headers }, { ASSETS })).toEqual({ status: 200, reached: 1 })
+		expect(await call("/argus.knowledge.v1.KnowledgeService/ListEntities", { headers }, { ASSETS })).toEqual({
+			status: 200,
+			reached: 1,
+		})
 	})
 
 	it("refuses a machine's write while EDGE_API_TOKEN is empty", async () => {
@@ -132,7 +141,10 @@ describe("login", () => {
 
 	it("lets a signed-in person read, and write from the app's own pages only", async () => {
 		const login = { [LOGIN_HEADER]: await token() }
-		expect(await call("/ui/entities", { headers: login })).toEqual({ status: 200, reached: 1 })
+		expect(await call("/argus.knowledge.v1.KnowledgeService/ListEntities", { headers: login })).toEqual({
+			status: 200,
+			reached: 1,
+		})
 		const write = (extra: Record<string, string>) =>
 			call("/ingest", { method: "POST", body: "{}", headers: { ...login, ...extra } })
 		expect((await write({ origin: EDGE })).status).toBe(200)
@@ -166,17 +178,19 @@ describe("login", () => {
 			"%.%.%",
 		]
 		for (const t of bad) {
-			expect(await call("/ui/entities", { headers: { [LOGIN_HEADER]: t } })).toEqual({ status: 401, reached: 0 })
+			expect(
+				await call("/argus.knowledge.v1.KnowledgeService/ListEntities", { headers: { [LOGIN_HEADER]: t } }),
+			).toEqual({ status: 401, reached: 0 })
 		}
 	})
 
 	it("answers 503 when the keys cannot be read, and fetches them once for many requests", async () => {
 		const headers = { [LOGIN_HEADER]: await token() }
-		await call("/ui/entities", { headers })
-		await call("/ui/entities", { headers })
+		await call("/argus.knowledge.v1.KnowledgeService/ListEntities", { headers })
+		await call("/argus.knowledge.v1.KnowledgeService/ListEntities", { headers })
 		expect(globalThis.fetch).toHaveBeenCalledTimes(1)
 		resetLoginKeys()
 		vi.mocked(globalThis.fetch).mockResolvedValue(new Response("no", { status: 500 }))
-		expect((await call("/ui/entities", { headers })).status).toBe(503)
+		expect((await call("/argus.knowledge.v1.KnowledgeService/ListEntities", { headers })).status).toBe(503)
 	})
 })

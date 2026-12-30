@@ -58,8 +58,13 @@ describe("auth", () => {
 		expect(wrong.headers.get("www-authenticate")).toContain("invalid_token")
 		expect((await call(post({ authorization: "Bearer s3cret" }), o)).status).toBe(200)
 		expect((await call(new Request("https://edge.test/mcp", { method: "POST", body: "{}" }), o)).status).toBe(401)
-		expect((await call(new Request("https://edge.test/ui/entities"), o)).status).toBe(200)
-		expect(origin.seen.map((r) => new URL(r.url).pathname)).toEqual(["/ingest", "/ui/entities"])
+		expect(
+			(await call(new Request("https://edge.test/argus.knowledge.v1.KnowledgeService/ListEntities"), o)).status,
+		).toBe(200)
+		expect(origin.seen.map((r) => new URL(r.url).pathname)).toEqual([
+			"/ingest",
+			"/argus.knowledge.v1.KnowledgeService/ListEntities",
+		])
 	})
 
 	it("leaves a sign-in of the app to the origin", async () => {
@@ -94,7 +99,7 @@ describe("auth", () => {
 		const o = { ORIGIN: origin.fetcher, EDGE_API_TOKEN: "s3cret", ORIGIN_SHARED_SECRET: "edge-secret" }
 		for (const authorization of ["Bearer s3cret", "Bearer nope", ""]) {
 			const headers = { "x-argus-edge-caller": "machine", ...(authorization ? { authorization } : {}) }
-			await call(new Request("https://edge.test/ui/team/alerts", { headers }), o)
+			await call(new Request("https://edge.test/argus.alerts.v1.AlertsService/ListAlerts", { headers }), o)
 		}
 		expect(origin.seen.map((r) => r.headers.get("x-argus-edge-caller"))).toEqual(["machine", null, null])
 	})
@@ -119,7 +124,7 @@ describe("proxying", () => {
 	it("adds request id, trace, Datadog and edge-auth headers, and passes Access and auth through", async () => {
 		const origin = fakeOrigin(() => new Response('{"ok":true}', { headers: { "content-type": "application/json" } }))
 		const res = await call(
-			new Request("https://edge.test/ui/search?q=apple", {
+			new Request("https://edge.test/ui/team/export/glossary?q=apple", {
 				headers: {
 					"x-request-id": "req-123",
 					traceparent: `00-${TRACE}-${SPAN}-01`,
@@ -138,7 +143,7 @@ describe("proxying", () => {
 		const sent = origin.seen[0]
 		expect(sent).toBeDefined()
 		if (!sent) return
-		expect(sent.url).toBe("http://127.0.0.1:8000/ui/search?q=apple")
+		expect(sent.url).toBe("http://127.0.0.1:8000/ui/team/export/glossary?q=apple")
 		expect(sent.headers.get("x-argus-edge-auth")).toBe("edge-secret")
 		expect(sent.headers.get("x-request-id")).toBe("req-123")
 		expect(sent.headers.get("traceparent")).toBe(`00-${TRACE}-${SPAN}-01`)
@@ -201,7 +206,7 @@ describe("proxying", () => {
 	it("asks the origin for every read, also one about the past", async () => {
 		let n = 0
 		const origin = fakeOrigin(() => new Response(String(++n), { headers: { "cache-control": "no-store" } }))
-		const past = "https://edge.test/ui/entities?tx_at=2025-03-01T00:00:00Z"
+		const past = "https://edge.test/temporal/export?tx_at=2025-03-01T00:00:00Z"
 		for (const namespace of ["calls", "calls", "contracts"]) {
 			const res = await call(new Request(past, { headers: { "x-argus-namespace": namespace } }), {
 				ORIGIN: origin.fetcher,
