@@ -75,7 +75,7 @@ func TestAgentGetsClosedTags(t *testing.T) {
 	defer k.Close()
 	telemetry.Count("argus.search.queries", 1, map[string]string{"mode": "hybrid", "query": "never a tag"})
 	telemetry.Count("argus.llm.cost_usd", 0.0125, map[string]string{"step": "extract", "model": "m"})
-	telemetry.Histogram("argus.search.latency", 0.25, map[string]string{"mode": "hybrid"})
+	telemetry.Histogram(context.Background(), "argus.search.latency", 0.25, map[string]string{"mode": "hybrid"})
 	_ = l.SetReadDeadline(time.Now().Add(5 * time.Second))
 	got, buf := "", make([]byte, 4096)
 	for strings.Count(got, "\n") < 3 {
@@ -330,6 +330,34 @@ func TestLink(t *testing.T) {
 	}
 	if to := got[1].Links(); len(to) != 0 {
 		t.Errorf("a step of the job points to %v", to)
+	}
+}
+
+// TestContinue has a job go on in the trace of the request that asked for it, and its steps under the job.
+func TestContinue(t *testing.T) {
+	mt := mocktracer.Start()
+	defer mt.Stop()
+	k := &sink{s: settings{tracing: true}}
+	telemetry.Use(k)
+	defer telemetry.Use(telemetry.Null{})
+	request, ctx := tracer.StartSpanFromContext(context.Background(), "http.request")
+	mark := telemetry.Mark(ctx)
+	request.Finish()
+	ctx, end := k.Span(telemetry.Continue(context.Background(), mark), "argus.job", "read", nil)
+	_, inner := k.Span(ctx, "argus.work", "step", nil)
+	inner(nil)
+	end(nil)
+	got := mt.FinishedSpans()
+	if len(got) != 3 {
+		t.Fatalf("%d spans", len(got))
+	}
+	asked, step, job := got[0], got[1], got[2]
+	if job.TraceID() != asked.TraceID() || job.ParentID() != asked.SpanID() {
+		t.Errorf("the job is in trace %d under %d, want %d under %d", job.TraceID(), job.ParentID(), asked.TraceID(),
+			asked.SpanID())
+	}
+	if step.ParentID() != job.SpanID() {
+		t.Errorf("the step is under %d, want the job %d", step.ParentID(), job.SpanID())
 	}
 }
 

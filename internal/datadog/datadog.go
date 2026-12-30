@@ -584,7 +584,7 @@ func (k *sink) poll() {
 }
 
 // Metric sends one value. Very small counts wait until they add up to something.
-func (k *sink) Metric(name, kind string, value float64, tags map[string]string) {
+func (k *sink) Metric(_ context.Context, name, kind string, value float64, tags map[string]string) {
 	list := make([]string, 0, len(tags))
 	for t, v := range tags {
 		list = append(list, t+":"+v)
@@ -611,6 +611,10 @@ func (k *sink) Span(ctx context.Context, name, resource string, tags map[string]
 		}
 		if to, ok := ctx.Value(linked{}).(tracer.SpanLink); ok {
 			o, ctx = append(o, tracer.WithSpanLinks([]tracer.SpanLink{to})), context.WithValue(ctx, linked{}, nil)
+		}
+		if from, ok := ctx.Value(continued{}).(*tracer.SpanContext); ok {
+			o = append(o, func(c *tracer.StartSpanConfig) { c.Parent = from })
+			ctx = context.WithValue(ctx, continued{}, nil)
 		}
 		for t, v := range tags {
 			o = append(o, tracer.Tag("argus."+t, v))
@@ -642,8 +646,21 @@ func traced(ctx context.Context, name string) bool {
 // linked is the key of the span that the next span of a context points to.
 type linked struct{}
 
-// Link has the next span of a context point to the one whose headers these are, such as a job to the request that
-// asked for it.
+// continued is the key of the span of before that the next span of a context goes on from.
+type continued struct{}
+
+// Continue has the next span of a context belong to the trace of the one whose headers these are, such as a job to the
+// trace of the request that asked for it.
+func (k *sink) Continue(ctx context.Context, h http.Header) context.Context {
+	from, err := tracer.Extract(tracer.HTTPHeadersCarrier(h))
+	if err != nil {
+		return ctx
+	}
+	return context.WithValue(ctx, continued{}, from)
+}
+
+// Link has the next span of a context point to the one whose headers these are, and stay in a trace of its own. A job
+// that is planned for later points to the request that asked for it.
 func (k *sink) Link(ctx context.Context, h http.Header) context.Context {
 	to, err := tracer.Extract(tracer.HTTPHeadersCarrier(h))
 	if err != nil {
