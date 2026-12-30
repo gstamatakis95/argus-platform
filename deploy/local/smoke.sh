@@ -6,10 +6,10 @@
 #  3. GET /                     the workbench HTML, served by the edge's static assets
 #                               and the guides of both repositories at /docs/, which the app holds
 #  4. the migrate Job completed (argus-platform migrate)
-#  5. POST /documents           a small document through the edge with the local EDGE_API_TOKEN
+#  5. IngestService/PutDocument  a small document through the edge with the local EDGE_API_TOKEN
 #  6. OpenSearch has it         queried directly in the OpenSearch pod, without the API (so the relay put it there:
 #                               Postgres -> outbox -> relay -> OpenSearch), then the relay's log shows the apply
-#  7. GET /search?q=...         through the edge: the API finds it, engine opensearch
+#  7. SearchService/Search       through the edge: the API finds it, engine opensearch
 #  8. argus-platform check      in the app pod: an object goes into and out of the uploads bucket (SeaweedFS), the jobs
 #                               table answers (docs/pages/jobs.html), and the Postgres role is bound by row-level security
 #  9. a file                    dropped on the workbench through the edge. The worker takes its job and reads it
@@ -28,6 +28,11 @@ fail() {
 }
 http() {
   curl -sS --noproxy '*' --max-time 30 "$@"
+}
+# call <file> <service/method> <message> makes a call through the edge as a machine and prints the status.
+call() {
+  http --compressed -o "$1" -w '%{http_code}' -H "authorization: Bearer $token" -H 'content-type: application/json' \
+    --data "$3" "$EDGE_URL/argus.$2"
 }
 
 log "smoke test against $EDGE_URL (namespace $NAMESPACE)"
@@ -72,13 +77,13 @@ word="smokeword$(LC_ALL=C tr -dc '[:lower:]' < /dev/urandom | head -c 10 || true
 ref="smoke-$word"
 doc="$(printf '{"format":"transcript_text","ref":"%s","title":"Smoke %s","content":"Alice: The %s project ships on Friday.\\nBob: Then the %s review is on Thursday."}' "$ref" "$word" "$word" "$word")"
 t0="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-code="$(http -o /tmp/argus-smoke-post.json -w '%{http_code}' -X POST "$EDGE_URL/documents" \
-  -H "authorization: Bearer $token" -H 'content-type: application/json' --data "$doc")" || fail "POST /documents failed"
-[ "$code" = 201 ] || fail "POST /documents through the edge: HTTP $code $(cat /tmp/argus-smoke-post.json)"
-pass "POST /documents (edge -> app -> Postgres): $(cat /tmp/argus-smoke-post.json)"
-code="$(http -o /dev/null -w '%{http_code}' -X POST "$EDGE_URL/documents" -H 'content-type: application/json' --data "$doc")"
-[ "$code" = 401 ] || fail "POST /documents without the token answered $code, not 401"
-pass "POST /documents without the token is refused (401)"
+put=ingest.v1.IngestService/PutDocument
+code="$(call /tmp/argus-smoke-post.json "$put" "$doc")" || fail "PutDocument failed"
+[ "$code" = 200 ] || fail "PutDocument through the edge: HTTP $code $(cat /tmp/argus-smoke-post.json)"
+pass "PutDocument (edge -> app -> Postgres): $(cat /tmp/argus-smoke-post.json)"
+code="$(http -o /dev/null -w '%{http_code}' "$EDGE_URL/argus.$put" -H 'content-type: application/json' --data "$doc")"
+[ "$code" = 401 ] || fail "PutDocument without the token answered $code, not 401"
+pass "PutDocument without the token is refused (401)"
 
 # 6. the relay carried it into OpenSearch (asked directly, so no search-time refresh by the API is involved)
 found=""
@@ -108,14 +113,14 @@ restarts="$(kc get pods -l app.kubernetes.io/component=relay -o jsonpath='{.item
 pass "relay applied it (restarts: ${restarts:-?}): $relay_line"
 
 # 7. search through the edge
-code="$(http -o /tmp/argus-smoke-search.json -w '%{http_code}' -H "authorization: Bearer $token" "$EDGE_URL/search?q=$word&limit=5")"
-[ "$code" = 200 ] || fail "GET /search: HTTP $code $(head -c 300 /tmp/argus-smoke-search.json)"
-grep -q "$word" /tmp/argus-smoke-search.json || fail "GET /search did not find '$word': $(head -c 500 /tmp/argus-smoke-search.json)"
-engine="$(http -H "authorization: Bearer $token" "$EDGE_URL/search/status" \
+code="$(call /tmp/argus-smoke-search.json search.v1.SearchService/Search "{\"query\":\"$word\",\"limit\":5}")"
+[ "$code" = 200 ] || fail "Search: HTTP $code $(head -c 300 /tmp/argus-smoke-search.json)"
+grep -q "$word" /tmp/argus-smoke-search.json || fail "Search did not find '$word': $(head -c 500 /tmp/argus-smoke-search.json)"
+engine="$(call /dev/stdout search.v1.SearchService/Status '{}' | sed 's/200$//' \
           | python3 -c 'import json, sys
 print(json.load(sys.stdin).get("engine", ""))' 2>/dev/null || true)"
 [ "$engine" = opensearch ] || fail "search engine is '$engine', not opensearch"
-pass "GET /search?q=$word (edge -> app -> OpenSearch) found it, engine: $engine"
+pass "Search for $word (edge -> app -> OpenSearch) found it, engine: $engine"
 
 # 8. what the app depends on, tried from its own pod
 checked="$(kc exec deployment/"$RELEASE"-app -c app -- argus-platform check 2>/dev/null)" || fail "argus-platform check failed: \
@@ -134,9 +139,9 @@ print(json.load(open("/tmp/argus-smoke-upload.json"))["id"])')"
 state=""
 for _ in $(seq 1 60)
 do
-  state="$(http -H "authorization: Bearer $token" "$EDGE_URL/ui/uploads/$upload" \
+  state="$(call /dev/stdout knowledge.v1.SourcesService/ListUploads "{\"ids\":[\"$upload\"]}" | sed 's/200$//' \
            | python3 -c 'import json, sys
-print(json.load(sys.stdin).get("status", ""))' 2>/dev/null || true)"
+print(json.load(sys.stdin)["items"][0]["status"])' 2>/dev/null || true)"
   case "$state" in done | failed) break ;; esac
   sleep 1
 done
@@ -160,7 +165,7 @@ me="$(http --compressed -b "$jar" -H "origin: $EDGE_URL" -H 'sec-fetch-site: sam
   -H 'content-type: application/json' -d '{}' "$EDGE_URL/argus.access.v1.AccessService/Me")" || fail "POST AccessService/Me failed"
 rm -f "$jar"
 case "$me" in *owner@example.org*) pass "signing in through the edge" ;; *) fail "AccessService/Me says $me" ;; esac
-code="$(http -o /dev/null -w '%{http_code}' -H 'authorization: Bearer argus_no_token' "$EDGE_URL/ontology")" || true
+code="$(http -o /dev/null -w '%{http_code}' -H 'authorization: Bearer argus_no_token' "$EDGE_URL/ontology/export")" || true
 [ "$code" = 401 ] || fail "a made-up token: HTTP $code (want 401)"
 pass "a made-up token is refused"
 

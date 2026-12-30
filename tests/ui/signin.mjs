@@ -57,7 +57,7 @@ async function main() {
 
   await guest.click(".rail .ident >> text=Sign out")
   await guest.waitForSelector("[data-testid=sign-in]")
-  assert.equal(await guest.evaluate(() => fetch("/ui/graph").then(r => r.status)), 401)
+  assert.equal(await guest.evaluate(() => fetch("/ontology/export").then(r => r.status)), 401)
   console.log("ok   signed out, the graph is closed")
   assert.deepEqual([...owner.errors, ...guest.errors], [])
   await browser.close()

@@ -6,7 +6,7 @@
 <table>
 <thead><tr><th>Role</th><th>What it does</th></tr></thead>
 <tbody>
-<tr><td><code>serve</code></td><td>Answers the web UI, REST, gRPC and MCP</td></tr>
+<tr><td><code>serve</code></td><td>Answers the web UI, calls over Connect and gRPC, and MCP</td></tr>
 <tr><td><code>worker</code></td><td>Takes jobs, reads files, extracts facts, listens to streams such as a topic of Kafka</td></tr>
 <tr><td><code>relay</code></td><td>Copies what is new in Postgres to OpenSearch</td></tr>
 <tr><td><code>migrate</code></td><td>Brings the tables up to date, then stops. <code>migrate --check</code> only says what it would do</td></tr>

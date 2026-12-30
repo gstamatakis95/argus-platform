@@ -774,7 +774,7 @@ var dataStores = [][2]string{
 func overview() *canvas {
 	c := draw.New(960, 640, "The whole service: Cloudflare in front, one Go program, and data in AWS")
 	c.Box(30, 30, 435, 60, draw.People, "People", "in the browser")
-	c.Box(495, 30, 435, 60, draw.Plain, "Programs and agents", "REST, gRPC and MCP")
+	c.Box(495, 30, 435, 60, draw.Plain, "Programs and agents", "Connect, gRPC and MCP")
 	c.Area(30, 124, 900, 104, "Cloudflare")
 	c.Box(50, 156, 860, 60, draw.Plain, "Edge Worker",
 		"serves the web UI, asks writes for a token or a sign-in, limits the rate")
@@ -988,7 +988,7 @@ func checksPhone(p *phone) {
 // overviewPhone is overview for a phone.
 func overviewPhone(p *phone) {
 	p.Box(draw.People, "People", "in the browser")
-	p.Box(draw.Plain, "Programs and agents", "REST, gRPC and MCP")
+	p.Box(draw.Plain, "Programs and agents", "Connect, gRPC and MCP")
 	p.Down("")
 	p.Area("Cloudflare", func() {
 		p.Box(draw.Plain, "Edge Worker", "serves the web UI, asks writes for a token or a sign-in, limits the rate")

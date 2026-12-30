@@ -14,7 +14,7 @@ locals {
   # and argus.llm.latency, so the limit for ordinary requests leaves them out. Clusters are left out as a whole: the first
   # look at them loads and groups all documents of a workspace, which argus.work.duration measures.
   no_models = join(",", [
-    "!route:/ask", "!route:/argus.ask.v1.askservice/ask", "!route:/argus.reasoner.v1.reasonerservice/ask",
+    "!route:/argus.ask.v1.askservice/ask", "!route:/argus.reasoner.v1.reasonerservice/ask",
     "!route:/argus.extraction.v1.extractionservice/preview", "!route:/argus.llmgateway.v1.*",
     "!route:/argus.clusters.v1.*", "!route:/argus.taxonomies.v1.taxonomiesservice/askforchanges",
   ])
@@ -231,7 +231,7 @@ locals {
       message         = <<-EOT
         {{#is_alert}}{{value}} discovery or population runs failed in the last hour.{{/is_alert}}
         {{#is_recovery}}No failed runs in the last hour.{{/is_recovery}}
-        The run row holds the error (GET /runs/<id>), and the trace of the run is in APM under argus.run.
+        The run row holds the error (ExtractionService/GetRun), and the trace of the run is in APM under argus.run.
       EOT
       on_missing_data = "resolve"
     }
