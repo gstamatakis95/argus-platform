@@ -1,6 +1,17 @@
 # Argus platform
 
-[argus-knowledge-base](https://github.com/gstamatakis95/argus-knowledge-base) reads documents and builds a graph of facts that people can check. This repository runs it as a service for many teams: sign-in, workspaces, roles, storage in the cloud, and one command to run all of it on a laptop.
+**One knowledge graph for each team, behind one front door.**
+
+[argus-knowledge-base](https://github.com/gstamatakis95/argus-knowledge-base) reads documents and builds a graph of facts that people can check. This repository turns it into a service that a whole company can share, or that you can offer to customers.
+
+- **Teams that never see each other's data.** Each has [a workspace of its own](https://argus-docs.argus-wiki.workers.dev/docs/platform/overview/#what-happens-to-a-request), and the database itself keeps the wall.
+- **Rights that are checked twice.** [Two engines](https://argus-docs.argus-wiki.workers.dev/docs/platform/access/#two-engines-decide) have to say yes. A role you take away stops counting at once.
+- **Fair turns.** A thousand files of one team [never hold up](https://argus-docs.argus-wiki.workers.dev/docs/platform/jobs/#whose-turn-it-is) a single file of another.
+- **No surprise on the bill.** Each run has a budget that it cannot pass, and [a gateway](docs/pages/model-gateway.html) can watch the month.
+- **You see it before your users do.** [Seven dashboards](https://argus-docs.argus-wiki.workers.dev/docs/platform/observability/#where-to-look) and their alerts are part of the package.
+- **From laptop to cloud with the same code.** One command runs all of it on your machine, and [Terraform](https://argus-docs.argus-wiki.workers.dev/docs/platform/hosting/) puts it on AWS and Cloudflare.
+
+[What the service adds](docs/pages/features.html) has the whole list, with what is not there yet. GitHub shows it as source. The [running service](#run-it) shows it as a page.
 
 <picture><source media="(max-width: 1199px)" srcset="docs/diagrams/overview-phone.svg">
 <img src="docs/diagrams/overview.svg" alt="The whole service: Cloudflare in front, one Go program, and data in AWS"></picture>
