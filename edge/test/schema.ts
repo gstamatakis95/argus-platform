@@ -1,10 +1,10 @@
 /**
- * A small JSON Schema (2020-12) checker for the keywords contracts/source-event.schema.json uses: type, const,
+ * A small JSON Schema (2020-12) checker for the keywords edge/source-event.schema.json uses: type, const,
  * enum, required, properties, additionalProperties (false), minimum, minLength, pattern, format date-time, anyOf,
  * not. It throws on any other keyword, so the schema cannot silently grow past what the tests check.
  * (ajv generates code with `new Function`, which the Workers runtime forbids.)
  */
-import schemaJson from "../../contracts/source-event.schema.json"
+import schemaJson from "../source-event.schema.json"
 
 type Schema = Record<string, unknown>
 const KNOWN = new Set([

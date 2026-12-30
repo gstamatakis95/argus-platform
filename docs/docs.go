@@ -1,5 +1,5 @@
 // Package docs embeds the platform's guides with their diagrams, which argus-platform shows at /docs/platform/ beside
-// core's. The archive is left out.
+// core's.
 package docs
 
 import (

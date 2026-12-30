@@ -14,10 +14,8 @@
 .cache
 .argus
 runs
-docs/archive
 tools/*
 !tools/workbench
-contracts
 tests
 deploy/terraform
 deploy/charts

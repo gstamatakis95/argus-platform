@@ -91,10 +91,9 @@ $(TOOLS): Makefile
 	for m in $(TOOL_MODULES); do GOBIN="$(CURDIR)/.argus/bin" go install "$$m"; done
 	touch $@
 
-generated: ## go.mod and the event schema are current
+generated: ## go.mod is current
 	go mod tidy -diff
 	go mod download $(CORE)
-	diff -u "$$(go list -m -f '{{.Dir}}' $(CORE))/contracts/source-event.schema.json" contracts/source-event.schema.json
 
 docs: ## The diagrams are current and the writing is plain
 	go run ./tools/diagrams -check
