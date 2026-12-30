@@ -43,6 +43,11 @@ func demo(ctx context.Context, p *process, out io.Writer) error {
 		return err
 	}
 	defer a.core.Close()
+	if !cfg.NoSample {
+		if err := a.core.Welcome(ctx, "reviewer"); err != nil {
+			return err
+		}
+	}
 	d.NoAlerts = !alerts
 	d.Log = func(format string, v ...any) { _, _ = fmt.Fprintf(out, format+"\n", v...) }
 	if err := a.core.Seed(ctx, d); err != nil {
