@@ -41,10 +41,8 @@ func Named(address, program string) string {
 	return u.String()
 }
 
-// Up tells whether the database answers. Before migrate has run, an answer that refuses this role is fine: the
-// role is made by then. After it every schema has a table that lists its migrations, which a database of v0.3.0
-// gets only with its upgrade.
-func Up(ctx context.Context, address string, migrated bool) error {
+// Up tells whether the database answers. An answer that refuses this role is fine, because migrate makes the role.
+func Up(ctx context.Context, address string) error {
 	if inMemory(address) {
 		return nil
 	}
@@ -52,23 +50,27 @@ func Up(ctx context.Context, address string, migrated bool) error {
 	defer cancel()
 	c, err := pgx.Connect(ctx, address)
 	var said *pgconn.PgError
-	if !migrated && errors.As(err, &said) && said.Code != startingUp {
+	if errors.As(err, &said) && said.Code != startingUp {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	defer func() { _ = c.Close(ctx) }()
-	if !migrated {
+	return c.Close(ctx)
+}
+
+// Migrated tells whether the database has the tables of this version. The error is server.ErrNewer when a later
+// version changed them in a way that this one can't work with, and then waiting does not help.
+func Migrated(ctx context.Context, address string) error {
+	if inMemory(address) {
 		return nil
 	}
-	schemas := server.Schemas()
-	var n int
-	err = c.QueryRow(ctx, `SELECT count(DISTINCT n.nspname) FROM pg_namespace n JOIN pg_class c
-		ON c.relnamespace = n.oid AND c.relkind = 'r' AND c.relname = 'migrations'
-		WHERE n.nspname = ANY ($1)`, schemas).Scan(&n)
-	if err == nil && n < len(schemas) {
-		err = fmt.Errorf("%d of %d schemas have the tables of this version", n, len(schemas))
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	found, err := server.Look(ctx, address)
+	if err == nil && len(found.Pending) > 0 {
+		err = fmt.Errorf("%d changes of the tables are still to come, the first is %s", len(found.Pending),
+			found.Pending[0])
 	}
 	return err
 }

@@ -5,7 +5,7 @@
 //	argus-platform serve [--addr :8000]   the API, the workbench, gRPC and MCP at /mcp
 //	argus-platform relay [--once]         keeps OpenSearch behind Postgres
 //	argus-platform worker [--once]        runs the jobs of the queue
-//	argus-platform migrate [--reindex]    creates and upgrades the tables and the search indexes
+//	argus-platform migrate [--check] [--reindex]   upgrades the tables and search indexes, or says what it would do
 //	argus-platform mcp                    MCP on standard input and output, for a local agent
 //	argus-platform jobs stats             the jobs and the age of the oldest, per state
 //	argus-platform jobs requeue [--id N,N] [--kind K]   sends dead jobs back with fresh attempts

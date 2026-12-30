@@ -31,6 +31,7 @@ var book = draw.Book{
 	"dashboards":      {Wide: dashboards, Phone: dashboardsPhone},
 	"stacks":          {Wide: stacks, Phone: stacksPhone},
 	"deployment":      {Wide: deployment, Phone: deploymentPhone},
+	"new-core":        {Wide: newCore, Phone: newCorePhone},
 	"front-door":      {Wide: frontDoor, Phone: frontDoorPhone},
 	"credentials":     {Wide: credentials, Phone: credentialsPhone},
 	"organization":    {Wide: organization, Phone: organizationPhone},

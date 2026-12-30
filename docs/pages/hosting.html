@@ -22,6 +22,29 @@ deploy/aws/from-machine.sh apply cloudflare
 deploy/aws/from-machine.sh deploy
 </code></pre>
 
+<h2 id="how-a-new-core-gets-here">How a new core gets here</h2>
+<p>Each commit of this repository names one commit of argus-knowledge-base in <code>go.mod</code>, so the two are always tested and deployed together. Only a pull request here changes that commit.</p>
+<picture><source media="(max-width: 1199px)" srcset="../diagrams/new-core-phone.svg">
+<img src="../diagrams/new-core.svg" alt="A change is merged in core, a pull request here moves the pin, a deploy runs migrate while the old processes still answer, and then the new processes take over"></picture>
+<ol>
+<li>The change is merged in argus-knowledge-base, with its own checks.</li>
+<li>One pull request here moves the pin. <code>make full</code> then runs core's browser suites against the program of this repository.</li>
+<li>A deploy starts <code>migrate</code> and the new processes. They wait until the database has exactly the tables of their version, and the old ones answer meanwhile.</li>
+<li><code>migrate</code> brings all tables up to date in one transaction. Its log has what it found, such as <code>"one_way": false</code>.</li>
+</ol>
+<p>What an upgrade may do to the database is the same as in core, and its guide <a href="https://github.com/gstamatakis95/argus-knowledge-base/blob/main/docs/pages/upgrades.html">Upgrades</a> explains it. Here it means:</p>
+<table>
+<thead><tr><th>What happened</th><th>What people notice</th><th>The way back</th></tr></thead>
+<tbody>
+<tr><td><code>migrate</code> failed</td><td>Nothing. The database is as before, and the old processes go on</td><td>None needed. Fix it and deploy again</td></tr>
+<tr><td>It only added something</td><td>Nothing</td><td>Revert the pull request that moved the pin, and deploy</td></tr>
+<tr><td>It changed more, <code>one_way</code> is <code>true</code></td><td>Errors for the moment between <code>migrate</code> and the start of the new processes, because the old ones lose the database</td><td>The database as it was before, then the same revert</td></tr>
+</tbody>
+</table>
+<p>Amazon keeps seven days of the database and can make a copy of it as it was at any second in them. The copy comes up beside the database. Give the old one another name and the copy its name, and the address stays the same. Then import the copy into the Terraform stack <code>aws</code>. We have not tried this on the running service yet.</p>
+<p>To know before a deploy, run <code>argus-platform migrate --check</code> with the new program on the database. It changes nothing, and it fails when this version cannot use the database.</p>
+<p>A database from before argus-knowledge-base v0.3.0 is refused and not changed. First run <code>migrate</code> once from commit <code>abc240b</code> of this repository, which has v0.3.0.</p>
+
 <h2 id="who-can-open-it">Who can open it</h2>
 <picture><source media="(max-width: 1199px)" srcset="../diagrams/front-door-phone.svg">
 <img src="../diagrams/front-door.svg" alt="Who gets in, and how often that is checked"></picture>
