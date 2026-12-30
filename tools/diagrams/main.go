@@ -17,6 +17,7 @@ type (
 // book lists every diagram by file name.
 var book = draw.Book{
 	"overview":        {Wide: overview, Phone: overviewPhone},
+	"service-adds":    {Wide: serviceAdds, Phone: serviceAddsPhone},
 	"two-repos":       {Wide: twoRepos, Phone: twoReposPhone},
 	"one-request":     {Wide: oneRequest, Phone: oneRequestPhone},
 	"write-to-search": {Wide: writeToSearch, Phone: writeToSearchPhone},

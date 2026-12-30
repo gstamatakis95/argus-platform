@@ -1,0 +1,44 @@
+<h1>What the service adds</h1>
+<p>Argus reads documents and builds a graph that people can correct. All that it can do is in <a href="https://github.com/gstamatakis95/argus-knowledge-base/blob/main/docs/pages/features.html">every feature</a>, and all of it works here too. This page is about the rest: what you need when many teams share one service.</p>
+<picture><source media="(max-width: 1199px)" srcset="../diagrams/service-adds-phone.svg">
+<img src="../diagrams/service-adds.svg" alt="Your teams, each in a workspace of its own, on a service that adds sign-in, walls, fair turns, limits on cost and a watchful eye to everything that Argus can do"></picture>
+
+<h2 id="for-the-people-who-use-it">For the people who use it</h2>
+<table>
+<thead><tr><th>Feature</th><th>What it does for you</th></tr></thead>
+<tbody>
+<tr><td><a href="overview.html#what-happens-to-a-request">A space for each team</a></td><td>A workspace has its own documents, graphs and people. Postgres itself hides the rows of all others, so a mistake in our code cannot show them</td></tr>
+<tr><td><a href="access.html#signing-in">Sign-in with Google</a></td><td>Nobody needs one more password. Built on Amazon Cognito, and <a href="access.html#not-there-yet">not set up yet</a> on our own service</td></tr>
+<tr><td><a href="jobs.html#from-a-file-to-facts">Uploads that do not get lost</a></td><td>A file is safe before anybody reads it. If a machine stops in the middle, another one goes on</td></tr>
+<tr><td><a href="jobs.html#whose-turn-it-is">Fair turns</a></td><td>A thousand files of one team never hold up a single file of another</td></tr>
+<tr><td><a href="overview.html#what-happens-to-a-write">Search that keeps up</a></td><td>OpenSearch finds words and meaning. Postgres stays the truth, so search can be late but never miss a change</td></tr>
+</tbody>
+</table>
+
+<h2 id="for-the-people-who-answer-for-it">For the people who answer for it</h2>
+<table>
+<thead><tr><th>Feature</th><th>What it does for you</th></tr></thead>
+<tbody>
+<tr><td><a href="access.html#two-engines-decide">Two engines for rights</a></td><td>Cedar in the program and Amazon Verified Permissions both have to say yes. A role that is taken away stops counting at once</td></tr>
+<tr><td><a href="hosting.html#the-network">No open door</a></td><td>The database, search and the machine take no connection from outside. Everything comes through Cloudflare, signed</td></tr>
+<tr><td><a href="model-gateway.html">Limits on what models cost</a></td><td>Each run has a budget that it cannot pass. A gateway can watch the month as a second net</td></tr>
+<tr><td><a href="configuration.html#amazon-bedrock">Models in your own cloud</a></td><td>Use Amazon Bedrock beside Anthropic and OpenRouter, or <a href="configuration.html#running-without-a-model">no model at all</a></td></tr>
+<tr><td><a href="observability.html#what-stays-private">Private by default</a></td><td>Questions, names and titles never become a tag of a metric, and model calls are reported as numbers</td></tr>
+</tbody>
+</table>
+
+<h2 id="for-the-people-who-run-it">For the people who run it</h2>
+<table>
+<thead><tr><th>Feature</th><th>What it does for you</th></tr></thead>
+<tbody>
+<tr><td><a href="overview.html#on-your-laptop">The whole service on a laptop</a></td><td><code>make up</code> starts all of it, with no cloud account. It is the same code as in the cloud</td></tr>
+<tr><td><a href="hosting.html#the-stacks">Everything as code</a></td><td>AWS, Cloudflare and Datadog in Terraform, so you can run it in accounts of your own</td></tr>
+<tr><td><a href="observability.html#where-to-look">Seven dashboards</a></td><td>From "is anything wrong?" to a single slow query, for each step of the work</td></tr>
+<tr><td><a href="observability.html#what-alerts">Alerts that explain themselves</a></td><td>A number turns red on the dashboard at the same value that sends the alert</td></tr>
+<tr><td><a href="hosting.html#what-it-costs">A price you know</a></td><td>What each part costs in a month, and what you can leave out</td></tr>
+<tr><td><a href="datadog-on-pull-requests.html">Checks on each change</a></td><td>Tests, coverage and security findings beside the code</td></tr>
+</tbody>
+</table>
+
+<h2 id="what-is-missing">What is missing</h2>
+<p>Customers cannot bring their own model key yet. What is ready and what is not is in <a href="overview.html#what-works-today">what works today</a>.</p>

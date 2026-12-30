@@ -4,6 +4,7 @@
       "label": "Run it for many teams",
       "pages": [
         {"file": "overview.html", "label": "The hosted service"},
+        {"file": "features.html"},
         {"file": "access.html", "label": "Sign-in and rights in the service"},
         {"file": "hosting.html", "label": "Hosting and cost"},
         {"file": "jobs.html"},
