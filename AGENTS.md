@@ -13,7 +13,6 @@ How to change argus-platform without breaking it. [README.md](README.md) says wh
 | `internal/bedrock/` | Amazon Bedrock as a model provider of core's gateway, on with `bedrock.region` ([docs/pages/configuration.html](docs/pages/configuration.html#amazon-bedrock)) |
 | `internal/datadog/` | The Datadog sink of core's telemetry port, the metrics only the platform has, and Datadog's script in the workbench page (`rum`) ([docs/pages/observability.html](docs/pages/observability.html)) |
 | `internal/config/` | The settings of every process: `argus.yaml` and the secrets ([docs/pages/configuration.html](docs/pages/configuration.html)) |
-| `contracts/` | The JSON schema of one change event from an outside source |
 | `edge/` | The Cloudflare Worker in front of everything: sign-in, limits, routing ([edge/README.md](edge/README.md)) |
 | `deploy/charts/argus/`, `deploy/images/` | The Helm chart and the container images |
 | `deploy/local/` | The whole stack on your machine, on kind |

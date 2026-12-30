@@ -99,7 +99,7 @@ event by `$schema`, switching is one var: `WIKI_STREAM_URL=https://stream.wikime
 
 ## SourceEvent
 
-Contract: [`contracts/source-event.schema.json`](../contracts/source-event.schema.json) (JSON Schema 2020-12),
+Contract: [`source-event.schema.json`](source-event.schema.json) (JSON Schema 2020-12),
 TypeScript in `src/source-event.ts`. Sent as the JSON body of `POST /internal/jobs` with the shared secret, the
 origin stores it as the job's payload, deduplicated by `event_id`. A `raw` that would make the body larger than
 120 kB is replaced by a stub. `user` is never an IP: logged-out editors become `"anonymous"`. `raw` is the head event as received.

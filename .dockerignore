@@ -16,7 +16,6 @@
 runs
 tools/*
 !tools/workbench
-contracts
 tests
 deploy/terraform
 deploy/charts

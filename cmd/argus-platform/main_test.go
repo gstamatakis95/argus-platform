@@ -127,7 +127,7 @@ func TestAgentManagesPeople(t *testing.T) {
 	team := owner.does(changes, "create_team", map[string]any{"tenant": "acme", "name": "Sales"})
 	owner.does(changes, "invite_person", map[string]any{
 		"tenant": "acme", "email": "ann@example.org", "role": role["id"],
-		"teamIds": []any{team["id"]}})
+		"team_ids": []any{team["id"]}})
 	invites, _ := p.must("ann", "ListMyInvites", map[string]any{})["invites"].([]any)
 	if len(invites) != 1 {
 		t.Fatalf("the invites are %v", invites)
@@ -184,8 +184,8 @@ func TestMachineRunsArgus(t *testing.T) {
 // else's, and a machine says whom it acts for. A visitor has none once people must be signed in.
 
 const (
-	prefsPath = "/ui/team/alerts/prefs"
 	alertsRPC = "/argus.alerts.v1.AlertsService/"
+	teamRPC   = "/argus.review.v1.TeamService/"
 )
 
 // Two people of one workspace.
@@ -201,27 +201,28 @@ func (p *platform) asActor(who, actor string) []string {
 func TestPeopleReachTheirOwnAlerts(t *testing.T) {
 	p := launch(t)
 	as := p.asActor
-	if code, got := p.call("PUT", prefsPath, map[string]any{"soon_days": 9}, as(ada, ada)...); code !=
+	if code, got := p.call("POST", alertsRPC+"PutPrefs", map[string]any{"soon_days": 9}, as(ada, ada)...); code !=
 		http.StatusOK {
 		t.Fatalf("ada: %d %v", code, got)
 	}
 	for who, other := range map[string]string{ada: bob, bob: ada} {
 		for _, actor := range []string{who, ""} {
-			code, got := p.call("GET", prefsPath, nil, as(who, actor)...)
+			code, got := p.call("POST", alertsRPC+"GetPrefs", none, as(who, actor)...)
 			if code != http.StatusOK || (got["soon_days"] == 9.0) != (who == ada) {
 				t.Errorf("%s as %q: %d %v", who, actor, code, got)
 			}
 		}
 		for _, actor := range []string{other, "Vera"} {
-			if code, got := p.call("GET", prefsPath, nil, as(who, actor)...); code != http.StatusForbidden {
+			if code, got := p.call("POST", alertsRPC+"GetPrefs", none,
+				as(who, actor)...); code != http.StatusForbidden {
 				t.Errorf("%s as %q: %d %v", who, actor, code, got)
 			}
 		}
-		code, got := p.call("GET", "/ui/team/me", nil, as(who, "Vera")...)
+		code, got := p.call("POST", teamRPC+"GetMe", none, as(who, "Vera")...)
 		if code != http.StatusOK || got["name"] != who {
 			t.Errorf("%s is shown as %v: %d", who, got["name"], code)
 		}
-		if code, got = p.call("POST", "/ui/team/pulse", map[string]any{"route": "#/inbox"}, as(who, "")...); code !=
+		if code, got = p.call("POST", teamRPC+"Pulse", map[string]any{"route": "#/inbox"}, as(who, "")...); code !=
 			http.StatusOK {
 			t.Errorf("the bell of %s: %d %v", who, code, got)
 		}
@@ -231,7 +232,8 @@ func TestPeopleReachTheirOwnAlerts(t *testing.T) {
 // TestPeopleReachTheirOwnAlertsOverRPC does the same over RPC, where a request can name a member.
 func TestPeopleReachTheirOwnAlertsOverRPC(t *testing.T) {
 	p := launch(t)
-	if code, got := p.call("PUT", prefsPath, map[string]any{"soon_days": 9}, p.asActor(ada, ada)...); code !=
+	if code, got := p.call("POST", alertsRPC+"PutPrefs", map[string]any{"soon_days": 9},
+		p.asActor(ada, ada)...); code !=
 		http.StatusOK {
 		t.Fatalf("ada: %d %v", code, got)
 	}
@@ -242,8 +244,8 @@ func TestPeopleReachTheirOwnAlertsOverRPC(t *testing.T) {
 		{bob, "", 200}, {bob, "Bob@Example.org", 200}, {bob, ada, 403}, {bob, "Vera", 403},
 		{ada, bob, 403},
 	} {
-		code, got := p.call("POST", alertsRPC+"GetPrefs", map[string]any{"memberId": c.member}, p.asActor(c.who, "")...)
-		if code != c.want || c.want == 200 && got["soonDays"] == 9.0 {
+		code, got := p.call("POST", alertsRPC+"GetPrefs", map[string]any{"member": c.member}, p.asActor(c.who, "")...)
+		if code != c.want || c.want == 200 && got["soon_days"] == 9.0 {
 			t.Errorf("%s asks for %q over RPC: %d %v, want %d", c.who, c.member, code, got, c.want)
 		}
 	}
@@ -253,7 +255,7 @@ func TestPeopleReachTheirOwnAlertsOverRPC(t *testing.T) {
 // one, where people sign in.
 func TestVisitorsAndMachines(t *testing.T) {
 	p := start(t)
-	asked := []string{"x-argus-actor", "Vera", "content-type", "application/json"}
+	asked := []string{"x-argus-actor", "Vera"}
 	for name, c := range map[string]struct {
 		headers []string
 		want    int
@@ -264,17 +266,17 @@ func TestVisitorsAndMachines(t *testing.T) {
 		"a machine":                 {[]string{"authorization", "Bearer tok"}, 200},
 	} {
 		h := append(c.headers, asked...)
-		for _, path := range []string{prefsPath, "/ui/team/alerts", "/ui/team/inbox"} {
-			if code, got := p.call("GET", path, nil, h...); code != c.want {
+		for _, path := range []string{alertsRPC + "GetPrefs", alertsRPC + "ListAlerts", teamRPC + "GetInbox"} {
+			if code, got := p.call("POST", path, none, h...); code != c.want {
 				t.Errorf("%s on %s: %d %v, want %d", name, path, code, got, c.want)
 			}
 		}
-		for _, body := range []map[string]any{{"memberId": "Vera"}, {}} {
+		for _, body := range []map[string]any{{"member": "Vera"}, {}} {
 			if code, got := p.call("POST", alertsRPC+"GetPrefs", body, h...); code != c.want {
 				t.Errorf("%s over RPC with %v: %d %v, want %d", name, body, code, got, c.want)
 			}
 		}
-		code, got := p.call("GET", "/ui/team/me", nil, h...)
+		code, got := p.call("POST", teamRPC+"GetMe", none, h...)
 		if code != c.want || code == 200 && got["name"] != "Vera" {
 			t.Errorf("%s: %d %v", name, code, got)
 		}
@@ -286,18 +288,20 @@ func TestVisitorsAndMachines(t *testing.T) {
 func TestAlertsWithoutSignIn(t *testing.T) {
 	p := start(t, "cognito", "{}")
 	for who, days := range map[string]float64{"Vera": 11, "Ann": 12} {
-		h := []string{"x-argus-edge-auth", "edge", "x-argus-actor", who, "content-type", "application/json"}
-		if code, got := p.call("PUT", prefsPath, map[string]any{"soon_days": days}, h...); code != http.StatusOK {
+		h := []string{"x-argus-edge-auth", "edge", "x-argus-actor", who}
+		if code, got := p.call("POST", alertsRPC+"PutPrefs", map[string]any{"soon_days": days},
+			h...); code != http.StatusOK {
 			t.Fatalf("%s: %d %v", who, code, got)
 		}
-		if code, got := p.call("GET", prefsPath, nil, h...); code != http.StatusOK || got["soon_days"] != days {
+		if code, got := p.call("POST", alertsRPC+"GetPrefs", none, h...); code != http.StatusOK ||
+			got["soon_days"] != days {
 			t.Errorf("%s has %d %v", who, code, got)
 		}
-		if code, got := p.call("POST", "/ui/team/pulse", map[string]any{}, h...); code != http.StatusOK {
+		if code, got := p.call("POST", teamRPC+"Pulse", map[string]any{}, h...); code != http.StatusOK {
 			t.Errorf("the bell of %s: %d %v", who, code, got)
 		}
-		code, got := p.call("POST", alertsRPC+"GetPrefs", map[string]any{"memberId": who}, h...)
-		if code != http.StatusOK || got["soonDays"] != days {
+		code, got := p.call("POST", alertsRPC+"GetPrefs", map[string]any{"member": who}, h...)
+		if code != http.StatusOK || got["soon_days"] != days {
 			t.Errorf("%s over RPC: %d %v", who, code, got)
 		}
 	}
@@ -320,10 +324,10 @@ func TestBedrockAnswers(t *testing.T) {
 	p := launch(t, "bedrock", "{region: eu-central-1, model_prefix: eu.anthropic., url: \""+aws.URL+"\"}",
 		"models", "{routes: {generate: [bedrock]}, prices: {claude-haiku-5-5: [30, 50]}}")
 	code, got := p.as("ada", "POST", "/argus.llmgateway.v1.LLMGatewayService/Generate", map[string]any{
-		"model": map[string]any{"model": "fast"}, "maxTokens": 100,
+		"model": map[string]any{"model": "fast"}, "max_tokens": 100,
 		"messages": []any{map[string]any{"role": "user", "content": []any{map[string]any{"text": "Hi"}}}}})
 	usage, _ := got["usage"].(map[string]any)
-	if code != http.StatusOK || got["provider"] != "bedrock" || usage["costUsd"] != 3.0 {
+	if code != http.StatusOK || got["provider"] != "bedrock" || usage["cost_usd"] != 3.0 {
 		t.Fatalf("%d %v", code, got)
 	}
 	if path != "/model/eu.anthropic.claude-haiku-5-5/converse" || !strings.Contains(signed, "/eu-central-1/bedrock/") {
@@ -458,8 +462,7 @@ func (p *platform) token(who string) string {
 // through are the headers of a person's request behind the edge.
 func (p *platform) through(who, tenant string) []string {
 	p.t.Helper()
-	return []string{"x-argus-edge-auth", "edge", "authorization", "Bearer " + p.token(who), "x-argus-tenant", tenant,
-		"content-type", "application/json"}
+	return []string{"x-argus-edge-auth", "edge", "authorization", "Bearer " + p.token(who), "x-argus-tenant", tenant}
 }
 
 // must makes a call of the access service that has to work.
@@ -472,8 +475,19 @@ func (p *platform) must(who, method string, body map[string]any) map[string]any 
 	return got
 }
 
-// accessRPC is where the calls of the access service are.
-const accessRPC = "/argus.access.v1.AccessService/"
+// Where the calls of the services of core are.
+const (
+	accessRPC    = "/argus.access.v1.AccessService/"
+	ontologyRPC  = "/argus.registry.v1.OntologyService/"
+	searchRPC    = "/argus.search.v1.SearchService/"
+	sourcesRPC   = "/argus.knowledge.v1.SourcesService/"
+	knowledgeRPC = "/argus.knowledge.v1.KnowledgeService/"
+	spacesRPC    = "/argus.namespaces.v1.NamespacesService/"
+	rulesRPC     = "/argus.rules.v1.RulesService/"
+)
+
+// none is the message of a call that asks for nothing in particular.
+var none = map[string]any{}
 
 // invite has ada invite somebody to acme, who accepts.
 func (p *platform) invite(who, role string, grants ...map[string]any) {
@@ -488,6 +502,7 @@ func (p *platform) call(method, path string, body any, headers ...string) (int, 
 	p.t.Helper()
 	b, _ := json.Marshal(body)
 	req, _ := http.NewRequest(method, p.url+path, bytes.NewReader(b))
+	req.Header.Set("content-type", "application/json")
 	for i := 0; i < len(headers); i += 2 {
 		req.Header.Set(headers[i], headers[i+1])
 	}
@@ -563,7 +578,7 @@ func (p *platform) drain() {
 // found searches for the company in the uploaded page.
 func (p *platform) found(headers ...string) {
 	p.t.Helper()
-	code, got := p.call("GET", "/search?q=globex", nil, headers...)
+	code, got := p.call("POST", searchRPC+"Search", map[string]any{"query": "globex"}, headers...)
 	if l, _ := got["results"].([]any); code != http.StatusOK || len(l) == 0 {
 		p.t.Fatalf("search with %q: %d %v", headers[:1], code, got)
 	}
@@ -598,7 +613,8 @@ func TestUploadReachesSearch(t *testing.T) {
 	p.found("authorization", "Bearer "+p.token("ada"), "x-argus-tenant", "acme")
 	p.found("authorization", "Bearer tok", "x-argus-tenant", "acme")
 	visitor := []string{"x-argus-edge-auth", "edge", "x-argus-tenant", "acme"}
-	if code, got := p.call("GET", "/search?q=globex", nil, visitor...); code != http.StatusUnauthorized {
+	if code, got := p.call("POST", searchRPC+"Search", map[string]any{"query": "globex"},
+		visitor...); code != http.StatusUnauthorized {
 		t.Fatalf("a visitor read acme by naming it: %d %v", code, got)
 	}
 	if code, _ = p.call("GET", "/platform/jobs/"+j, nil, "authorization", "Bearer tok"); code != http.StatusNotFound {
@@ -627,15 +643,15 @@ func TestCloneRunsOnTheQueue(t *testing.T) {
 	}
 	p.drain()
 	body := map[string]any{"targets": []map[string]string{{"name": "copy"}}}
-	if code, got := p.as("bob", "POST", "/ui/namespaces/clone", body); code != http.StatusForbidden {
+	if code, got := p.as("bob", "POST", spacesRPC+"Clone", body); code != http.StatusForbidden {
 		t.Fatalf("bob may only read but cloned: %d %v", code, got)
 	}
-	code, got := p.as("ada", "POST", "/ui/namespaces/clone", body)
-	if code != http.StatusAccepted || spaces(got)["copy"]["state"] != "cloning" {
+	code, got := p.as("ada", "POST", spacesRPC+"Clone", body)
+	if code != http.StatusOK || spaces(got)["copy"]["state"] != "cloning" {
 		t.Fatalf("clone %d %v", code, got)
 	}
 	p.drain()
-	code, got = p.as("ada", "GET", "/ui/namespaces", nil)
+	code, got = p.as("ada", "POST", spacesRPC+"List", none)
 	if n := spaces(got)["copy"]; code != http.StatusOK || n["state"] != "ready" || n["cloned_from"] != "default" {
 		t.Fatalf("after the worker ran: %d %v", code, got)
 	}
@@ -645,32 +661,33 @@ func TestCloneRunsOnTheQueue(t *testing.T) {
 func TestASampleRunsOnTheQueue(t *testing.T) {
 	p := launch(t)
 	body := map[string]any{"id": "artemis"}
-	if code, got := p.as("bob", "POST", "/ui/samples", body); code != http.StatusForbidden {
+	if code, got := p.as("bob", "POST", spacesRPC+"LoadSample", body); code != http.StatusForbidden {
 		t.Fatalf("bob may only read but loaded a sample: %d %v", code, got)
 	}
-	code, got := p.as("ada", "POST", "/ui/samples", body)
-	if code != http.StatusAccepted {
+	code, got := p.as("ada", "POST", spacesRPC+"LoadSample", body)
+	if code != http.StatusOK {
 		t.Fatalf("load %d %v", code, got)
 	}
 	p.drain()
-	_, got = p.as("bob", "GET", "/ui/samples", nil)
+	_, got = p.as("bob", "POST", spacesRPC+"ListSamples", none)
 	list, _ := got["samples"].([]any)
 	first, _ := list[0].(map[string]any)
 	ns, _ := first["namespace"].(string)
 	if first["state"] != "ready" || ns == "" {
 		t.Fatalf("after the worker ran: %v", got)
 	}
-	_, got = p.asIn("ada", ns, "GET", "/ask?q=Who+is+the+commander+of+Artemis+III", nil)
+	_, got = p.asIn("ada", ns, "POST", "/argus.ask.v1.AskService/Ask",
+		map[string]any{"question": "Who is the commander of Artemis III"})
 	if said, _ := got["answer"].(string); !strings.Contains(said, "Bresnik") {
 		t.Errorf("the sample says %v", got)
 	}
-	if code, got := p.asIn("bob", ns, "DELETE", "/ui/samples", nil); code != http.StatusForbidden {
+	if code, got := p.asIn("bob", ns, "POST", spacesRPC+"RemoveSample", none); code != http.StatusForbidden {
 		t.Errorf("bob deleted the sample: %d %v", code, got)
 	}
-	if code, got := p.asIn("ada", ns, "DELETE", "/ui/samples", nil); code != http.StatusOK {
+	if code, got := p.asIn("ada", ns, "POST", spacesRPC+"RemoveSample", none); code != http.StatusOK {
 		t.Errorf("delete %d %v", code, got)
 	}
-	if _, got = p.as("ada", "GET", "/ui/namespaces", nil); spaces(got)[ns] != nil {
+	if _, got = p.as("ada", "POST", spacesRPC+"List", none); spaces(got)[ns] != nil {
 		t.Errorf("the sample is still listed: %v", got)
 	}
 }
@@ -679,7 +696,7 @@ func TestASampleRunsOnTheQueue(t *testing.T) {
 func TestANewWorkspaceHasASample(t *testing.T) {
 	p := launch(t, "no_sample", "false")
 	p.drain()
-	_, got := p.as("ada", "GET", "/ui/samples", nil)
+	_, got := p.as("ada", "POST", spacesRPC+"ListSamples", none)
 	list, _ := got["samples"].([]any)
 	if first, _ := list[0].(map[string]any); first["state"] != "ready" {
 		t.Errorf("the samples are %v", got)
@@ -775,7 +792,7 @@ func (bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 // TestProbesAndMCP checks what needs credentials, and MCP behind the gate.
 func TestProbesAndMCP(t *testing.T) {
 	p := launch(t)
-	for path, want := range map[string]int{"/healthz": 200, "/readyz": 200, "/health": 200, "/ontology": 401,
+	for path, want := range map[string]int{"/healthz": 200, "/readyz": 200, "/health": 200, "/ontology/export": 401,
 		"/platform/jobs/1": 401, "/mcp": 401} {
 		if code, got := p.call("GET", path, nil); code != want {
 			t.Errorf("%s without credentials: %d %v, want %d", path, code, got, want)
@@ -847,14 +864,14 @@ func TestAgentToolsNeedASignIn(t *testing.T) {
 	}
 }
 
-// TestBodiesAreBounded sends 5 MB where only a file may be that large.
+// TestBodiesAreBounded sends 5 MB where only a file may be that large, and 33 MB to a call, which takes 32.
 func TestBodiesAreBounded(t *testing.T) {
 	p := start(t, "cognito", "{}")
-	long := strings.Repeat("a ", 5<<19)
-	for path, want := range map[string]int{"/mcp": 413, "/ontology/ops": 413, "/internal/jobs": 413,
-		"/ui/uploads?name=long.txt": 202} {
-		if code, got := p.raw(path, `{"a": "`+long+`"}`, "x-argus-edge-auth", "edge"); code != want {
-			t.Errorf("%s: %d %.200s, want %d", path, code, got, want)
+	for path, c := range map[string]struct{ size, want int }{"/mcp": {5, 413}, "/internal/jobs": {5, 413},
+		"/ui/uploads?name=long.txt": {5, 202}, ontologyRPC + "EditOntology": {33, 429}} {
+		long := `{"rationale": "` + strings.Repeat("a ", c.size<<19) + `"}`
+		if code, got := p.raw(path, long, "x-argus-edge-auth", "edge"); code != c.want {
+			t.Errorf("%s: %d %.200s, want %d", path, code, got, c.want)
 		}
 	}
 }
@@ -946,31 +963,31 @@ do:
 // and changes nothing.
 func TestRulesRunOnTheQueue(t *testing.T) {
 	p := launch(t)
-	const at = "/ui/automations"
-	if code, got := p.as("bob", "POST", at+"/rules", map[string]any{"source": watch}); code != http.StatusForbidden {
+	if code, got := p.as("bob", "POST", rulesRPC+"SaveRule",
+		map[string]any{"source": watch}); code != http.StatusForbidden {
 		t.Fatalf("bob may only read but wrote a rule: %d %v", code, got)
 	}
-	code, got := p.as("ada", "POST", at+"/rules", map[string]any{"source": watch})
+	code, got := p.as("ada", "POST", rulesRPC+"SaveRule", map[string]any{"source": watch})
 	rule, _ := got["id"].(string)
 	if code >= 300 || rule == "" {
 		t.Fatalf("save %d %v", code, got)
 	}
-	if code, got = p.as("ada", "POST", at+"/rules/"+rule+"/publish", map[string]any{"rev": got["rev"]}); code >= 300 {
+	if code, got = p.as("ada", "POST", rulesRPC+"PublishRule", map[string]any{"id": rule}); code >= 300 {
 		t.Fatalf("publish %d %v", code, got)
 	}
 	ops := map[string]any{"ops": []map[string]any{{"op": "add_class", "id": "cls_service", "label": "service"}}}
-	if code, got = p.as("ada", "POST", "/ontology/ops", ops); code >= 300 {
+	if code, got = p.as("ada", "POST", ontologyRPC+"EditOntology", ops); code >= 300 {
 		t.Fatalf("add a class %d %v", code, got)
 	}
 	thing := map[string]any{"name": "Billing", "class_id": "cls_service"}
-	if code, got = p.as("ada", "POST", "/ui/entities", thing); code >= 300 {
+	if code, got = p.as("ada", "POST", knowledgeRPC+"AddEntity", thing); code >= 300 {
 		t.Fatalf("add a thing %d %v", code, got)
 	}
 	var runs []any
 	done := func() bool {
 		p.drain()
-		code, got = p.as("bob", "GET", at+"/runs", nil)
-		runs, _ = got["items"].([]any)
+		code, got = p.as("bob", "POST", rulesRPC+"ListRuns", none)
+		runs, _ = got["runs"].([]any)
 		if code != http.StatusOK || len(runs) != 1 {
 			return false
 		}
@@ -982,8 +999,8 @@ func TestRulesRunOnTheQueue(t *testing.T) {
 			t.Fatalf("runs %d %v", code, got)
 		}
 	}
-	code, got = p.call("GET", at+"/runs", nil, "authorization", "Bearer tok")
-	if runs, _ = got["items"].([]any); code != http.StatusOK || len(runs) != 0 {
+	code, got = p.call("POST", rulesRPC+"ListRuns", none, "authorization", "Bearer tok")
+	if runs, _ = got["runs"].([]any); code != http.StatusOK || len(runs) != 0 {
 		t.Fatalf("another workspace sees the runs: %d %v", code, got)
 	}
 }
@@ -992,7 +1009,7 @@ func TestRulesRunOnTheQueue(t *testing.T) {
 
 // change is a write to the ontology.
 func change(label string) map[string]any {
-	return map[string]any{"message": "a class", "ops": []any{map[string]any{"op": "add_class", "label": label}}}
+	return map[string]any{"rationale": "a class", "ops": []any{map[string]any{"op": "add_class", "label": label}}}
 }
 
 // TestRolesHoldInCore checks requests that once got around a role, and the same ones by somebody who may.
@@ -1000,7 +1017,7 @@ func TestRolesHoldInCore(t *testing.T) {
 	p := launch(t)
 	p.invite("ed", "editor")
 	member := map[string]any{"tenant": "acme", "name": "Hermes", "role": "viewer", "kind": "agent"}
-	call := map[string]any{"context": map[string]any{"runId": "r", "step": "any", "provider": "nobody"}}
+	call := map[string]any{"context": map[string]any{"run_id": "r", "step": "any", "provider": "nobody"}}
 	off := `{"llm":{"off":false,"budget_usd":100000}}`
 	for _, c := range []struct {
 		what, who, method, path string
@@ -1008,14 +1025,16 @@ func TestRolesHoldInCore(t *testing.T) {
 		headers                 []string
 		refused                 bool
 	}{
-		{"an owner edits", "ada", "POST", "/ontology/ops", change("Thing"), nil, false},
+		{"an owner edits", "ada", "POST", ontologyRPC + "EditOntology", change("Thing"), nil, false},
 		{"an editor changes the team", "ed", "POST", accessRPC + "AddMember", member, nil, true},
 		{"an owner does", "ada", "POST", accessRPC + "AddMember", member, nil, false},
-		{"a viewer rebuilds the search", "bob", "POST", "/search/reindex", nil, nil, true},
-		{"a viewer deletes a source", "bob", "DELETE", "/documents/ask", nil, nil, true},
-		{"a viewer overrides the budget", "bob", "GET", "/ui/settings/effective", nil,
+		{"a viewer rebuilds the search", "bob", "POST", searchRPC + "Reindex", none, nil, true},
+		{"a viewer deletes a source", "bob", "POST", sourcesRPC + "DeleteSource", map[string]any{"id": "ask"}, nil,
+			true},
+		{"a viewer overrides the budget", "bob", "POST", "/argus.settings.v1.SettingsService/Effective", none,
 			[]string{"Argus-Settings", off}, true},
-		{"an owner may", "ada", "GET", "/ui/settings/effective", nil, []string{"Argus-Settings", off}, false},
+		{"an owner may", "ada", "POST", "/argus.settings.v1.SettingsService/Effective", none,
+			[]string{"Argus-Settings", off}, false},
 		{"a viewer asks a model", "bob", "POST", "/argus.llmgateway.v1.LLMGatewayService/Generate", call, nil, true},
 	} {
 		h := append(p.through(c.who, "acme"), c.headers...)

@@ -534,7 +534,7 @@ func (u *Uploads) verify(ctx context.Context, j jobs.Job) error {
 	return fail(http.StatusUnprocessableEntity, "%s", bad)
 }
 
-// event files one event of the edge tap (contracts/source-event.schema.json) as a job, once per event id.
+// event files one event of the edge tap (edge/source-event.schema.json) as a job, once per event id.
 func (u *Uploads) event(r *http.Request) (int, any, error) {
 	if !u.Cfg.Open && !gate.FromEdge(r.Context()) {
 		return 0, nil, fail(http.StatusForbidden, "only the edge Worker files events")
