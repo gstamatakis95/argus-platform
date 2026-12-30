@@ -1,4 +1,4 @@
-# "Argus · Runtime": the processes themselves. trace.* comes from the spans of internal/app/datadog, runtime.go.* from
+# "Argus · Runtime": the processes themselves. trace.* comes from the spans of internal/datadog, runtime.go.* from
 # dd-trace-go every ten seconds, container.* and kubernetes.* from the Agent on the node. All need an Agent: a process
 # that sends straight to Datadog has none of them.
 

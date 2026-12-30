@@ -51,8 +51,7 @@ locals {
 
   # Shared by every process of the app image: go.mod pins argus-knowledge-base.
   catalog_app_shared = [
-    "cmd/argus-platform/**", "go.mod", "go.sum", "internal/app/config/**", "internal/app/database/**",
-    "internal/app/datadog/**", "internal/app/metrics/**",
+    "cmd/argus-platform/**", "go.mod", "go.sum", "internal/config/**", "internal/storage/**", "internal/datadog/**",
   ]
   catalog_core_shared = ["server/**", "internal/**", "ports/**"]
 
@@ -129,9 +128,7 @@ locals {
       core_paths  = local.catalog_core_shared
       paths = concat(
         [
-          "internal/app/agents/**", "internal/app/objects/**",
-          "internal/app/gate/**", "internal/app/cognito/**", "internal/app/cedar/**", "internal/app/uploads/**",
-          "internal/app/opensearch/**",
+          "internal/work/**", "internal/gate/**",
         ],
         local.catalog_app_shared,
       )
@@ -146,7 +143,7 @@ locals {
       depends_on  = values(local.catalog_store_refs)
       core_paths  = local.catalog_core_shared
       paths = concat(
-        ["internal/app/work/**", "internal/app/objects/**", "internal/app/opensearch/**"], local.catalog_app_shared,
+        ["internal/work/**"], local.catalog_app_shared,
       )
       docs = "docs/pages/hosting.html"
     }
@@ -158,7 +155,7 @@ locals {
       languages   = ["go"]
       depends_on  = [local.catalog_store_refs.postgres, local.catalog_store_refs.search]
       core_paths  = local.catalog_core_shared
-      paths       = concat(["internal/app/opensearch/**"], local.catalog_app_shared)
+      paths       = local.catalog_app_shared
       docs        = "docs/pages/hosting.html"
     }
     "${var.service_prefix}-migrate" = {
@@ -169,7 +166,7 @@ locals {
       languages   = ["go"]
       depends_on  = [local.catalog_store_refs.postgres, local.catalog_store_refs.search]
       core_paths  = local.catalog_core_shared
-      paths       = concat(["internal/app/opensearch/**"], local.catalog_app_shared)
+      paths       = local.catalog_app_shared
       docs        = "docs/pages/hosting.html"
     }
   }

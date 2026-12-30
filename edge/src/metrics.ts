@@ -4,7 +4,7 @@ import { errorFields, type Logger } from "./log.ts"
 /**
  * The Worker's own numbers for Datadog: refused requests, the age of the last Wikipedia event, and whether the app
  * behind the tunnel answers. They are the edge entries of the metric catalogue (argus-knowledge-base ports/telemetry
- * and internal/app/metrics), sent straight to the metrics API because a Worker has
+ * and internal/datadog), sent straight to the metrics API because a Worker has
  * no Agent. Without DD_API_KEY nothing is sent, and a failed send never reaches the caller.
  *
  * Counts are gathered per isolate and sent at most every FLUSH_MS, so a flood of refused requests costs one

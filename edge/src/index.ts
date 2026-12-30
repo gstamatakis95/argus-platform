@@ -76,7 +76,7 @@ function mayWrite(caller: Caller, request: Request, env: Env, path: string): boo
 
 /**
  * A file of the workbench UI, or null when there is none at this path and the request belongs to the origin. A page
- * may be profiled: without the header the browser refuses Datadog's profiler (internal/app/rum).
+ * may be profiled: without the header the browser refuses Datadog's profiler (internal/datadog/rum).
  */
 async function staticPage(request: Request, env: Env): Promise<Response | null> {
 	if (!env.ASSETS || !isReadMethod(request.method)) return null

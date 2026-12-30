@@ -25,24 +25,24 @@ linters:
         database:
           files:
             - "!$test"
-            - "!**/internal/app/database/*.go"
+            - "!**/internal/storage/*.go"
           deny:
             - pkg: github.com/jackc/pgx
-              desc: SQL stays in internal/app/database
+              desc: SQL stays in internal/storage
         files:
           files:
             - "!$test"
-            - "!**/internal/app/objects/*.go"
+            - "!**/internal/storage/*.go"
           deny:
             - pkg: github.com/aws/aws-sdk-go-v2/service/s3
-              desc: S3 stays behind objects.Store (internal/app/objects)
+              desc: S3 stays behind objects.Store (internal/storage)
         bedrock:
           files:
             - "!$test"
-            - "!**/internal/app/bedrock/*.go"
+            - "!**/internal/bedrock/*.go"
           deny:
             - pkg: github.com/aws/aws-sdk-go-v2/service/bedrockruntime
-              desc: Bedrock stays behind llmgateway.Provider (internal/app/bedrock)
+              desc: Bedrock stays behind llmgateway.Provider (internal/bedrock)
     gocyclo:
       min-complexity: 15
     lll:
@@ -72,7 +72,7 @@ linters:
       - path: _test\.go
         linters: [gosec]
       # The host is an operator's setting (search_url), never a caller's.
-      - path: internal/app/opensearch/
+      - path: internal/storage/
         text: "G704"
         linters: [gosec]
       # The demo reads the folder and the server that the person who starts it names.
@@ -83,7 +83,7 @@ linters:
         text: "G304|G703"
         linters: [gosec]
       # the name of a variable, not what it holds
-      - path: internal/app/config/
+      - path: internal/config/
         text: "G101"
         linters: [gosec]
 formatters:

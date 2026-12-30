@@ -42,12 +42,11 @@ go run ./cmd/argus-platform demo --set telemetry=none     # http://127.0.0.1:800
 | Path | What |
 | --- | --- |
 | `cmd/argus-platform` | The program: `serve`, `worker`, `relay`, `migrate` and a few helpers |
-| `internal/app/cognito`, `internal/app/cedar` | Sign-in with Google, and who may do what ([guide](https://argus-docs.argus-wiki.workers.dev/docs/platform/access/)) |
-| `internal/app/gate` | The check in front of every request |
-| `internal/app/opensearch` | Search on AWS: signs the requests of core's index |
-| `internal/app/bedrock` | Models on Amazon Bedrock ([guide](https://argus-docs.argus-wiki.workers.dev/docs/platform/configuration/#amazon-bedrock)) |
-| `internal/app/objects`, `uploads`, `work` | Files, the upload API and the worker ([guide](https://argus-docs.argus-wiki.workers.dev/docs/platform/jobs/)) |
-| `internal/app/datadog`, `metrics` | Telemetry ([guide](https://argus-docs.argus-wiki.workers.dev/docs/platform/observability/)) |
+| `internal/gate` | The check in front of every request, sign-in with Google, and who may do what ([guide](https://argus-docs.argus-wiki.workers.dev/docs/platform/access/)) |
+| `internal/storage` | Files in S3, the health of the database, and signed requests to search on AWS |
+| `internal/bedrock` | Models on Amazon Bedrock ([guide](https://argus-docs.argus-wiki.workers.dev/docs/platform/configuration/#amazon-bedrock)) |
+| `internal/work` | The upload API and the worker ([guide](https://argus-docs.argus-wiki.workers.dev/docs/platform/jobs/)) |
+| `internal/datadog` | Telemetry ([guide](https://argus-docs.argus-wiki.workers.dev/docs/platform/observability/)) |
 | `edge` | The Cloudflare Worker ([guide](edge/README.md)) |
 | `deploy/local`, `deploy/charts` | The local cluster and the Helm chart |
 | `deploy/aws` | Installs it in the cloud, run by the `deploy` workflow ([guide](https://argus-docs.argus-wiki.workers.dev/docs/platform/hosting/#a-deploy)) |

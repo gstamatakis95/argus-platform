@@ -17,7 +17,7 @@ Argus observability as code on the Datadog EU site (docs/pages/observability.htm
 | Software Catalog | system `argus` and services `argus-web`, `argus-edge`, `-api`, `-worker`, `-relay`, `-migrate`, the stores `argus-postgres`, `-opensearch`, `-uploads`, and what depends on what (v3 entities, lifecycle experimental, owner team `argus`, links to docs, monitors and dashboards), organisation-wide, so only the state of `catalog_env` creates them (`manage_catalog`) |
 | Synthetics | Calls the public address (`/healthz`, open to everyone, answered by the edge alone) every 5 minutes from two EU places and alerts, priority 1, when both fail. Only when `synthetics_health_url` is set. `deploy/aws/from-machine.sh` sets it from the cloudflare stack, GitHub needs it in `TFVARS_DATADOG` |
 
-The tags of Argus's own metrics are a closed list (`internal/app/metrics`). The monitors filter them by `env`.
+The tags of Argus's own metrics are a closed list (`internal/datadog`). The monitors filter them by `env`.
 
 ## Cost
 
