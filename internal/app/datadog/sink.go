@@ -150,6 +150,12 @@ func (k *sink) Span(ctx context.Context, name, resource string, tags map[string]
 			o = append(o, tracer.SpanType(ext.SpanTypeSQL), tracer.Tag(ext.SpanKind, ext.SpanKindClient),
 				tracer.Tag(ext.DBSystem, "postgresql"))
 		}
+		if name == "argus.outbound" {
+			o = append(o, tracer.SpanType(ext.SpanTypeHTTP), tracer.Tag(ext.SpanKind, ext.SpanKindClient))
+		}
+		if to, ok := ctx.Value(linked{}).(tracer.SpanLink); ok {
+			o, ctx = append(o, tracer.WithSpanLinks([]tracer.SpanLink{to})), context.WithValue(ctx, linked{}, nil)
+		}
 		for t, v := range tags {
 			o = append(o, tracer.Tag("argus."+t, v))
 		}
@@ -170,11 +176,25 @@ func (k *sink) Span(ctx context.Context, name, resource string, tags map[string]
 	}
 }
 
-// traced tells whether something is worth a trace span: SQL only as part of a request or a run, since the relay and
-// the workers ask Postgres every second whether there is something to do.
+// traced tells whether something is worth a trace span: SQL and calls to other services only as part of a request, a
+// job or a run, since the relay and the workers ask every second whether there is something to do.
 func traced(ctx context.Context, name string) bool {
 	_, within := tracer.SpanFromContext(ctx)
-	return within || name != "postgres.query"
+	return within || name != "postgres.query" && name != "argus.outbound"
+}
+
+// linked is the key of the span that the next span of a context points to.
+type linked struct{}
+
+// Link has the next span of a context point to the one whose headers these are, such as a job to the request that
+// asked for it.
+func (k *sink) Link(ctx context.Context, h http.Header) context.Context {
+	to, err := tracer.Extract(tracer.HTTPHeadersCarrier(h))
+	if err != nil {
+		return ctx
+	}
+	return context.WithValue(ctx, linked{}, tracer.SpanLink{TraceID: to.TraceIDLower(), TraceIDHigh: to.TraceIDUpper(),
+		SpanID: to.SpanID()})
 }
 
 // Inject writes the trace of a context into the headers of a request to another service, which goes on with it.

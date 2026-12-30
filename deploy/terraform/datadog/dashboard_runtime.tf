@@ -57,6 +57,52 @@ locals {
       ]]
     },
     {
+      title = "Steps of features", color = "ours"
+      rows = [[
+        {
+          title = "Busiest steps", kind = "toplist", w = 4
+          q     = "sum:argus.work.runs{${local.e}} by {feature,step}.as_count()"
+        },
+        {
+          title = "Failed steps", w = 4, display = "bars"
+          q     = "sum:argus.work.runs{${local.e},outcome:failed} by {feature,step}.as_count()"
+        },
+        {
+          title = "Time per step, slowest 5% (s)", kind = "toplist", w = 4
+          q     = "p95:argus.work.duration{${local.e}} by {feature,step}"
+        },
+      ]]
+    },
+    {
+      title = "What a program waits for", color = "ours"
+      rows = [
+        [
+          {
+            title = "SQL by schema, slowest 5% (s)", w = 4
+            q     = "p95:argus.db.latency{${local.e}} by {schema}"
+          },
+          {
+            title = "Connections to Postgres", w = 4, display = "area"
+            q     = "sum:argus.db.connections{${local.e}} by {state}"
+          },
+          {
+            title = "Jobs waiting for a worker, slowest 5% (s)", w = 4
+            q     = "p95:argus.jobs.wait{${local.e}} by {kind}"
+          },
+        ],
+        [
+          {
+            title = "Requests to other services by answer", w = 6, display = "bars"
+            q     = "sum:argus.outbound.requests{${local.e}} by {peer,status_class}.as_count()"
+          },
+          {
+            title = "Time of other services, slowest 5% (s)", w = 6
+            q     = "p95:argus.outbound.latency{${local.e}} by {peer}"
+          },
+        ],
+      ]
+    },
+    {
       title = "The Go runtime", color = "ours"
       rows = [
         [

@@ -137,7 +137,7 @@ locals {
         },
         {
           title = "Time per step, slowest 5% (s)", w = 4
-          q     = "p95:argus.clusters.duration{${local.e}} by {step}"
+          q     = "p95:argus.work.duration{${local.e},feature:clusters} by {step}"
         },
         {
           title = "Documents a program keeps in memory", w = 4

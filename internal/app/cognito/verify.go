@@ -16,6 +16,7 @@ import (
 	"github.com/go-jose/go-jose/v4/jwt"
 
 	"github.com/gstamatakis95/argus-knowledge-base/ports/identity"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/telemetry"
 )
 
 // errToken refuses a missing, malformed, expired or foreign token.
@@ -151,7 +152,7 @@ func (r *Remote) fetch(ctx context.Context, refresh bool) error {
 func (r *Remote) getJSON(ctx context.Context, url string, out any) error {
 	client := r.Client
 	if client == nil {
-		client = &http.Client{Timeout: 10 * time.Second}
+		client = telemetry.Client("cognito", &http.Client{Timeout: 10 * time.Second})
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {

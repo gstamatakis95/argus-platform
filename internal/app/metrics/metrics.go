@@ -11,16 +11,14 @@ import (
 
 // platform are the metrics only the platform sends.
 var platform = map[string]telemetry.Metric{
-	"argus.jobs.depth": {Kind: "gauge", Unit: "job", Tags: []string{"state"},
-		Description: "Jobs in the table by state"},
-	"argus.jobs.oldest_age_seconds": {Kind: "gauge", Unit: "second", Tags: []string{"state"},
-		Description: "Age of the oldest job in each state (ready: since it became claimable)"},
-	"argus.jobs.finished": {Kind: "count", Unit: "job", Tags: []string{"kind", "outcome"},
-		Description: "Job runs by kind and how they ended (done, retry, dead, lost)"},
-	"argus.jobs.duration": {Kind: "histogram", Unit: "second", Tags: []string{"kind"},
-		Description: "Time a handler spent on one job"},
 	"argus.uploads.completions": {Kind: "count", Unit: "upload", Tags: []string{"outcome"},
 		Description: "Upload completions the API checked against S3"},
+	"argus.auth.requests": {Kind: "count", Unit: "request", Tags: []string{"method", "outcome"},
+		Description: "Requests checked for a sign-in or machine token"},
+	"argus.edge.rate_limited": {Kind: "count", Unit: "request", Tags: []string{"route"},
+		Description: "Requests the edge Worker refused for rate limit"},
+	"argus.tap.last_event_age_seconds": {Kind: "gauge", Unit: "second", Tags: []string{},
+		Description: "Age of the last change event the tap received"},
 	"argus.edge.origin_up": {Kind: "gauge", Unit: "", Tags: []string{"target"},
 		Description: "1 when the edge got an answer from the app through the tunnel, else 0"},
 	"argus.edge.origin_seconds": {Kind: "gauge", Unit: "second", Tags: []string{"target"},
