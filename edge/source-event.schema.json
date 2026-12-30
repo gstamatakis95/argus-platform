@@ -1,8 +1,8 @@
 {
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
-	"$id": "https://argus.invalid/contracts/source-event.schema.json",
+	"$id": "https://argus.invalid/source-event.schema.json",
 	"title": "SourceEvent",
-	"description": "One debounced burst of changes to one Wikipedia or Wikidata page, as the edge tap puts it on the CHANGES queue and as the core fixture replayer emits it. Transaction time is rev_dt. Producer: platform/edge (src/tap/page.ts). Consumers: the core wiki mapper, through the platform queue adapter.",
+	"description": "One debounced burst of changes to one Wikipedia or Wikidata page, as the edge tap puts it on the CHANGES queue. Transaction time is rev_dt. Producer: src/tap/page.ts.",
 	"type": "object",
 	"additionalProperties": false,
 	"required": [
@@ -30,10 +30,7 @@
 			"const": 1
 		},
 		"source": {
-			"enum": [
-				"wikipedia",
-				"wikidata"
-			]
+			"enum": ["wikipedia", "wikidata"]
 		},
 		"wiki": {
 			"description": "MediaWiki database name, e.g. enwiki or wikidatawiki.",
@@ -42,10 +39,7 @@
 		},
 		"page_id": {
 			"description": "MediaWiki page id. null when the stream does not carry it (recentchange) and the tracked entry gave none.",
-			"type": [
-				"integer",
-				"null"
-			],
+			"type": ["integer", "null"],
 			"minimum": 1
 		},
 		"title": {
@@ -59,18 +53,12 @@
 		},
 		"rev_id": {
 			"description": "Head revision of the burst. null only for a log event without a revision (delete or restore from recentchange).",
-			"type": [
-				"integer",
-				"null"
-			],
+			"type": ["integer", "null"],
 			"minimum": 1
 		},
 		"parent_rev_id": {
 			"description": "The revision before the burst (parent of first_rev_id): diff parent_rev_id..rev_id once. null for a page creation or when unknown.",
-			"type": [
-				"integer",
-				"null"
-			],
+			"type": ["integer", "null"],
 			"minimum": 0
 		},
 		"rev_dt": {
@@ -80,10 +68,7 @@
 		},
 		"sha1": {
 			"description": "Base-36 SHA-1 of the head revision's content, null when the stream does not carry it (recentchange).",
-			"type": [
-				"string",
-				"null"
-			],
+			"type": ["string", "null"],
 			"pattern": "^[0-9a-z]{1,40}$"
 		},
 		"bot": {
@@ -107,12 +92,7 @@
 			"type": "string"
 		},
 		"kind": {
-			"enum": [
-				"edit",
-				"new",
-				"delete",
-				"restore"
-			]
+			"enum": ["edit", "new", "delete", "restore"]
 		},
 		"event_id": {
 			"description": "EventStreams meta.id of the head event.",
@@ -121,10 +101,7 @@
 		},
 		"first_rev_id": {
 			"description": "First revision of the burst, equals rev_id for a burst of one.",
-			"type": [
-				"integer",
-				"null"
-			],
+			"type": ["integer", "null"],
 			"minimum": 1
 		},
 		"revs_in_burst": {

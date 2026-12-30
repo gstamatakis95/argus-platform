@@ -5,11 +5,6 @@ schema-version: v1.7
 sast:
   use-default-rulesets: false
   use-rulesets:
-    - python-best-practices
-    - python-code-style
-    - python-security
-    - python-inclusive
-    - python-design
     - github-actions
     - javascript-best-practices
     - javascript-common-security

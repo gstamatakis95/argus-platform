@@ -1,7 +1,6 @@
 /**
  * SourceEvent: what the edge files as a job (POST /internal/jobs), one per debounced burst of edits to one page.
- * The contract is contracts/source-event.schema.json (JSON Schema 2020-12). The core's fixture replayer emits the
- * same shape, so the mapper cannot tell the two apart. Change both together.
+ * The contract is edge/source-event.schema.json (JSON Schema 2020-12). Change both together.
  */
 
 export type SourceKind = "edit" | "new" | "delete" | "restore"

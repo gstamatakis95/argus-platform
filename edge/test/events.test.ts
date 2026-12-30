@@ -80,7 +80,7 @@ describe("tap filter on the recentchange fixture", () => {
 		expect(accepted[0]?.rev_dt).toBe("2026-12-21T10:00:17Z")
 	})
 
-	it("produces messages that satisfy contracts/source-event.schema.json", () => {
+	it("produces messages that satisfy edge/source-event.schema.json", () => {
 		for (const e of accepted) expect(validate(asMessage(e))).toEqual([])
 	})
 })
