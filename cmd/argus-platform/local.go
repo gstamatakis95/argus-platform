@@ -51,7 +51,8 @@ func demo(ctx context.Context, p *process, out io.Writer) error {
 	return a.serve(ctx, cfg)
 }
 
-// wait returns once Postgres and OpenSearch answer and, with --migrated, the tables are there for this role.
+// wait returns once Postgres and OpenSearch answer and, with --migrated, the database has the tables of this version.
+// It gives up at once when the database belongs to a later version.
 func wait(ctx context.Context, p *process, _ io.Writer) error {
 	migrated, limit := false, 10*time.Minute
 	cfg, err := p.begin("wait", func(fs *flag.FlagSet) {
@@ -63,8 +64,12 @@ func wait(ctx context.Context, p *process, _ io.Writer) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
+	ready := database.Up
+	if migrated {
+		ready = database.Migrated
+	}
 	if err := until(ctx, "Postgres", func(ctx context.Context) error {
-		return database.Up(ctx, cfg.DatabaseURL, migrated)
+		return ready(ctx, cfg.DatabaseURL)
 	}); err != nil || !cfg.SearchOutside() {
 		return err
 	}
@@ -75,13 +80,16 @@ func wait(ctx context.Context, p *process, _ io.Writer) error {
 	return until(ctx, "OpenSearch", ix.Ready)
 }
 
-// until tries fn every two seconds until it works or ctx ends.
+// until tries fn every two seconds until it works, ctx ends, or a later version owns the database.
 func until(ctx context.Context, what string, fn func(context.Context) error) error {
 	for {
 		err := fn(ctx)
 		if err == nil {
 			slog.Info(what + " is ready")
 			return nil
+		}
+		if errors.Is(err, server.ErrNewer) {
+			return err
 		}
 		slog.Debug("not ready", "what", what, "err", err)
 		select {

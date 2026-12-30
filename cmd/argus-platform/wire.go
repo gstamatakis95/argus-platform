@@ -264,20 +264,27 @@ func worker(ctx context.Context, p *process, out io.Writer) error {
 	return w.Run(ctx)
 }
 
-// migrate creates and upgrades the tables and the search indexes. The search documents of a scope are built by
-// whoever first looks at it, --reindex builds all of them again now.
+// migrate creates and upgrades the tables and the search indexes, and says what it found, so the log of a deploy tells
+// whether there is a way back. With --check it only says that. The search documents of a scope are built by whoever
+// first looks at it, --reindex builds all of them again now.
 func migrate(ctx context.Context, p *process, out io.Writer) error {
-	reindex := false
+	reindex, check := false, false
 	cfg, err := p.begin("migrate", func(fs *flag.FlagSet) {
+		fs.BoolVar(&check, "check", false,
+			"only say what it would do, and fail when this version can't use the database")
 		fs.BoolVar(&reindex, "reindex", false, "build the search documents of every scope again")
 	})
 	if err != nil {
 		return err
 	}
-	if err := server.Migrate(ctx, cfg.DatabaseURL); err != nil {
+	found, err := server.Look(ctx, cfg.DatabaseURL)
+	if err != nil || check {
+		return errors.Join(err, answer(out, found))
+	}
+	if err := server.Migrate(ctx, cfg.DatabaseURL, version); err != nil {
 		return err
 	}
-	res := map[string]any{"schemas": server.Schemas()}
+	res := map[string]any{"database": found}
 	if cfg.SearchOutside() {
 		ix, err := opensearch.Open(ctx, cfg.SearchURL)
 		if err != nil {

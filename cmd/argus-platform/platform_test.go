@@ -24,6 +24,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/gstamatakis95/argus-knowledge-base/ports/blob"
+	"github.com/gstamatakis95/argus-knowledge-base/server"
 
 	"github.com/gstamatakis95/argus-platform/internal/app/cognito"
 	"github.com/gstamatakis95/argus-platform/internal/app/config"
@@ -545,42 +546,76 @@ func TestBodiesAreBounded(t *testing.T) {
 	}
 }
 
-// TestWaitAndCheck waits for the tables before and after migrate, and checks what the process depends on.
-func TestWaitAndCheck(t *testing.T) {
+// onServer gives a test an empty Postgres database with the settings of a small platform, and says what a command does
+// on it.
+func onServer(t *testing.T) func(args ...string) (string, error) {
+	t.Helper()
 	if os.Getenv("ARGUS_TEST_DATABASE_URL") == "" {
 		t.Skip("ARGUS_TEST_DATABASE_URL is not set")
 	}
 	settle(t, map[string]string{"uploads_bucket": "memory", "telemetry": "none"})
-	ctx := context.Background()
-	if err := run(ctx, []string{"wait", "--timeout", "10s"}, io.Discard); err != nil {
-		t.Fatalf("Postgres is up: %v", err)
+	return func(args ...string) (string, error) {
+		var out bytes.Buffer
+		err := run(t.Context(), args, &out)
+		return out.String(), err
 	}
-	if err := run(ctx, []string{"wait", "--migrated", "--timeout", "1s"}, io.Discard); err == nil {
-		t.Fatal("an empty database counts as migrated")
-	}
-	if err := run(ctx, []string{"migrate"}, io.Discard); err != nil {
-		t.Fatal(err)
-	}
-	if err := run(ctx, []string{"wait", "--migrated", "--timeout", "10s"}, io.Discard); err != nil {
-		t.Fatalf("after migrate: %v", err)
-	}
-	c, err := pgx.Connect(ctx, os.Getenv("ARGUS_DATABASE_URL"))
+}
+
+// ask runs one statement on the database of the test and reads its one answer.
+func ask(t *testing.T, statement string, answer any) {
+	t.Helper()
+	c, err := pgx.Connect(t.Context(), os.Getenv("ARGUS_DATABASE_URL"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = c.Close(ctx) }()
-	var free bool
-	if err := c.QueryRow(ctx, `SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user`).
-		Scan(&free); err != nil {
+	defer func() { _ = c.Close(t.Context()) }()
+	if err := c.QueryRow(t.Context(), statement).Scan(answer); err != nil {
 		t.Fatal(err)
 	}
-	var out bytes.Buffer
-	err = run(ctx, []string{"check"}, &out)
+}
+
+// TestWaitForTheTables waits for them before and after migrate, and once a later version has changed them.
+func TestWaitForTheTables(t *testing.T) {
+	do := onServer(t)
+	if _, err := do("wait", "--timeout", "10s"); err != nil {
+		t.Fatalf("Postgres is up: %v", err)
+	}
+	if said, err := do("migrate", "--check"); err != nil || !strings.Contains(said, `"new": true`) {
+		t.Fatalf("the check of an empty database: %v %s", err, said)
+	}
+	if _, err := do("wait", "--migrated", "--timeout", "1s"); err == nil {
+		t.Fatal("an empty database counts as migrated")
+	}
+	if said, err := do("migrate"); err != nil || !strings.Contains(said, "00100_") {
+		t.Fatalf("migrate: %v %s", err, said)
+	}
+	if _, err := do("wait", "--migrated", "--timeout", "10s"); err != nil {
+		t.Fatalf("after migrate: %v", err)
+	}
+	var version int
+	ask(t, `INSERT INTO knowledge.migrations (version, name, program, one_way)
+		VALUES (900, '00900_new.sql', 'later', true) RETURNING version`, &version)
+	for _, args := range [][]string{{"wait", "--migrated"}, {"migrate"}, {"migrate", "--check"}} {
+		if _, err := do(args...); !errors.Is(err, server.ErrNewer) {
+			t.Errorf("%v on the database of a later version: %v", args, err)
+		}
+	}
+}
+
+// TestCheck asks what the process depends on, as a role that row-level security binds and as one that it does not.
+func TestCheck(t *testing.T) {
+	do := onServer(t)
+	if _, err := do("migrate"); err != nil {
+		t.Fatal(err)
+	}
+	var free bool
+	ask(t, `SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user`, &free)
+	said, err := do("check")
 	if free && (err == nil || !strings.Contains(err.Error(), "bypasses row-level security")) {
 		t.Fatalf("a role that bypasses row-level security passed: %v", err)
 	}
-	if !free && (err != nil || !strings.Contains(out.String(), `"bucket": "ok"`)) {
-		t.Fatalf("check: %v %s", err, out.String())
+	if !free && (err != nil || !strings.Contains(said, `"bucket": "ok"`)) {
+		t.Fatalf("check: %v %s", err, said)
 	}
 }
 

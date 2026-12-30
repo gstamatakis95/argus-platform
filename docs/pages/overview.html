@@ -9,7 +9,7 @@
 <tr><td><code>serve</code></td><td>Answers the web UI, REST, gRPC and MCP</td></tr>
 <tr><td><code>worker</code></td><td>Takes jobs, reads files, extracts facts, listens to streams such as a topic of Kafka</td></tr>
 <tr><td><code>relay</code></td><td>Copies what is new in Postgres to OpenSearch</td></tr>
-<tr><td><code>migrate</code></td><td>Brings the tables up to date, then stops</td></tr>
+<tr><td><code>migrate</code></td><td>Brings the tables up to date, then stops. <code>migrate --check</code> only says what it would do</td></tr>
 </tbody>
 </table>
 <p>Who is in which workspace, and what they may do, is part of core. The service adds <a href="access.html">the sign-in and a second engine for rights</a>.</p>
@@ -30,6 +30,7 @@
 <tr><td>Sign-in</td><td>Cognito</td><td><code>cognito: {issuer: stub}</code></td><td>core's <code>ports/identity</code></td></tr>
 </tbody>
 </table>
+<p>How a new version of core arrives here, and the way back, is in <a href="hosting.html#how-a-new-core-gets-here">Hosting and cost</a>.</p>
 
 <h2 id="what-happens-to-a-request">What happens to a request</h2>
 <picture><source media="(max-width: 1199px)" srcset="../diagrams/one-request-phone.svg">

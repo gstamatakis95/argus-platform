@@ -111,7 +111,8 @@ base64 -d <<<"$VALUES_B64" > "$work/values.json"
 base64 -d <<<"$DATADOG_VALUES_B64" > "$work/datadog.yaml"
 base64 -d <<<"$DATADOG_CHECKS_B64" > "$work/datadog-checks.json"
 
-# An interrupted earlier run leaves the release pending, and helm then refuses every upgrade.
+# An interrupted earlier run leaves the release pending, and helm then refuses every upgrade. Nobody waits for the
+# programs of the version before, because they may be too old for a database that the interrupted run already changed.
 status="$(helm -n "$NS" status argus -o json 2>/dev/null |
   python3 -c 'import json, sys
 print(json.load(sys.stdin)["info"]["status"])' 2>/dev/null || true)"
@@ -121,7 +122,7 @@ case "$status" in
     helm -n "$NS" uninstall argus --wait >/dev/null ;;
   pending-*)
     log "the release is stuck in $status: rolling back"
-    helm -n "$NS" rollback argus --wait >/dev/null ;;
+    helm -n "$NS" rollback argus >/dev/null ;;
 esac
 
 log "installing Argus (waits for the database setup)"
