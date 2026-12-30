@@ -44,10 +44,8 @@ argus-platform jobs requeue --kind upload  # give the parked ones another try
 <thead><tr><th>Where</th><th>What</th></tr></thead>
 <tbody>
 <tr><td><a href="https://github.com/gstamatakis95/argus-knowledge-base/tree/main/internal/kit/jobs">core's <code>internal/kit/jobs</code></a></td><td>The table <code>argus_ops.jobs</code> and the rules for taking a job, in SQL</td></tr>
-<tr><td><code>internal/app/work</code></td><td>What the worker does for each kind of job</td></tr>
-<tr><td><code>internal/app/uploads</code></td><td>The upload API</td></tr>
-<tr><td><code>internal/app/agents</code></td><td>What agents can do over MCP besides everything in core</td></tr>
+<tr><td><code>internal/work</code></td><td>The upload API, what the worker does for each kind of job, and what agents can do over MCP besides everything in core</td></tr>
 <tr><td><code>edge/src/jobs.ts</code></td><td>How the live Wikipedia tap adds a job</td></tr>
 </tbody>
 </table>
-<p>The limits are constants next to the code: how often a job is tried and how long a browser may send its file are in <code>internal/app/uploads</code>, and how long a worker holds a job is in <code>internal/app/work</code>.</p>
+<p>The limits are constants next to the code: how often a job is tried and how long a browser may send its file, and how long a worker holds a job. They are in <code>internal/work</code>.</p>

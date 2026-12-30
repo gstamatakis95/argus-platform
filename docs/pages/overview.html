@@ -23,7 +23,7 @@
 <thead><tr><th>What</th><th>In the cloud</th><th>Without a server</th><th>Interface</th></tr></thead>
 <tbody>
 <tr><td>Facts, documents, jobs, people, teams, roles</td><td>Postgres</td><td><code>ARGUS_DATABASE_URL=memory://</code></td><td>in core</td></tr>
-<tr><td>Uploaded files</td><td>S3</td><td><code>uploads_bucket: memory</code></td><td><code>internal/app/objects</code></td></tr>
+<tr><td>Uploaded files</td><td>S3</td><td><code>uploads_bucket: memory</code></td><td><code>internal/storage</code></td></tr>
 <tr><td>Search</td><td>OpenSearch</td><td>leave out <code>search_url</code></td><td>core's <code>ports/search</code></td></tr>
 <tr><td>Models</td><td>Anthropic, OpenRouter or <a href="configuration.html#amazon-bedrock">Bedrock</a></td><td><a href="configuration.html#running-without-a-model">none is needed</a></td><td>core's <code>ports/llmgateway</code></td></tr>
 <tr><td>Permission checks</td><td>Verified Permissions</td><td>leave out <code>policy_store</code></td><td>core's <code>ports/access</code></td></tr>

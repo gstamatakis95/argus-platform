@@ -119,7 +119,7 @@
 <h2 id="adding-a-metric">Adding a metric</h2>
 <p>Core reports requests, SQL, jobs, model calls and calls to other services by itself, and the steps of its features. The dashboard "Argus · Runtime" shows the steps. Wrap a client of another service in <code>telemetry.Client</code>, so that it is reported too.</p>
 <ol>
-<li>Add it to the list in <code>internal/app/metrics</code> here, or in core's <code>ports/telemetry</code>. A name that is not listed stops the program, so a typo fails in a test.</li>
+<li>Add it to the list in <code>internal/datadog</code> here, or in core's <code>ports/telemetry</code>. A name that is not listed stops the program, so a typo fails in a test.</li>
 <li>Show it on a dashboard or watch it with a monitor, in <code>deploy/terraform/datadog</code>. A test checks that you did.</li>
 </ol>
 <p>What it costs outside Datadog: about $1 to $3 a month, for the four AWS services whose numbers only AWS has.</p>

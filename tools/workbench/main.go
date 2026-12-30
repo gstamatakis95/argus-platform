@@ -17,7 +17,7 @@ import (
 
 	"github.com/gstamatakis95/argus-knowledge-base/workbench"
 
-	"github.com/gstamatakis95/argus-platform/internal/app/rum"
+	"github.com/gstamatakis95/argus-platform/internal/datadog/rum"
 )
 
 // main writes the files and exits with 1 on failure.

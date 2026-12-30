@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gstamatakis95/argus-platform/internal/app/rum"
+	"github.com/gstamatakis95/argus-platform/internal/datadog/rum"
 )
 
 // TestWrite checks that the page has the monitoring script only once its two ids are set.

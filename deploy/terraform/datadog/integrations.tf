@@ -45,7 +45,7 @@ variable "distributions_never_sent" {
 }
 
 locals {
-  # Histograms of the metric catalogue with their tags (internal/app/metrics keeps this in step).
+  # Histograms of the metric catalogue with their tags (internal/datadog keeps this in step).
   distributions = {
     "argus.http.latency"            = ["route", "method", "status_class"]
     "argus.llm.latency"             = ["step", "model", "provider"]

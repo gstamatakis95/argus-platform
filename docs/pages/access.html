@@ -4,7 +4,7 @@
 <h2 id="signing-in">Signing in</h2>
 <picture><source media="(max-width: 1199px)" srcset="../diagrams/sign-in-phone.svg">
 <img src="../diagrams/sign-in.svg" alt="The browser goes from Argus to Cognito, which asks Google, and comes back to Argus with a session"></picture>
-<p>Cognito is a <a href="https://github.com/gstamatakis95/argus-knowledge-base/blob/main/docs/pages/identity-providers.html">provider</a> in core's sense: it says who somebody is, and core does the rest. It is in <code>internal/app/cognito</code>. Only a verified address counts.</p>
+<p>Cognito is a <a href="https://github.com/gstamatakis95/argus-knowledge-base/blob/main/docs/pages/identity-providers.html">provider</a> in core's sense: it says who somebody is, and core does the rest. It is in <code>internal/gate</code>. Only a verified address counts.</p>
 <p>Whoever signs in with an address in <code>sign_in.owners</code> owns the workspace <code>default</code>, as long as it has no owner.</p>
 
 <h2 id="who-a-request-is-from">Who a request is from</h2>
@@ -12,7 +12,7 @@
 <img src="../diagrams/who-asks.svg" alt="What a request carries, who it is from, and what it may do"></picture>
 <ul>
 <li><strong>The edge</strong> lets a request with a sign-in through without its own API token. It only sees that the sign-in is there. The app checks it.</li>
-<li><strong>The gate</strong> in the app (<code>internal/app/gate</code>) refuses what neither the edge, nor the API token, nor a sign-in vouches for.</li>
+<li><strong>The gate</strong> in the app (<code>internal/gate</code>) refuses what neither the edge, nor the API token, nor a sign-in vouches for.</li>
 <li><strong>An agent</strong> uses an access token, which somebody makes for it under <strong>People and access</strong>. It then has the rights that were given to it.</li>
 </ul>
 <p>Where people can sign in (<code>cognito.issuer</code> is set), everybody has to. <strong>Until then whoever gets past the edge runs Argus</strong>, and can name any member and read and change their alerts. On <code>dev</code> only people we know get past the edge.</p>
@@ -31,10 +31,8 @@
 <table>
 <thead><tr><th>Where</th><th>What</th></tr></thead>
 <tbody>
-<tr><td><code>cmd/argus-platform/access.go</code></td><td>Which provider and which engine core gets</td></tr>
-<tr><td><code>internal/app/cognito</code></td><td>Sign-in with Cognito, and the stand-in for a laptop</td></tr>
-<tr><td><code>internal/app/cedar</code></td><td>Both engines, and the copy in Verified Permissions</td></tr>
-<tr><td><code>internal/app/gate</code></td><td>The gate in front of core</td></tr>
+<tr><td><code>cmd/argus-platform</code></td><td>Which provider and which engine core gets</td></tr>
+<tr><td><code>internal/gate</code></td><td>The gate in front of core, sign-in with Cognito and the stand-in for a laptop, both engines, and the copy in Verified Permissions</td></tr>
 </tbody>
 </table>
 

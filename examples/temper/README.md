@@ -21,7 +21,7 @@ Then start the demo from this repository and open http://127.0.0.1:8099:
 go run ./examples/temper
 ```
 
-No model is asked, so it costs nothing. The agent follows two plain rules in [agent.go](agent.go): a plan that ends gets a call about renewing, and a customer who changed plan gets a welcome.
+No model is asked, so it costs nothing. The agent follows two plain rules in [main.go](main.go): a plan that ends gets a call about renewing, and a customer who changed plan gets a welcome.
 
 Things to try:
 
@@ -68,12 +68,9 @@ That the person whose agent asked cannot approve is a line in the policy of the 
 
 | File | What |
 | --- | --- |
-| [proposals.go](proposals.go) | The interface `Proposals` and the people of the demo |
-| [memory.go](memory.go) | The default version, in memory |
-| [temper.go](temper.go), [proposals.qnt](proposals.qnt) | The version on Temper, and the app that runs there |
-| [argus.go](argus.go) | Reads Argus over MCP, with the tools `search_facts`, `entity_timeline` and `fact_history` |
-| [agent.go](agent.go) | Proposes, asks again, and makes the task |
-| [keys.go](keys.go), [setup.go](setup.go), [start-temper.sh](start-temper.sh) | Set up a Temper server for the demo |
+| [main.go](main.go) | The whole program: the interface `Proposals`, its version in memory and the one on Temper, what reads Argus over MCP (with the tools `search_facts`, `entity_timeline` and `fact_history`), and the agent that proposes, asks again and makes the task |
+| [proposals.qnt](proposals.qnt) | The app that runs on Temper |
+| [start-temper.sh](start-temper.sh) | Starts a Temper server for the demo |
 
 `go test ./examples/temper` checks all of it without a server. With `ARGUS_TEST_TEMPER=<folder>/keys` the test that both versions must pass also runs on a Temper that is up.
 

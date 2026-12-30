@@ -1,0 +1,110 @@
+// Package config is what an operator decides about the platform's processes, read once at the start. Most of it comes
+// from argus.yaml, which holds core's settings (server.Config) and the platform's own side by side. The environment
+// holds only secrets and the address of the database. docs/pages/configuration.html lists both, which a test checks.
+// Datadog's and the AWS SDK's own variables are read by their packages.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"slices"
+	"strings"
+
+	"github.com/gstamatakis95/argus-knowledge-base/server"
+
+	"github.com/gstamatakis95/argus-platform/internal/bedrock"
+	"github.com/gstamatakis95/argus-platform/internal/datadog/rum"
+)
+
+// originSecret is the variable with the secret that the edge sends.
+const originSecret = "ARGUS_ORIGIN_SHARED_SECRET"
+
+// Config is everything an operator can decide about one process.
+type Config struct {
+	server.Config `yaml:",inline"`
+
+	Env         string  `yaml:"env"`            // local, test, or the name of a deployed environment
+	LogLevel    string  `yaml:"log_level"`      // debug, info, warn or error
+	Bucket      string  `yaml:"uploads_bucket"` // the S3 bucket browsers upload to, "memory" in tests
+	Open        bool    `yaml:"open"`           // requests need no secret, for local runs only
+	Cognito     Cognito `yaml:"cognito"`
+	RUM         rum.RUM `yaml:"rum"`          // Datadog's browser monitoring, none without its two ids
+	PolicyStore string  `yaml:"policy_store"` // Verified Permissions, Cedar decides in the process without it
+
+	// Bedrock serves models on AWS, none without a region.
+	Bedrock bedrock.Config `yaml:"bedrock"`
+
+	// These come from the environment.
+	DatabaseURL string `yaml:"-"`
+	EdgeSecret  string `yaml:"-"`
+	APIToken    string `yaml:"-"`
+}
+
+// Cognito is the user pool that signs people in. With an issuer everybody has to, without one nobody can.
+type Cognito struct {
+	Issuer   string `yaml:"issuer"`
+	ClientID string `yaml:"client_id"`
+}
+
+// StubIssuer as the issuer is a stand-in for Cognito in the process, for a laptop and for tests.
+const StubIssuer = "stub"
+
+// uploadMB is the largest upload when nobody decides otherwise.
+const uploadMB = 50
+
+// Load reads a file, argus.yaml when it has no name, puts the path=value pairs of set on top and adds the secrets.
+func Load(file string, set []string) (Config, error) {
+	c := Config{Env: "local", LogLevel: "info"}
+	c.Addr, c.Telemetry, c.SignIn.Creators = ":8000", "datadog", []string{"*"}
+	if err := server.ReadFile(file, set, &c); err != nil {
+		return c, err
+	}
+	s, err := c.Complete()
+	if err != nil {
+		return c, err
+	}
+	c.DatabaseURL, c.APIToken = s.DatabaseURL, s.APIToken
+	c.EdgeSecret = strings.TrimSpace(os.Getenv(originSecret))
+	return c, c.check()
+}
+
+// check refuses what would be unsafe or cannot work.
+func (c Config) check() error {
+	switch {
+	case c.DatabaseURL == "":
+		return errors.New("ARGUS_DATABASE_URL must name the Postgres database")
+	case strings.HasPrefix(c.DatabaseURL, "memory:") && !c.Local():
+		return errors.New("a database in memory ends with the process, so env has to be local or test")
+	case c.Cognito.Issuer == StubIssuer && !c.Local():
+		return errors.New("the stub issuer signs in anyone, so env has to be local or test")
+	case c.Cognito.Issuer != "" && c.Cognito.Issuer != StubIssuer && c.Cognito.ClientID == "":
+		return errors.New("cognito.issuer also needs cognito.client_id")
+	}
+	return c.Bedrock.Check()
+}
+
+// Local tells whether this is a run on somebody's machine or in a test. The deployed environment is called dev, so
+// dev is not local.
+func (c Config) Local() bool {
+	return slices.Contains([]string{"local", "test"}, c.Env)
+}
+
+// MaxUpload is the size of the largest upload in bytes.
+func (c Config) MaxUpload() int64 {
+	if mb := c.Settings.GetUploads().GetMaxMb(); mb > 0 {
+		return int64(mb) << 20
+	}
+	return uploadMB << 20
+}
+
+// CheckAuth refuses to serve without protection anywhere but in a local run.
+func (c Config) CheckAuth() error {
+	if !c.Open && c.EdgeSecret == "" && c.APIToken == "" {
+		return fmt.Errorf("set %s or ARGUS_API_TOKEN, or open: true for a local run", originSecret)
+	}
+	if c.Open && !c.Local() {
+		return fmt.Errorf("open is only for env local or test, not %q", c.Env)
+	}
+	return nil
+}
