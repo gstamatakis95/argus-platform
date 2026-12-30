@@ -42,7 +42,8 @@ func Named(address, program string) string {
 }
 
 // Up tells whether the database answers. Before migrate has run, an answer that refuses this role is fine: the
-// role is made by then.
+// role is made by then. After it every schema has a table that lists its migrations, which a database of v0.3.0
+// gets only with its upgrade.
 func Up(ctx context.Context, address string, migrated bool) error {
 	if inMemory(address) {
 		return nil
@@ -64,9 +65,10 @@ func Up(ctx context.Context, address string, migrated bool) error {
 	schemas := server.Schemas()
 	var n int
 	err = c.QueryRow(ctx, `SELECT count(DISTINCT n.nspname) FROM pg_namespace n JOIN pg_class c
-		ON c.relnamespace = n.oid AND c.relkind = 'r' WHERE n.nspname = ANY ($1)`, schemas).Scan(&n)
+		ON c.relnamespace = n.oid AND c.relkind = 'r' AND c.relname = 'migrations'
+		WHERE n.nspname = ANY ($1)`, schemas).Scan(&n)
 	if err == nil && n < len(schemas) {
-		err = fmt.Errorf("%d of %d schemas have tables", n, len(schemas))
+		err = fmt.Errorf("%d of %d schemas have the tables of this version", n, len(schemas))
 	}
 	return err
 }

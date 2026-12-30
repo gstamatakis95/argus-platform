@@ -29,8 +29,6 @@ linters:
           deny:
             - pkg: github.com/jackc/pgx
               desc: SQL stays in internal/app/database
-            - pkg: github.com/pressly/goose
-              desc: the migrations are core's
         files:
           files:
             - "!$test"
