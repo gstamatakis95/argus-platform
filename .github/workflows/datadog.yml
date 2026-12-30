@@ -1,4 +1,4 @@
-# Datadog jobs a person starts (docs/pages/datadog-on-pull-requests.html). None runs by itself: ci.yml sends the test report and
+# Datadog jobs a person starts (docs/pages/observability.html). None runs by itself: ci.yml sends the test report and
 # the coverage of every pull request, and Datadog can scan the code on its own machines.
 #
 #   gh workflow run datadog.yml --ref <branch>
