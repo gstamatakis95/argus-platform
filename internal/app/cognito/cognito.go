@@ -19,6 +19,8 @@ import (
 
 	"github.com/gstamatakis95/argus-knowledge-base/ports/identity"
 	"github.com/gstamatakis95/argus-knowledge-base/ports/telemetry"
+
+	_ "github.com/gstamatakis95/argus-platform/internal/app/metrics" // argus.auth.requests
 )
 
 // maxAnswer bounds what the token endpoint may answer.
@@ -48,7 +50,7 @@ func New(issuer, clientID string) *Provider {
 	remote := &Remote{Issuer: issuer}
 	return &Provider{ID: "cognito", Label: "Google", Ends: remote.Ends,
 		Verifier: Verifier{Issuer: issuer, ClientID: clientID, Source: remote},
-		Client:   &http.Client{Timeout: 10 * time.Second}}
+		Client:   telemetry.Client("cognito", &http.Client{Timeout: 10 * time.Second})}
 }
 
 // Name is the name logins are kept under.

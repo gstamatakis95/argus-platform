@@ -39,7 +39,8 @@ variable "distributions_never_sent" {
   type        = list(string)
   default = [
     "argus.llm.latency", "argus.rpc.latency", "argus.access.decision.latency", "argus.rules.action.latency",
-    "argus.mcp.latency", "argus.agent.rounds", "argus.stream.delay", "argus.clusters.duration",
+    "argus.mcp.latency", "argus.agent.rounds", "argus.stream.delay",
+    "argus.work.duration", "argus.jobs.wait", "argus.db.latency", "argus.outbound.latency",
   ]
 }
 
@@ -55,10 +56,13 @@ locals {
     "argus.rules.action.latency"    = ["action", "outcome"]
     "argus.ask.latency"             = ["outcome"]
     "argus.stream.delay"            = ["stream"]
-    "argus.clusters.duration"       = ["step"]
+    "argus.work.duration"           = ["feature", "step", "outcome"]
+    "argus.db.latency"              = ["schema", "operation", "outcome"]
+    "argus.outbound.latency"        = ["peer", "status_class"]
     "argus.agent.rounds"            = ["step", "outcome"]
     "argus.relay.batch.duration"    = []
     "argus.jobs.duration"           = ["kind"]
+    "argus.jobs.wait"               = ["kind"]
     "argus.rpc.latency"             = ["rpc_service", "method", "code"]
     "argus.mcp.latency"             = ["tool", "operation", "outcome", "agent"]
     "argus.access.latency"          = ["method"]

@@ -25,6 +25,7 @@ import (
 	"github.com/go-jose/go-jose/v4/jwt"
 
 	"github.com/gstamatakis95/argus-knowledge-base/ports/identity"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/telemetry"
 )
 
 // StubPath is where a browser finds the stub's sign-in page.
@@ -71,7 +72,7 @@ type stubProvider struct{ Provider }
 // Provider signs people in with the stub.
 func (s *Stub) Provider() identity.Browser {
 	return &stubProvider{Provider{ID: "stub", Label: "Google (a local stand-in)",
-		Ends: at(""), Client: &http.Client{Transport: s},
+		Ends: at(""), Client: telemetry.Client("cognito", &http.Client{Transport: s}),
 		Verifier: Verifier{Issuer: stubIssuer, ClientID: StubClient, Source: s}}}
 }
 

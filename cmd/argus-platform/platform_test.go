@@ -104,7 +104,7 @@ func settle(t *testing.T, file map[string]string) {
 func start(t *testing.T, own ...string) *platform {
 	t.Helper()
 	file := map[string]string{"env": "test", "uploads_bucket": "memory", "telemetry": "none",
-		"cognito": "{issuer: stub}"}
+		"cognito": "{issuer: stub}", "no_sample": "true"}
 	if u := os.Getenv("ARGUS_TEST_OS_URL"); u != "" {
 		file["search_url"] = u + "?prefix=argus-" + strings.ToLower(rand.Text()[:8])
 	}
@@ -370,6 +370,17 @@ func TestASampleRunsOnTheQueue(t *testing.T) {
 	}
 	if _, got = p.as("ada", "GET", "/ui/namespaces", nil); spaces(got)[ns] != nil {
 		t.Errorf("the sample is still listed: %v", got)
+	}
+}
+
+// TestANewWorkspaceHasASample checks that whoever makes a workspace finds a sample beside its empty namespace.
+func TestANewWorkspaceHasASample(t *testing.T) {
+	p := launch(t, "no_sample", "false")
+	p.drain()
+	_, got := p.as("ada", "GET", "/ui/samples", nil)
+	list, _ := got["samples"].([]any)
+	if first, _ := list[0].(map[string]any); first["state"] != "ready" {
+		t.Errorf("the samples are %v", got)
 	}
 }
 

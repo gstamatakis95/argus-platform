@@ -304,6 +304,32 @@ func TestInject(t *testing.T) {
 	}
 }
 
+// TestLink points a job to the request that asked for it, and what the job does then to nothing.
+func TestLink(t *testing.T) {
+	mt := mocktracer.Start()
+	defer mt.Stop()
+	k := &sink{s: settings{tracing: true}}
+	telemetry.Use(k)
+	defer telemetry.Use(telemetry.Null{})
+	request, ctx := tracer.StartSpanFromContext(context.Background(), "http.request")
+	mark := telemetry.Mark(ctx)
+	request.Finish()
+	ctx, end := k.Span(telemetry.Link(context.Background(), mark), "argus.job", "read", nil)
+	_, inner := k.Span(ctx, "argus.work", "step", nil)
+	inner(nil)
+	end(nil)
+	got := mt.FinishedSpans()
+	if len(got) != 3 {
+		t.Fatalf("%d spans", len(got))
+	}
+	if to := got[2].Links(); len(to) != 1 || to[0].SpanID != got[0].SpanID() {
+		t.Errorf("the job points to %v, want %d", to, got[0].SpanID())
+	}
+	if to := got[1].Links(); len(to) != 0 {
+		t.Errorf("a step of the job points to %v", to)
+	}
+}
+
 // TestSpans checks a request is named by its route, SQL sits under it, and SQL alone makes no trace.
 func TestSpans(t *testing.T) {
 	mt := mocktracer.Start()

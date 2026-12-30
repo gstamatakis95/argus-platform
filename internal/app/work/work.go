@@ -1,7 +1,7 @@
-// Package work runs the jobs of the queue: files the browser put into S3, and core's own, which are
-// files dropped on the workbench, facts to learn from a document, copies of namespaces and rules. Beside the jobs it
-// returns expired leases, gives up on uploads that never came and on jobs no handler knows, samples the table into
-// argus.jobs.*, and takes in the messages of the streams.
+// Package work runs the jobs of the queue: files the browser put into S3, and core's own, which are files dropped on
+// the workbench, facts to learn from a document, copies of namespaces and rules. Beside the jobs it returns expired
+// leases, gives up on uploads that never came and on jobs no handler knows, and takes in the messages of the streams.
+// Core measures the jobs.
 package work
 
 import (
@@ -18,19 +18,14 @@ import (
 	"github.com/gstamatakis95/argus-knowledge-base/ports/blob"
 	"github.com/gstamatakis95/argus-knowledge-base/ports/jobs"
 	"github.com/gstamatakis95/argus-knowledge-base/ports/scope"
-	"github.com/gstamatakis95/argus-knowledge-base/ports/telemetry"
 	"github.com/gstamatakis95/argus-knowledge-base/server"
 
 	"github.com/gstamatakis95/argus-platform/internal/app/config"
-	_ "github.com/gstamatakis95/argus-platform/internal/app/metrics" // argus.jobs.*
 	"github.com/gstamatakis95/argus-platform/internal/app/uploads"
 )
 
-// How often the table is swept and sampled.
-const (
-	reapEvery   = time.Minute
-	sampleEvery = 10 * time.Second
-)
+// reapEvery is how often the table is swept.
+const reapEvery = time.Minute
 
 // How the queue is worked. A lease is renewed every third of it while its job runs, and the cap counts the running jobs
 // of one tenant over all workers.
@@ -93,16 +88,6 @@ func (w *Worker) Upload(ctx context.Context, j jobs.Job) (json.RawMessage, error
 		"facts": v["facts"], "entities": v["entities"], "pending": v["pending"]})
 }
 
-// traced runs a handler in a trace span of its own, so that a job's statements and model calls are found under it.
-func traced(kind string, run jobs.Handler) jobs.Handler {
-	return func(ctx context.Context, j jobs.Job) (json.RawMessage, error) {
-		ctx, end := telemetry.Span(ctx, "argus.job", kind, map[string]string{"kind": kind})
-		out, err := run(ctx, j)
-		end(err)
-		return out, err
-	}
-}
-
 // queueWorker says which jobs this process runs and how.
 func (w *Worker) queueWorker() jobs.Worker {
 	h := w.Core.JobHandlers()
@@ -110,9 +95,6 @@ func (w *Worker) queueWorker() jobs.Worker {
 		h[uploads.Kind] = w.Upload
 	} else {
 		delete(h, server.ReadJob)
-	}
-	for kind, run := range h {
-		h[kind] = traced(kind, run)
 	}
 	return jobs.Worker{Handlers: h, Concurrency: batch, TenantCap: tenantCap,
 		Lease: lease, OnFinish: w.finished}
@@ -132,11 +114,9 @@ func (w *Worker) drop(j jobs.Job, outcome string) {
 	}
 }
 
-// finished reports how a job ended and deletes the file of one that is done.
+// finished logs how a job ended, which core measures, and deletes the file of one that is done.
 func (w *Worker) finished(j jobs.Job, outcome string, took time.Duration) {
 	w.drop(j, outcome)
-	telemetry.Count("argus.jobs.finished", 1, map[string]string{"kind": j.Kind, "outcome": outcome})
-	telemetry.Histogram("argus.jobs.duration", took.Seconds(), map[string]string{"kind": j.Kind})
 	slog.Info("job finished", "job", j.ID, "kind", j.Kind, "outcome", outcome, "attempt", j.Attempts,
 		"duration_ms", took.Milliseconds())
 }
@@ -154,24 +134,12 @@ func (w *Worker) Sweep(ctx context.Context) error {
 	return err
 }
 
-// Sample reports how many jobs are in each state and how old the oldest is.
-func (w *Worker) Sample(ctx context.Context) error {
-	st, err := w.Queue.Stats(ctx)
-	for state, v := range st {
-		tags := map[string]string{"state": string(state)}
-		telemetry.Gauge("argus.jobs.depth", float64(v.Depth), tags)
-		telemetry.Gauge("argus.jobs.oldest_age_seconds", v.OldestAgeSeconds, tags)
-	}
-	return err
-}
-
-// Once sweeps, runs at most one batch and samples. It says how many jobs ran.
+// Once sweeps and runs at most one batch. It says how many jobs ran.
 func (w *Worker) Once(ctx context.Context) (int, error) {
 	if err := w.Sweep(ctx); err != nil {
 		return 0, err
 	}
-	n, err := w.Queue.RunOnce(ctx, w.queueWorker())
-	return n, errors.Join(err, w.Sample(ctx))
+	return w.Queue.RunOnce(ctx, w.queueWorker())
 }
 
 // resume goes on with the rules that a process left when it stopped.
@@ -196,7 +164,6 @@ func (w *Worker) Run(ctx context.Context) error {
 	}()
 	go w.resume(ctx)
 	go repeat(ctx, reapEvery, "sweep the jobs", w.Sweep)
-	go repeat(ctx, sampleEvery, "sample the jobs", w.Sample)
 	err := w.Queue.Run(ctx, w.queueWorker())
 	stop()
 	return errors.Join(err, <-heard)
