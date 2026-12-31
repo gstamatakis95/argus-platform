@@ -5,7 +5,7 @@ output "gateway_host" {
 
 output "r2_buckets" {
   description = "R2 bucket names."
-  value       = { raw = cloudflare_r2_bucket.raw.name, exports = cloudflare_r2_bucket.exports.name }
+  value       = { exports = cloudflare_r2_bucket.exports.name }
 }
 
 output "tunnel_id" {

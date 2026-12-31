@@ -7,7 +7,7 @@ the edge Worker is served on `<worker>.<subdomain>.workers.dev`.
 
 | Resource | Notes |
 | --- | --- |
-| R2 `argus-raw-<env>`, `argus-exports-<env>` | raw event archive, public exports, encrypted at rest by R2, `prevent_destroy` |
+| R2 `argus-exports-<env>` | public exports, encrypted at rest by R2, `prevent_destroy` |
 | Tunnel `argus-<env>-origin` | remotely managed, catch-all ingress to `origin_service` (`http://localhost:80`, k3s Traefik on the node) |
 | Workers VPC service `argus-<env>-origin` | `cloudflare_connectivity_directory_service` (provider 5.30.0), type http, through the tunnel to `origin_ipv4:origin_http_port`, the Worker binds it with `vpc_services: [{ binding, service_id }]` in wrangler, `service_id` = output `vpc_service_id` |
 | Access | one application in front of the whole workers.dev host. In: members of the Cloudflare account, `access_emails` with a one-time code, and the service token `argus-<env>-clients` for machines. A second application leaves `/healthz` open |
@@ -16,7 +16,7 @@ the edge Worker is served on `<worker>.<subdomain>.workers.dev`.
 | AI Gateway `argus-<env>` | optional, authenticated, request logging off |
 | Origin shared secret, edge API token | `random_password`, in state, read from there by the deploy workflow |
 
-Not here: the Worker itself, its Durable Objects and secrets (wrangler), any API token, DNS and WAF (no zone yet).
+Not here: the Worker itself and its secrets (wrangler), any API token, DNS and WAF (no zone yet).
 
 ## Checked against the provider and docs (2026-12-21)
 

@@ -1,6 +1,6 @@
 # "Argus · Platform": every managed component, in the order a request travels. Where each number comes from:
 #
-#   argus.*                        the app, and the edge Worker for argus.edge.* and argus.tap.*
+#   argus.*                        the app, and the edge Worker for argus.edge.*
 #   aws.rds.*, aws.s3.*            CloudWatch, from the namespaces of var.aws_metric_namespaces
 #   postgresql.*, elasticsearch.*  the cluster-checks Agent (Database Monitoring, the elastic check on OpenSearch)
 #   cloudflare.*                   the Cloudflare integration
@@ -23,14 +23,10 @@ locals {
           },
         ],
         [
-          { title = "The services answer the edge (1 yes, 0 no)", w = 4
+          { title = "The services answer the edge (1 yes, 0 no)", w = 6
             q     = "min:argus.edge.origin_up{${local.e}} by {target}"
           },
-          { title = "Time of that answer (s)", q = "max:argus.edge.origin_seconds{${local.e}} by {target}", w = 4 },
-          { title = "Age of the last Wikipedia event (s)", w = 4
-            q     = "max:argus.tap.last_event_age_seconds{${local.e}}"
-            warn  = var.tap_age_warning_s, crit = var.tap_age_critical_s
-          },
+          { title = "Time of that answer (s)", q = "max:argus.edge.origin_seconds{${local.e}} by {target}", w = 6 },
         ],
       ]
     },

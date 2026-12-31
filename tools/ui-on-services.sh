@@ -25,5 +25,5 @@ printf 'env: test\ntelemetry: none\n' > "$work/argus.yaml"
 printf '#!/bin/sh\nshift 3\nexec "%s" demo --config "%s/argus.yaml" "$@"\n' "$platform" "$work" > "$work/argus"
 chmod +x "$work/argus"
 suites=("$@")
-[ ${#suites[@]} -eq 0 ] && suites=(alerts ask automations connect graph knowledge learning livedocs merge methods namespaces people reasoner samples screens smoke standards suggestions team temporal tests timeline uploads)
+[ ${#suites[@]} -eq 0 ] && suites=(alerts ask automations connect graph knowledge learning livedocs merge namespaces people reasoner samples screens smoke suggestions team temporal tests timeline uploads)
 ARGUS_BIN="$work/argus" bash "$core/tools/ui-suites.sh" "${suites[@]}"

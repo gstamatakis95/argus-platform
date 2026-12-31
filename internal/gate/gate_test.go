@@ -27,12 +27,11 @@ import (
 )
 
 // ask sends a request with headers given in pairs through a gate, to a handler that says what core would see: whether
-// the request is from whoever runs Argus, in which workspace, and whether the edge itself made it.
+// the request is from whoever runs Argus, and in which workspace.
 func ask(g *Gate, path string, headers ...string) (int, string) {
 	h := g.Wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(strconv.FormatBool(r.Header.Get("Authorization") == "Bearer "+g.Token()) + " " +
-			r.Header.Get(tenantHeader) + r.Header.Get(webTenantHeader) + " " +
-			strconv.FormatBool(FromEdge(r.Context()))))
+			r.Header.Get(tenantHeader) + r.Header.Get(webTenantHeader)))
 	}))
 	r := httptest.NewRequest(http.MethodGet, path, nil)
 	for i := 0; i < len(headers); i += 2 {
@@ -60,18 +59,18 @@ func TestGate(t *testing.T) {
 		{"nobody", nil, 401, "", ""},
 		{"a wrong secret", []string{edgeHeader, "wrong"}, 401, "", ""},
 		{"an empty secret", []string{edgeHeader, ""}, 401, "", ""},
-		{"a visitor", []string{edgeHeader, "edge"}, 200, "true default true", "false  true"},
+		{"a visitor", []string{edgeHeader, "edge"}, 200, "true default", "false "},
 		{"a visitor who names a workspace", []string{edgeHeader, "edge", webTenantHeader, "acme"}, 200,
-			"true acme true", "false acme true"},
-		{"the API token", []string{"Authorization", "Bearer tok"}, 200, "true default false", "true default false"},
+			"true acme", "false acme"},
+		{"the API token", []string{"Authorization", "Bearer tok"}, 200, "true default", "true default"},
 		{"the API token in a workspace", []string{"Authorization", "Bearer tok", tenantHeader, "acme"}, 200,
-			"true acme false", "true acme false"},
-		{"a machine at the edge", []string{edgeHeader, "edge", callerHeader, machine}, 200, "true default false",
-			"true default false"},
+			"true acme", "true acme"},
+		{"a machine at the edge", []string{edgeHeader, "edge", callerHeader, machine}, 200, "true default",
+			"true default"},
 		{"whoever says to be a machine", []string{callerHeader, machine}, 401, "", ""},
 		{"a sign-in", []string{edgeHeader, "edge", "Authorization", "Bearer a.b.c", webTenantHeader, "acme"}, 200,
-			"false acme false", "false acme false"},
-		{"a session", []string{edgeHeader, "edge", "Cookie", "argus_session=x"}, 200, "false  false", "false  false"},
+			"false acme", "false acme"},
+		{"a session", []string{edgeHeader, "edge", "Cookie", "argus_session=x"}, 200, "false ", "false "},
 	} {
 		for want, g := range map[*string]*Gate{&c.loose: New(cfg), &c.required: New(strict)} {
 			if code, got := ask(g, "/ontology/export", c.headers...); code != c.code || got != *want {

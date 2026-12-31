@@ -194,18 +194,6 @@ variable "relay_lag_warning_s" {
   default     = 60
 }
 
-variable "tap_age_critical_s" {
-  description = "Age of the last Wikipedia event that alerts, in seconds."
-  type        = number
-  default     = 300
-}
-
-variable "tap_age_warning_s" {
-  description = "Age of the last Wikipedia event that warns, in seconds."
-  type        = number
-  default     = 120
-}
-
 variable "llm_daily_budget_usd" {
   description = "LLM spend over 24 hours that alerts, in USD."
   type        = number
@@ -252,12 +240,6 @@ variable "live" {
   description = "The services run in the cloud, so one that goes silent alerts. Set it to false before a first deploy."
   type        = bool
   default     = true
-}
-
-variable "wikipedia_stream" {
-  description = "The edge reads the Wikipedia stream here, so its silence alerts too (with live). It is off in dev."
-  type        = bool
-  default     = false
 }
 
 variable "llm_error_rate_critical" {
