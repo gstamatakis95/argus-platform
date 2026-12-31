@@ -390,8 +390,9 @@ func TestBedrockAnswers(t *testing.T) {
 	t.Cleanup(aws.Close)
 	t.Setenv("AWS_ACCESS_KEY_ID", "AKIDEXAMPLE")
 	t.Setenv("AWS_SECRET_ACCESS_KEY", "secret")
-	p := launch(t, "bedrock", "{region: eu-central-1, model_prefix: eu.anthropic., url: \""+aws.URL+"\"}",
-		"models", "{routes: {generate: [bedrock]}, prices: {claude-haiku-5-5: [30, 50]}}")
+	p := launch(t, "bedrock", "[{name: other, region: eu-west-1, url: \""+aws.URL+"\"}, {region: eu-central-1, "+
+		"model_prefix: eu.anthropic., url: \""+aws.URL+"\", models: [{id: claude-haiku-5-5, input_usd: 30}]}]",
+		"models", "{routes: {generate: [bedrock]}}")
 	code, got := p.as("ada", "POST", "/argus.llmgateway.v1.LLMGatewayService/Generate", map[string]any{
 		"model": map[string]any{"model": "fast"}, "max_tokens": 100,
 		"messages": []any{map[string]any{"role": "user", "content": []any{map[string]any{"text": "Hi"}}}}})

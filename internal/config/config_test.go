@@ -72,7 +72,8 @@ func TestRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, set := range []string{"cognito.issuer=stub", "cognito.issuer=https://pool", "nothing=1", "open=maybe",
-		"bedrock.embed_dim=256", "uploads_url=http://files"} {
+		"bedrock=[{embed_dim: 256}]", "bedrock=[{region: eu-central-1, prices: 3}]",
+		"bedrock=[{region: eu-central-1}, {region: eu-west-1}]", "uploads_url=http://files"} {
 		if _, err := Load("", []string{set}); err == nil {
 			t.Errorf("%s is accepted", set)
 		}

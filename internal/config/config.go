@@ -33,8 +33,8 @@ type Config struct {
 	RUM         rum.RUM `yaml:"rum"`          // Datadog's browser monitoring, none without its two ids
 	PolicyStore string  `yaml:"policy_store"` // Verified Permissions, Cedar decides in the process without it
 
-	// Bedrock serves models on AWS, none without a region.
-	Bedrock bedrock.Config `yaml:"bedrock"`
+	// Bedrock serves models on AWS: any number of registrations, such as one for each region.
+	Bedrock []bedrock.Config `yaml:"bedrock"`
 
 	// These come from the environment.
 	DatabaseURL string `yaml:"-"`
@@ -86,7 +86,7 @@ func (c Config) check() error {
 	case c.BucketURL != "" && !strings.HasPrefix(c.BucketURL, "https://") && !c.Local():
 		return errors.New("uploads_url needs https:// outside of env local and test")
 	}
-	return c.Bedrock.Check()
+	return bedrock.Check(c.Bedrock)
 }
 
 // Local tells whether this is a run on somebody's machine or in a test. The deployed environment is called dev, so

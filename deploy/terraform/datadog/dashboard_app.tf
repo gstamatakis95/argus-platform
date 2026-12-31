@@ -119,11 +119,15 @@ locals {
       title = "Records with fields, and links between them", color = "ours"
       rows = [[
         {
-          title = "Records written to the graph or taken out", w = 6, display = "bars"
+          title = "Records written to the graph or taken out", w = 4, display = "bars"
           q     = "sum:argus.records.written{${local.e}} by {outcome}.as_count()"
         },
         {
-          title = "Fields that name another record: found, or not there yet", w = 6, display = "bars"
+          title = "Items of lists written as things of their own", w = 4, display = "bars"
+          q     = "sum:argus.records.items{${local.e}}.as_count()"
+        },
+        {
+          title = "Fields that name another record: found, or not there yet", w = 4, display = "bars"
           q     = "sum:argus.records.links{${local.e}} by {outcome}.as_count()"
         },
       ]]

@@ -43,19 +43,21 @@ func (f *fakeRuntime) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.handle(w, r.URL.Path, body)
 }
 
-// serve starts a fake runtime and a provider with static credentials pointed at it.
-func serve(t *testing.T, f *fakeRuntime) *Provider {
+// serve starts a fake runtime and a gateway with one provider, which has static credentials and is pointed at it.
+func serve(t *testing.T, f *fakeRuntime, models ...*gatewayv1.Model) *llmgateway.Gateway {
 	t.Helper()
 	srv := httptest.NewServer(f)
 	t.Cleanup(srv.Close)
-	cfg := Config{Region: "eu-west-1", Endpoint: srv.URL, ModelPrefix: "global.anthropic.", EmbedDim: 256,
-		Prices: llmgateway.ClaudePrices}
+	cfg := Config{ProviderInfo: &gatewayv1.ProviderInfo{Url: srv.URL, Models: models}, Region: "eu-west-1",
+		EmbedDim: 256}
 	p, err := New(context.Background(), cfg, awsconfig.WithCredentialsProvider(
 		credentials.NewStaticCredentialsProvider("AKIDEXAMPLE", "secret", "")))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return p
+	g := llmgateway.New(nil)
+	g.Register(p)
+	return g
 }
 
 const converseAnswer = `{"output":{"message":{"role":"assistant","content":[{"text":"Checking."},
@@ -186,9 +188,9 @@ func TestEmbed(t *testing.T) {
 		}
 		_, _ = io.WriteString(w, `{"embedding":[0.6,0.8],"inputTextTokenCount":3}`)
 	}}
-	p := serve(t, f)
-	out, err := p.Embed(context.Background(), &gatewayv1.EmbedRequest{Texts: []string{"a", "b"},
-		Model: &commonv1.ModelSpec{Model: "claude-haiku-5-5"}})
+	p := serve(t, f, &gatewayv1.Model{Id: titan, Embeds: true},
+		&gatewayv1.Model{Id: "cohere.embed-multilingual-v3", Embeds: true})
+	out, err := p.Embed(context.Background(), &gatewayv1.EmbedRequest{Texts: []string{"a", "b"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,17 +209,28 @@ func TestEmbed(t *testing.T) {
 	}
 }
 
-// TestEmbedIgnoresChatEntries embeds with the embedding model when the map sends chat calls to another one.
-func TestEmbedIgnoresChatEntries(t *testing.T) {
-	f := &fakeRuntime{handle: func(w http.ResponseWriter, _ string, _ map[string]any) {
-		_, _ = io.WriteString(w, `{"embedding":[0.6,0.8],"inputTextTokenCount":3}`)
-	}}
-	p := serve(t, f)
-	p.cfg.Models = llmgateway.ModelMap{"claude-haiku-5-5": "amazon.nova-lite-v1:0", "*": "amazon.nova-lite-v1:0"}
-	_, err := p.Embed(context.Background(), &gatewayv1.EmbedRequest{Texts: []string{"a"},
-		Model: &commonv1.ModelSpec{Model: "claude-haiku-5-5"}})
-	if err != nil || f.paths[0] != "/model/amazon.titan-embed-text-v2:0/invoke" {
-		t.Fatalf("%v %v", f.paths, err)
+// TestRegistered completes a registration: all Claude models without a list, else those of the list, with the id that
+// Bedrock wants and the price that everybody knows.
+func TestRegistered(t *testing.T) {
+	all := WithClient(Config{}, nil).Info()
+	if all.GetName() != "bedrock" || all.Models[0].GetId() != "global.anthropic.claude-haiku-5-5" ||
+		llmgateway.NameOf(all.Models[0]) != "claude-haiku-5-5" || !all.Models[len(all.Models)-1].GetEmbeds() {
+		t.Errorf("without a list: %v", all)
+	}
+	some := WithClient(Config{ModelPrefix: "eu.anthropic.", ProviderInfo: &gatewayv1.ProviderInfo{Name: "frankfurt",
+		Models: []*gatewayv1.Model{{Id: "claude-opus-5-6", Name: "careful", Effort: "high"},
+			{Id: "us.anthropic.claude-opus-5-5"}, {Id: "amazon.nova-lite-v1:0"}}}}, nil).Info()
+	if some.GetName() != "frankfurt" || some.GetKind() != "bedrock" || len(some.Models) != 3 {
+		t.Fatalf("with a list: %v", some)
+	}
+	for i, want := range []string{"eu.anthropic.claude-opus-5-6", "us.anthropic.claude-opus-5-5",
+		"amazon.nova-lite-v1:0"} {
+		if m := some.Models[i]; m.GetId() != want || (m.GetOutputUsd() == 20) != (i < 2) {
+			t.Errorf("want %s with its price: %v", want, m)
+		}
+	}
+	if some.Models[0].GetName() != "careful" {
+		t.Errorf("the name is lost: %v", some.Models[0])
 	}
 }
 

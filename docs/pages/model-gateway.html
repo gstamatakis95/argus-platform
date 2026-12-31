@@ -2,7 +2,7 @@
 <p>The calls that the platform pays for can go through <a href="https://docs.datadoghq.com/ai_gateway/">Datadog AI Gateway</a>. It holds the keys of Anthropic and OpenRouter, counts what is spent, and slows down a loop that runs away. It is <strong>off</strong> until its keys are in Datadog.</p>
 <picture><source media="(max-width: 1199px)" srcset="../diagrams/model-gateway-phone.svg">
 <img src="../diagrams/model-gateway.svg" alt="The platform's own calls pass argus's limits and then the gateway's. A customer's key goes straight to its provider"></picture>
-<p>Only the platform's own calls take this road. argus-knowledge-base and its benchmarks talk to the provider directly, and so will a customer's own key once customers can bring one.</p>
+<p>Only the platform's own calls take this road. argus-knowledge-base and its benchmarks talk to the provider directly, and so does a workspace with a key of its own, which it <a href="https://github.com/gstamatakis95/argus-knowledge-base/blob/main/docs/pages/llm-gateway.html#registering-a-provider">registers on the screen Models</a>.</p>
 
 <h2 id="two-sets-of-limits">Two sets of limits</h2>
 <table>
@@ -67,7 +67,12 @@
 <p>The gateway is only an address in <code>argus.yaml</code>. Leave it out and set <code>ANTHROPIC_API_KEY</code>, or name OpenRouter itself:</p>
 <pre><code class="language-yaml">models:
   providers:
-    - {kind: openai, name: openrouter, url: https://openrouter.ai/api/v1, key_env: OPENROUTER_API_KEY}
+    - name: openrouter
+      kind: openrouter
+      key_env: OPENROUTER_API_KEY
+      models:
+        - {id: anthropic/claude-haiku-5.5, stands_for: [fast]}
+        - {id: anthropic/claude-opus-5.5, stands_for: [strong, judge]}
 </code></pre>
 <p>In the cloud, empty <code>accounts</code> and apply <code>datadog</code> with <code>TF_ALLOW_DESTROY=1</code>, because that removes the gateway. Then deploy.</p>
 
@@ -75,7 +80,7 @@
 <ul>
 <li>OpenRouter is asked first and Anthropic steps in, with the same Claude models at both. <code>ai_gateway_order</code> turns that around.</li>
 <li><code>mistral-5-flash</code> can be chosen for a step as well. Only OpenRouter has it.</li>
-<li>A new model needs a line in <code>ai_gateway_models</code> and, for OpenRouter, its price in <code>ai_gateway_prices</code>, so that argus's own budget counts it. Datadog reads OpenRouter's prices by itself.</li>
+<li>A new model needs an entry in <code>ai_gateway_models</code>, with its price for OpenRouter, so that argus's own budget counts it. Datadog reads OpenRouter's prices by itself.</li>
 <li>Prompts pass through Datadog. It keeps the numbers of a call and not its text, unless somebody changes the data capture there.</li>
 <li>AI Gateway is a preview at Datadog, so details may change.</li>
 </ul>

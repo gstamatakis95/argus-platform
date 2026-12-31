@@ -5,6 +5,7 @@
 package bedrock
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -19,30 +20,60 @@ import (
 	commonv1 "github.com/gstamatakis95/argus-knowledge-base/gen/go/argus/common/v1"
 	gatewayv1 "github.com/gstamatakis95/argus-knowledge-base/gen/go/argus/llmgateway/v1"
 	"github.com/gstamatakis95/argus-knowledge-base/ports/llmgateway"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/llmgateway/providers"
+	"go.yaml.in/yaml/v3"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
-// name is the provider's name in routes.
-const name = "bedrock"
-
-// Config is the part of argus.yaml about Bedrock. It is off without a region.
+// Config registers one way to Bedrock, as under models.providers of core: a name, limits, and the models it may use.
+// What only Bedrock needs stands beside that. There can be any number of them, such as one for each region.
 type Config struct {
-	Region      string              `yaml:"region"`
-	Endpoint    string              `yaml:"url"`          // instead of the address of AWS
-	Models      llmgateway.ModelMap `yaml:"models"`       // what to send instead of a name, "*" is any other
-	ModelPrefix string              `yaml:"model_prefix"` // put before a bare Claude id
-	EmbedModel  string              `yaml:"embed_model"`
-	EmbedDim    int                 `yaml:"embed_dim"`
-
-	// Prices are what the models cost, the list prices of Claude when nil.
-	Prices llmgateway.Prices `yaml:"-"`
+	*gatewayv1.ProviderInfo
+	Region      string
+	ModelPrefix string // put before the id of a Claude model that has nothing before it
+	EmbedDim    int    // the length of a vector
 }
 
-// Check refuses settings that would do nothing.
-func (c Config) Check() error {
-	set := c.Endpoint + c.ModelPrefix + c.EmbedModel
-	if c.Region == "" && (set != "" || len(c.Models) > 0 || c.EmbedDim != 0) {
-		return errors.New("bedrock needs a region")
+// UnmarshalYAML reads what core knows of a provider under its names, and the rest beside it.
+func (c *Config) UnmarshalYAML(n *yaml.Node) error {
+	var own struct {
+		Region      string         `yaml:"region"`
+		ModelPrefix string         `yaml:"model_prefix"`
+		EmbedDim    int            `yaml:"embed_dim"`
+		Rest        map[string]any `yaml:",inline"`
+	}
+	if err := n.Decode(&own); err != nil {
+		return err
+	}
+	b, err := json.Marshal(own.Rest)
+	if err != nil {
+		return err
+	}
+	*c = Config{ProviderInfo: &gatewayv1.ProviderInfo{}, Region: own.Region, EmbedDim: own.EmbedDim,
+		ModelPrefix: own.ModelPrefix}
+	if err := protojson.Unmarshal(b, c.ProviderInfo); err != nil {
+		return fmt.Errorf("line %d: bedrock: %w", n.Line, err)
+	}
+	return nil
+}
+
+// Check refuses registrations that cannot work.
+func Check(all []Config) error {
+	seen := map[string]bool{}
+	for _, c := range all {
+		p := c.registered("anthropic")
+		if err := providers.Check(p); err != nil {
+			return fmt.Errorf("bedrock: %w", err)
+		}
+		if c.Region == "" {
+			return fmt.Errorf("bedrock: %s needs a region", p.GetName())
+		}
+		if seen[p.GetName()] {
+			return fmt.Errorf("bedrock: two are called %q, give one another name", p.GetName())
+		}
+		seen[p.GetName()] = true
 	}
 	return nil
 }
@@ -69,14 +100,14 @@ func New(ctx context.Context, cfg Config, opts ...func(*awsconfig.LoadOptions) e
 	if cfg.Region != "" {
 		opts = append(opts, awsconfig.WithRegion(cfg.Region))
 	}
-	aws, err := awsconfig.LoadDefaultConfig(ctx, opts...)
+	creds, err := awsconfig.LoadDefaultConfig(ctx, opts...)
 	if err != nil {
 		return nil, err
 	}
-	c := bedrockruntime.NewFromConfig(aws, func(o *bedrockruntime.Options) {
+	c := bedrockruntime.NewFromConfig(creds, func(o *bedrockruntime.Options) {
 		o.RetryMaxAttempts = 1
-		if cfg.Endpoint != "" {
-			o.BaseEndpoint = &cfg.Endpoint
+		if cfg.GetUrl() != "" {
+			o.BaseEndpoint = aws.String(cfg.GetUrl())
 		}
 	})
 	return WithClient(cfg, c), nil
@@ -84,53 +115,40 @@ func New(ctx context.Context, cfg Config, opts ...func(*awsconfig.LoadOptions) e
 
 // WithClient makes the provider on a given client.
 func WithClient(cfg Config, c Client) *Provider {
-	if cfg.EmbedModel == "" {
-		cfg.EmbedModel = "amazon.titan-embed-text-v2:0"
-	}
-	if cfg.ModelPrefix == "" {
-		cfg.ModelPrefix = "global.anthropic."
-	}
-	if cfg.Prices == nil {
-		cfg.Prices = llmgateway.ClaudePrices
-	}
+	cfg.ProviderInfo = cfg.registered(kind)
 	return &Provider{cfg: cfg, client: c}
 }
 
-// Info describes the provider.
-func (p *Provider) Info() *gatewayv1.ProviderInfo {
-	return &gatewayv1.ProviderInfo{Name: name, Models: append(llmgateway.SortedKeys(p.cfg.Models), p.cfg.EmbedModel),
-		Capabilities: []gatewayv1.Capability{gatewayv1.Capability_CAPABILITY_GENERATE,
-			gatewayv1.Capability_CAPABILITY_EMBED,
-			gatewayv1.Capability_CAPABILITY_DECIDE}}
+// kind is what people see as the kind of the provider, which is also its name when it has no other.
+const kind = "bedrock"
+
+// titan makes vectors when no models are registered.
+const titan = "amazon.titan-embed-text-v2:0"
+
+// registered completes a registration. Without models it has those of Claude and one for vectors. What everybody knows
+// of a Claude model, such as its price, is filled in, and its id gets the prefix that Bedrock wants.
+func (c Config) registered(as string) *gatewayv1.ProviderInfo {
+	p := &gatewayv1.ProviderInfo{}
+	if c.ProviderInfo != nil {
+		p = proto.CloneOf(c.ProviderInfo)
+	}
+	all := len(p.GetModels()) == 0
+	p.Kind = "anthropic"
+	p = providers.Known(p)
+	p.Kind, p.Name = as, cmp.Or(p.GetName(), kind)
+	if all {
+		p.Models = append(p.Models, &gatewayv1.Model{Id: titan, Embeds: true})
+	}
+	for _, m := range p.GetModels() {
+		if strings.HasPrefix(m.GetId(), "claude-") {
+			m.Name, m.Id = llmgateway.NameOf(m), cmp.Or(c.ModelPrefix, "global.anthropic.")+m.GetId()
+		}
+	}
+	return p
 }
 
-// Price fills in the cost of a usage at the price of the model a request names.
-func (p *Provider) Price(c gatewayv1.Capability, model string, u *gatewayv1.Usage) {
-	p.cfg.Prices.Cost(p.ModelID(c, model), u, false)
-}
-
-// ModelID is the id Bedrock knows the model of a request by.
-func (p *Provider) ModelID(c gatewayv1.Capability, model string) string {
-	if c == gatewayv1.Capability_CAPABILITY_EMBED {
-		return llmgateway.EmbedModel(model, p.cfg.EmbedModel, p.cfg.Models)
-	}
-	return p.modelID(model)
-}
-
-// modelID maps a model to its Bedrock id: the model map first, else a bare Claude id gets the inference profile
-// prefix.
-func (p *Provider) modelID(model string) string {
-	if v := p.cfg.Models.Lookup(model); v != model {
-		return v
-	}
-	if v := llmgateway.ClaudeAliases.Lookup(model); v != model {
-		model = v
-	}
-	if strings.HasPrefix(model, "claude-") {
-		return p.cfg.ModelPrefix + model
-	}
-	return model
-}
+// Info describes the provider with its models. The gateway routes, limits and prices by it.
+func (p *Provider) Info() *gatewayv1.ProviderInfo { return p.cfg.ProviderInfo }
 
 // Generate answers a chat request with Converse.
 func (p *Provider) Generate(ctx context.Context, req *gatewayv1.GenerateRequest) (*gatewayv1.GenerateResponse, error) {
@@ -154,7 +172,7 @@ func (p *Provider) Decide(ctx context.Context, req *gatewayv1.DecideRequest) (*g
 // converse builds the Converse input of a chat request.
 func (p *Provider) converse(req *gatewayv1.GenerateRequest) *bedrockruntime.ConverseInput {
 	spec := req.GetModel()
-	id := p.modelID(spec.GetModel())
+	id := spec.GetModel()
 	anthropic := strings.Contains(id, "anthropic.")
 	in := &bedrockruntime.ConverseInput{ModelId: aws.String(id), Messages: messages(req.GetMessages(), anthropic),
 		InferenceConfig: inference(req)}
@@ -301,11 +319,11 @@ var stopReasons = map[types.StopReason]string{types.StopReasonGuardrailIntervene
 // response builds a GenerateResponse from an answer's blocks, stop reason and usage.
 func (p *Provider) response(req *gatewayv1.GenerateRequest, model string, blocks []types.ContentBlock,
 	stop types.StopReason, u *types.TokenUsage) *gatewayv1.GenerateResponse {
-	out := &gatewayv1.GenerateResponse{Model: model, Provider: name, StopReason: string(stop), Usage: usage(u)}
+	out := &gatewayv1.GenerateResponse{Model: model, Provider: p.cfg.GetName(), StopReason: string(stop),
+		Usage: usage(u)}
 	if r, ok := stopReasons[stop]; ok {
 		out.StopReason = r
 	}
-	p.cfg.Prices.Cost(model, out.Usage, false)
 	var text strings.Builder
 	for _, b := range blocks {
 		switch x := b.(type) {
@@ -352,8 +370,8 @@ func docStruct(d document.Interface) *structpb.Struct {
 
 // Embed turns texts into vectors.
 func (p *Provider) Embed(ctx context.Context, req *gatewayv1.EmbedRequest) (*gatewayv1.EmbedResponse, error) {
-	model := llmgateway.EmbedModel(req.GetModel().GetModel(), p.cfg.EmbedModel, p.cfg.Models)
-	out := &gatewayv1.EmbedResponse{Model: model, Provider: name, Usage: &gatewayv1.Usage{}}
+	model := req.GetModel().GetModel()
+	out := &gatewayv1.EmbedResponse{Model: model, Provider: p.cfg.GetName(), Usage: &gatewayv1.Usage{}}
 	var err error
 	if strings.Contains(model, "cohere.") {
 		out.Vectors, err = p.cohere(ctx, model, req)
@@ -363,7 +381,6 @@ func (p *Provider) Embed(ctx context.Context, req *gatewayv1.EmbedRequest) (*gat
 	if err != nil {
 		return nil, err
 	}
-	p.cfg.Prices.Cost(model, out.Usage, false)
 	return out, nil
 }
 
@@ -446,9 +463,7 @@ func (p *Provider) Stream(ctx context.Context, req *gatewayv1.GenerateRequest, e
 	err = f.read(st)
 	resp := p.response(req, aws.ToString(c.ModelId), f.blocks, f.stop, f.usage)
 	if err != nil {
-		return llmgateway.Broken(req, resp.GetUsage(), f.uncounted(), func(u *gatewayv1.Usage) {
-			p.cfg.Prices.Cost(resp.GetModel(), u, false)
-		}, err)
+		return llmgateway.Broken(req, resp.GetUsage(), f.uncounted(), err)
 	}
 	return emit(&gatewayv1.StreamEvent{Event: &gatewayv1.StreamEvent_Done{Done: resp}})
 }

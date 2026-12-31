@@ -43,7 +43,6 @@ import (
 	coredocs "github.com/gstamatakis95/argus-knowledge-base/docs"
 	"github.com/gstamatakis95/argus-knowledge-base/ports/identity"
 	"github.com/gstamatakis95/argus-knowledge-base/ports/jobs"
-	"github.com/gstamatakis95/argus-knowledge-base/ports/llmgateway"
 	"github.com/gstamatakis95/argus-knowledge-base/ports/scope"
 	"github.com/gstamatakis95/argus-knowledge-base/ports/telemetry"
 	"github.com/gstamatakis95/argus-knowledge-base/server"
@@ -382,8 +381,8 @@ func open(ctx context.Context, cfg config.Config) (*app, error) {
 		}
 		a.bucket, o.Blobs = b, b
 	}
-	if cfg.Bedrock.Region != "" {
-		p, err := model(ctx, cfg)
+	for _, b := range cfg.Bedrock {
+		p, err := bedrock.New(ctx, b)
 		if err != nil {
 			return nil, fmt.Errorf("bedrock: %w", err)
 		}
@@ -415,12 +414,6 @@ func open(ctx context.Context, cfg config.Config) (*app, error) {
 	}
 	a.core = core
 	return a, nil
-}
-
-// model is the provider for Bedrock, with the prices that the operator set over the list prices of Claude.
-func model(ctx context.Context, cfg config.Config) (*bedrock.Provider, error) {
-	cfg.Bedrock.Prices = llmgateway.ClaudePrices.With(cfg.Models.Prices)
-	return bedrock.New(ctx, cfg.Bedrock)
 }
 
 // healthy answers GET /healthz: the process runs.
