@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/gstamatakis95/argus-knowledge-base/ports/blob"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/identity"
 	"github.com/gstamatakis95/argus-knowledge-base/server"
 	"github.com/jackc/pgx/v5"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -305,6 +306,79 @@ func TestAlertsWithoutSignIn(t *testing.T) {
 			t.Errorf("%s over RPC: %d %v", who, code, got)
 		}
 	}
+}
+
+// TestAPlugInSignsPeopleIn has a provider in another process say who somebody is. Whoever only gets past the edge is
+// asked to sign in and is not the owner, and the worker goes on without the provider.
+func TestAPlugInSignsPeopleIn(t *testing.T) {
+	stub, err := gate.NewStub()
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	mux.Handle(identity.Handler(stub.Provider()))
+	other := httptest.NewServer(mux)
+	defer other.Close()
+	p := start(t, "cognito", "{}", "sign_in", "{owners: [ann@example.org], plugins: ['"+other.URL+"']}")
+	edge := []string{"x-argus-edge-auth", "edge"}
+	for _, method := range []string{"Me", "AddMember"} {
+		if code, got := p.call("POST", accessRPC+method, none, edge...); code != http.StatusUnauthorized {
+			t.Errorf("%s without a sign-in: %d %v", method, code, got)
+		}
+	}
+	if _, got := p.call("GET", "/sign-in", nil, edge...); !strings.Contains(says(got), `"name":"stub"`) {
+		t.Errorf("the ways to sign in are %v", got)
+	}
+	token, err := stub.Sign("ann@example.org", "Ann", gate.StubClient, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, got := p.call("POST", accessRPC+"Me", none, append(edge, "authorization", "Bearer "+token)...)
+	if code != http.StatusOK || !strings.Contains(says(got), "ann@example.org") ||
+		!strings.Contains(says(got), `"my_role":"owner"`) {
+		t.Errorf("Ann is %d %v", code, got)
+	}
+	other.Close()
+	if err := run(t.Context(), []string{"worker", "--once"}, io.Discard); err != nil {
+		t.Errorf("the worker needs the provider: %v", err)
+	}
+	if err := run(t.Context(), []string{"check"}, io.Discard); err == nil ||
+		!strings.Contains(err.Error(), "sign_in.plugins") {
+		t.Errorf("check does not miss the provider: %v", err)
+	}
+}
+
+// TestTheEdgeKnowsThePagesPolicy compares the headers of the page here with those that the edge gives it.
+func TestTheEdgeKnowsThePagesPolicy(t *testing.T) {
+	src, err := os.ReadFile("../../edge/src/http.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := start(t)
+	resp, err := http.DefaultClient.Do(signed(t, p.url+"/"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	policy, own := strings.CutSuffix(resp.Header.Get("Content-Security-Policy"), "; script-src 'self'")
+	for _, want := range []string{`PAGE_POLICY = "` + policy + `"`,
+		`"referrer-policy": "` + resp.Header.Get("Referrer-Policy") + `"`,
+		`"x-content-type-options": "` + resp.Header.Get("X-Content-Type-Options") + `"`} {
+		if !own || !strings.Contains(string(src), want) {
+			t.Errorf("edge/src/http.ts lacks %s", want)
+		}
+	}
+}
+
+// signed asks for a page as the edge does.
+func signed(t *testing.T, url string) *http.Request {
+	t.Helper()
+	r, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Header.Set("x-argus-edge-auth", "edge")
+	return r
 }
 
 // A test of Bedrock in the platform: a model call through core's gateway reaches the address in the settings.

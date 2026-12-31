@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gstamatakis95/argus-knowledge-base/ports/access"
@@ -61,6 +62,8 @@ type Worker struct {
 	Core   Reader
 	Queue  *jobs.Queue
 	Bucket blob.Store
+	// runs has the context of each job from its handler until it finished, for the trace in the log.
+	runs sync.Map
 }
 
 // Upload reads a file from the bucket and extracts from it. A file that will never be read is not tried again.
@@ -106,28 +109,53 @@ func (w *Worker) queueWorker() jobs.Worker {
 	} else {
 		delete(h, server.ReadJob)
 	}
+	for kind, run := range h {
+		h[kind] = func(ctx context.Context, j jobs.Job) (json.RawMessage, error) {
+			w.runs.Store(runOf(j), ctx)
+			return run(ctx, j)
+		}
+	}
 	return jobs.Worker{Handlers: h, Concurrency: batch, TenantCap: tenantCap,
 		Lease: lease, OnFinish: w.finished}
+}
+
+// attempt is one run of a job.
+type attempt struct {
+	id int64
+	n  int
+}
+
+// runOf names the run that a job is in.
+func runOf(j jobs.Job) attempt { return attempt{j.ID, j.Attempts} }
+
+// left is the context a run of a job had, without its end. Its span is over by then, but a line of the log can still
+// name it.
+func (w *Worker) left(j jobs.Job) context.Context {
+	if ctx, ok := w.runs.LoadAndDelete(runOf(j)); ok {
+		return context.WithoutCancel(ctx.(context.Context))
+	}
+	return context.Background()
 }
 
 // drop deletes the file of an upload that was read. Its text is in the knowledge base by then, and whoever deletes the
 // source there must not leave the original behind. The file of a job that was given up stays for another try, until the
 // bucket's own rule deletes it.
-func (w *Worker) drop(j jobs.Job, outcome string) {
+func (w *Worker) drop(ctx context.Context, j jobs.Job, outcome string) {
 	if w.Bucket == nil || j.Kind != Kind || j.BlobKey == "" || outcome != "done" {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	if err := w.Bucket.Delete(ctx, j.BlobKey); err != nil {
-		slog.Error("the file of an upload was not deleted", "job", j.ID, "err", err)
+		slog.ErrorContext(ctx, "the file of an upload was not deleted", "job", j.ID, "err", err)
 	}
 }
 
 // finished logs how a job ended, which core measures, and deletes the file of one that is done.
 func (w *Worker) finished(j jobs.Job, outcome string, took time.Duration) {
-	w.drop(j, outcome)
-	slog.Info("job finished", "job", j.ID, "kind", j.Kind, "outcome", outcome, "attempt", j.Attempts,
+	ctx := w.left(j)
+	w.drop(ctx, j, outcome)
+	slog.InfoContext(ctx, "job finished", "job", j.ID, "kind", j.Kind, "outcome", outcome, "attempt", j.Attempts,
 		"duration_ms", took.Milliseconds())
 }
 
@@ -276,7 +304,7 @@ func answering(pattern string, h func(*http.Request) (int, any, error)) http.Han
 		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
 		code, body, err := h(r)
 		if err != nil {
-			refuse(w, err)
+			refuse(r.Context(), w, err)
 			return
 		}
 		gate.Answer(w, code, body)
@@ -284,7 +312,7 @@ func answering(pattern string, h func(*http.Request) (int, any, error)) http.Han
 }
 
 // refuse answers with an error. One nobody expected is not described to the caller.
-func refuse(w http.ResponseWriter, err error) {
+func refuse(ctx context.Context, w http.ResponseWriter, err error) {
 	var f *failure
 	switch {
 	case errors.As(err, &f):
@@ -292,7 +320,7 @@ func refuse(w http.ResponseWriter, err error) {
 	case errors.Is(err, jobs.ErrNotFound):
 		gate.Answer(w, http.StatusNotFound, map[string]string{"detail": "no such job"})
 	default:
-		slog.Error("upload request failed", "err", err)
+		slog.ErrorContext(ctx, "upload request failed", "err", err)
 		gate.Answer(w, http.StatusInternalServerError, map[string]string{"detail": "internal error"})
 	}
 }

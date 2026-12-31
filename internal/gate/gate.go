@@ -104,11 +104,11 @@ func (g *Gate) Wrap(next http.Handler) http.Handler {
 			count("none", "refused")
 			Answer(w, http.StatusUnauthorized, map[string]string{"detail": "missing or wrong credentials"})
 			return
-		case g.cfg.Cognito.Issuer == "" && fromElsewhere(r):
+		case !g.cfg.SignsIn() && fromElsewhere(r):
 			count("none", "refused")
 			Answer(w, http.StatusForbidden, map[string]string{"detail": "this request came from another site"})
 			return
-		case g.cfg.Cognito.Issuer == "":
+		case !g.cfg.SignsIn():
 			count("machine", "ok")
 			g.asRunner(r)
 		}

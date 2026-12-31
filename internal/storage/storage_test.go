@@ -65,7 +65,7 @@ func TestPresignedForm(t *testing.T) {
 	if bucket == "" {
 		t.Skip("ARGUS_TEST_S3_BUCKET is not set")
 	}
-	b, err := OpenFiles(ctx, bucket)
+	b, err := OpenFiles(ctx, bucket, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,6 +81,25 @@ func TestPresignedForm(t *testing.T) {
 		t.Fatalf("the bucket answered %d", code)
 	}
 	life(t, b, key)
+}
+
+// TestAFormForBrowsers makes a form for a bucket that browsers reach at another address than this process.
+func TestAFormForBrowsers(t *testing.T) {
+	for name, value := range map[string]string{"AWS_ENDPOINT_URL_S3": "http://inside:8333", "AWS_REGION": "us-east-1",
+		"AWS_ACCESS_KEY_ID": "test-only", "AWS_SECRET_ACCESS_KEY": "test-only"} {
+		t.Setenv(name, value)
+	}
+	for public, want := range map[string]string{"": "http://inside:8333/files",
+		"http://localhost:8788": "http://localhost:8788/files"} {
+		b, err := OpenFiles(t.Context(), "files", public)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := b.PresignPost(t.Context(), "test/ns/uploads/1/x.txt", "text/plain", 5, time.Minute)
+		if err != nil || strings.TrimSuffix(p.URL, "/") != want {
+			t.Errorf("the form for %q goes to %q (%v), want %q", public, p.URL, err, want)
+		}
+	}
 }
 
 // TestMemory runs the same life in memory.

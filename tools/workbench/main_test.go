@@ -38,8 +38,8 @@ func TestWrite(t *testing.T) {
 // readsFile has the calls that only read, for the edge to tell them from those that change something.
 var readsFile = filepath.Join("..", "..", "edge", "src", "reads.json")
 
-// reads lists the calls of the pinned core that change nothing. Its table of calls is no part of its public packages, so
-// it is read from the module as Go keeps it.
+// reads lists the calls of the pinned core that change nothing. Its table of calls is no part of its public packages,
+// so it is read from the module as Go keeps it.
 func reads(t *testing.T) []string {
 	t.Helper()
 	dir, err := exec.CommandContext(t.Context(), "go", "list", "-m", "-f", "{{.Dir}}",

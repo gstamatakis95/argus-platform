@@ -25,6 +25,7 @@ import (
 	"github.com/DataDog/dd-trace-go/v2/ddtrace/mocktracer"
 	"github.com/DataDog/dd-trace-go/v2/ddtrace/tracer"
 	"github.com/gstamatakis95/argus-knowledge-base/ports/telemetry"
+	"github.com/gstamatakis95/argus-knowledge-base/server"
 )
 
 // clean clears Datadog's variables for a test.
@@ -260,35 +261,77 @@ func TestLogLineCarriesServiceAndTrace(t *testing.T) {
 	}
 }
 
-// TestFailedRequestsAreErrors checks that a 5xx marks its span as failed, that a refusal does not, and that a probe
-// makes no span at all.
+// answered traces the request r as core does around a handler, which answers with code.
+func answered(r *http.Request, route string, code int, h func(ctx context.Context)) {
+	ctx, end := telemetry.Request(r)
+	h(ctx)
+	end(r.Method, route, code)
+}
+
+// TestFailedRequestsAreErrors checks that a 5xx marks its span as failed and that a refusal does not.
 func TestFailedRequestsAreErrors(t *testing.T) {
 	mt := mocktracer.Start()
 	defer mt.Stop()
 	telemetry.Use(&sink{s: settings{tracing: true}})
 	defer telemetry.Use(telemetry.Null{})
 	for _, c := range []struct {
-		path   string
 		code   int
-		spans  int
 		failed bool
-	}{
-		{"/search", http.StatusServiceUnavailable, 1, true}, {"/search", http.StatusForbidden, 1, false},
-		{"/healthz", http.StatusOK, 0, false}, {"/readyz", http.StatusOK, 0, false},
-		{"/health", http.StatusOK, 0, false},
-	} {
+	}{{http.StatusServiceUnavailable, true}, {http.StatusForbidden, false}} {
 		mt.Reset()
-		h := Wrap(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(c.code) }))
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, c.path, nil))
+		answered(httptest.NewRequest(http.MethodGet, "/search", nil), "/search", c.code, func(context.Context) {})
 		got := mt.FinishedSpans()
-		if len(got) != c.spans {
-			t.Fatalf("%s with %d made %d spans, want %d", c.path, c.code, len(got), c.spans)
-		}
-		if c.spans == 1 && (got[0].Tag("error.message") != nil) != c.failed {
-			t.Errorf("%s with %d has the error %v", c.path, c.code, got[0].Tag("error.message"))
+		if len(got) != 1 || (got[0].Tag("error.message") != nil) != c.failed {
+			t.Errorf("%d made the spans %v", c.code, got)
 		}
 	}
 }
+
+// TestTheRequestLineHasTheTrace asks core as an agent that has a trace, and reads the line about the request. A probe
+// makes neither a line nor a span.
+func TestTheRequestLineHasTheTrace(t *testing.T) {
+	mt := mocktracer.Start()
+	defer mt.Stop()
+	telemetry.Use(&sink{s: settings{tracing: true}, meter: dropped{}})
+	defer telemetry.Use(telemetry.Null{})
+	core, err := server.Open(t.Context(), server.Options{DatabaseURL: "memory://line", AccessLog: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer core.Close()
+	mt.Reset()
+	var b bytes.Buffer
+	before := slog.Default()
+	slog.SetDefault(jsonLogs(&b, slog.LevelInfo, settings{service: "argus-api"}))
+	defer slog.SetDefault(before)
+	h := core.Handler()
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/readyz", nil))
+	for _, sp := range mt.FinishedSpans() {
+		if sp.OperationName() == "http.request" {
+			t.Errorf("a probe has the span %v", sp)
+		}
+	}
+	if b.Len() > 0 {
+		t.Errorf("a probe has the line %s", &b)
+	}
+	r := httptest.NewRequest(http.MethodGet, "/ontology/export", nil)
+	r.Header.Set("X-Datadog-Trace-Id", "4711")
+	r.Header.Set("X-Datadog-Parent-Id", "12")
+	h.ServeHTTP(httptest.NewRecorder(), r)
+	if line := b.String(); !strings.Contains(line, `"message":"request"`) ||
+		!strings.Contains(line, `"dd":{"trace_id":"4711"`) {
+		t.Errorf("the line is %s", line)
+	}
+}
+
+// dropped is a meter that keeps nothing.
+type dropped struct{}
+
+// add drops a value.
+func (dropped) add(string, string, float64, []string) {}
+
+// close has nothing to end.
+func (dropped) close() {}
 
 // TestInject hands the trace of a request on to another service, and leaves the headers alone without one.
 func TestInject(t *testing.T) {
@@ -370,12 +413,11 @@ func TestSpans(t *testing.T) {
 	defer telemetry.Use(telemetry.Null{})
 	_, end := telemetry.Span(context.Background(), "postgres.query", "SELECT 1", nil)
 	end(nil)
-	h := Wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, end := telemetry.Span(r.Context(), "postgres.query", "SELECT 2", nil)
-		end(nil)
-		w.WriteHeader(http.StatusTeapot)
-	}))
-	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/secret-path", nil))
+	answered(httptest.NewRequest(http.MethodGet, "/secret-path", nil), "unmatched", http.StatusTeapot,
+		func(ctx context.Context) {
+			_, end := telemetry.Span(ctx, "postgres.query", "SELECT 2", nil)
+			end(nil)
+		})
 	got := mt.FinishedSpans()
 	if len(got) != 2 {
 		t.Fatalf("%d spans, want the request and its statement", len(got))

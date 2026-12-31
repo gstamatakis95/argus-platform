@@ -74,8 +74,9 @@ func UploadKey(s scope.Scope, job int64, filename string) (string, error) {
 	return blob.Key(s, uploadName(job, filename))
 }
 
-// OpenFiles opens a bucket, "memory" keeps the objects in the process, for tests.
-func OpenFiles(ctx context.Context, bucket string) (Store, error) {
+// OpenFiles opens a bucket, "memory" keeps the objects in the process, for tests. Its forms send a file to the address
+// public, for a browser that cannot reach the one the SDK uses.
+func OpenFiles(ctx context.Context, bucket, public string) (Store, error) {
 	if bucket == "memory" {
 		return newMemory(), nil
 	}
@@ -88,7 +89,11 @@ func OpenFiles(ctx context.Context, bucket string) (Store, error) {
 		o.RequestChecksumCalculation = aws.RequestChecksumCalculationWhenRequired
 		o.ResponseChecksumValidation = aws.ResponseChecksumValidationWhenRequired
 	})
-	return &S3{bucket: bucket, c: c, sign: s3.NewPresignClient(c)}, nil
+	forms := c
+	if public != "" {
+		forms = s3.New(c.Options(), func(o *s3.Options) { o.BaseEndpoint = &public })
+	}
+	return &S3{bucket: bucket, c: c, sign: s3.NewPresignClient(forms)}, nil
 }
 
 // S3 is one bucket.
