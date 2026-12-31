@@ -41,9 +41,10 @@
 log_level: info             # debug, info, warn or error
 search_url: opensearch+http://localhost:9200 # add ?prefix=... or &amp;aws=&lt;region&gt;, which signs the requests (none: search runs in the process)
 uploads_bucket: argus-uploads # the S3 bucket that browsers upload to (none: dropped files stay on the disk of serve)
+uploads_url: ""             # where browsers and agents reach the bucket, when it is another address than this program's own (the address of the AWS SDK)
 open: false                 # true: requests need no secret and no token. Only for env local and test
 
-cognito:                    # who signs people in. With an issuer everybody has to, see access.html (nobody signs in)
+cognito:                    # who signs people in. With an issuer everybody has to, see access.html (nobody signs in, unless sign_in.plugins has a provider)
   issuer: https://cognito-idp.eu-central-1.amazonaws.com/&lt;pool id&gt; # stub is a stand-in for local and test
   client_id: my-app-client
 policy_store: ""            # the Verified Permissions policy store. Without it Cedar decides inside the app
@@ -69,6 +70,7 @@ rum:                        # Datadog's browser monitoring, when serve hands out
 <tr><td><code>read_memory_mb</code></td><td><code>512</code> in the chart</td><td>The pods may use 1 GB</td></tr>
 </tbody>
 </table>
+<p>There are no usernames and passwords here. Until <code>cognito</code> or <code>sign_in.plugins</code> says how people sign in, nobody does, as with <code>sign_in.open</code> in core (<a href="access.html#who-a-request-is-from">who a request is from</a>).</p>
 
 <h3 id="amazon-bedrock">Amazon Bedrock</h3>
 <p>With a <code>region</code>, <code>bedrock</code> is one more model provider beside those of core. To use it, name it in the routes, which are core's setting:</p>
@@ -85,7 +87,7 @@ models:
 </ul>
 
 <h3 id="on-a-cluster">On a cluster</h3>
-<p>The chart writes <code>config</code> of its values into a ConfigMap, and the pods start again when it changes. It adds <code>env</code> and <code>uploads_bucket</code> itself. On the local stack it also adds the address of OpenSearch, and <code>telemetry: none</code> unless an Agent is installed (<code>DD_API_KEY=... make up</code>).</p>
+<p>The chart writes <code>config</code> of its values into a ConfigMap, and the pods start again when it changes. It adds <code>env</code> and <code>uploads_bucket</code> itself. On the local stack it also adds the address of OpenSearch, <code>uploads_url</code> with the port that kind opens for the bucket (<code>http://localhost:8788</code>), and <code>telemetry: none</code> unless an Agent is installed (<code>DD_API_KEY=... make up</code>).</p>
 <pre><code class="language-bash">ARGUS_HELM_ARGS="--set config.log_level=debug" make deploy
 </code></pre>
 <p>A password that <code>config</code> only names, such as <code>password_env</code> of a <a href="https://github.com/gstamatakis95/argus-knowledge-base/blob/main/docs/pages/streams.html">Kafka topic</a>, reaches the pods through <code>extraEnv</code>. Keep the password itself in a Kubernetes Secret:</p>

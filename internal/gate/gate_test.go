@@ -50,6 +50,8 @@ func TestGate(t *testing.T) {
 	cfg := config.Config{Env: "test", EdgeSecret: "edge", APIToken: "tok"}
 	strict := cfg
 	strict.Cognito.Issuer = config.StubIssuer
+	plugged := cfg
+	plugged.SignIn.Plugins = []string{"http://127.0.0.1:1"}
 	for _, c := range []struct {
 		name            string
 		headers         []string
@@ -72,9 +74,9 @@ func TestGate(t *testing.T) {
 			"false acme", "false acme"},
 		{"a session", []string{edgeHeader, "edge", "Cookie", "argus_session=x"}, 200, "false ", "false "},
 	} {
-		for want, g := range map[*string]*Gate{&c.loose: New(cfg), &c.required: New(strict)} {
-			if code, got := ask(g, "/ontology/export", c.headers...); code != c.code || got != *want {
-				t.Errorf("%s: %d %q, want %d %q", c.name, code, got, c.code, *want)
+		for g, want := range map[*Gate]string{New(cfg): c.loose, New(strict): c.required, New(plugged): c.required} {
+			if code, got := ask(g, "/ontology/export", c.headers...); code != c.code || got != want {
+				t.Errorf("%s: %d %q, want %d %q", c.name, code, got, c.code, want)
 			}
 		}
 	}

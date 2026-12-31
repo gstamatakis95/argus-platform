@@ -156,6 +156,8 @@ describe("login", () => {
 	it("lets a machine read, and write only with the API token", async () => {
 		const login = { [LOGIN_HEADER]: await token({ email: undefined, common_name: "id.access" }), origin: EDGE }
 		expect((await call("/health", { headers: login })).status).toBe(200)
+		const search = "/argus.search.v1.SearchService/Search"
+		expect(await call(search, { method: "POST", body: "{}", headers: login })).toEqual({ status: 200, reached: 1 })
 		expect((await call("/ingest", { method: "POST", body: "{}", headers: login })).status).toBe(401)
 		const both = { ...login, authorization: "Bearer api" }
 		expect((await call("/ingest", { method: "POST", body: "{}", headers: both })).status).toBe(200)

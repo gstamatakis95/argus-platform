@@ -1,6 +1,6 @@
 import { type Env, isLocal } from "./env.ts"
 import { EdgeError } from "./errors.ts"
-import { isReadMethod } from "./http.ts"
+import { onlyReads } from "./http.ts"
 
 /**
  * The login in front of the whole address (docs/pages/hosting.html). Cloudflare Access asks a visitor for a one-time code
@@ -10,8 +10,8 @@ import { isReadMethod } from "./http.ts"
  *  - Outside env local every route except /healthz needs a valid token. Without ACCESS_TEAM_DOMAIN and ACCESS_AUD
  *    those routes answer 503 (fail closed).
  *  - A token with an e-mail address stands for a person, who may also write from the app's own pages.
- *  - A token without one stands for a machine (an Access service token). It may read, and still needs
- *    EDGE_API_TOKEN to write.
+ *  - A token without one stands for a machine (an Access service token). It may make every
+ *    call that only reads (src/reads.json), and still needs EDGE_API_TOKEN to write.
  */
 export type Caller = { kind: "local" } | { kind: "person" } | { kind: "machine" }
 
@@ -133,5 +133,5 @@ export async function requireLogin(request: Request, env: Env): Promise<Caller> 
  */
 export function personMayWrite(caller: Caller, request: Request): boolean {
 	if (caller.kind !== "person") return false
-	return isReadMethod(request.method) || request.headers.get("origin") === new URL(request.url).origin
+	return onlyReads(request) || request.headers.get("origin") === new URL(request.url).origin
 }

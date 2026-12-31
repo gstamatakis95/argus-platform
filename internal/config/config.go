@@ -27,6 +27,7 @@ type Config struct {
 	Env         string  `yaml:"env"`            // local, test, or the name of a deployed environment
 	LogLevel    string  `yaml:"log_level"`      // debug, info, warn or error
 	Bucket      string  `yaml:"uploads_bucket"` // the S3 bucket browsers upload to, "memory" in tests
+	BucketURL   string  `yaml:"uploads_url"`    // where browsers reach the bucket, when not at the SDK's address
 	Open        bool    `yaml:"open"`           // requests need no secret, for local runs only
 	Cognito     Cognito `yaml:"cognito"`
 	RUM         rum.RUM `yaml:"rum"`          // Datadog's browser monitoring, none without its two ids
@@ -41,7 +42,7 @@ type Config struct {
 	APIToken    string `yaml:"-"`
 }
 
-// Cognito is the user pool that signs people in. With an issuer everybody has to, without one nobody can.
+// Cognito is the user pool that signs people in. With an issuer everybody has to sign in.
 type Cognito struct {
 	Issuer   string `yaml:"issuer"`
 	ClientID string `yaml:"client_id"`
@@ -80,6 +81,10 @@ func (c Config) check() error {
 		return errors.New("the stub issuer signs in anyone, so env has to be local or test")
 	case c.Cognito.Issuer != "" && c.Cognito.Issuer != StubIssuer && c.Cognito.ClientID == "":
 		return errors.New("cognito.issuer also needs cognito.client_id")
+	case c.Cognito.Issuer != "" && c.SignIn.Open:
+		return errors.New("sign_in.open says that nobody signs in, and cognito.issuer that they do")
+	case c.BucketURL != "" && !strings.HasPrefix(c.BucketURL, "https://") && !c.Local():
+		return errors.New("uploads_url needs https:// outside of env local and test")
 	}
 	return c.Bedrock.Check()
 }
@@ -88,6 +93,12 @@ func (c Config) check() error {
 // dev is not local.
 func (c Config) Local() bool {
 	return slices.Contains([]string{"local", "test"}, c.Env)
+}
+
+// SignsIn tells whether people sign in here: with Cognito, its stand-in, or a provider in another process
+// (sign_in.plugins). Without any, whoever gets past the edge runs Argus.
+func (c Config) SignsIn() bool {
+	return c.Cognito.Issuer != "" || len(c.SignIn.Plugins) > 0
 }
 
 // MaxUpload is the size of the largest upload in bytes.

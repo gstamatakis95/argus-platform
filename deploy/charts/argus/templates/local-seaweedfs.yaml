@@ -73,7 +73,13 @@ metadata:
   name: {{ .Release.Name }}-seaweedfs
   labels: {{- include "argus.labels" . | nindent 4 }}
 spec:
+  type: {{ ternary "NodePort" "ClusterIP" (not (empty $l.seaweedfs.nodePort)) }}
   selector: {{- include "argus.selector" (dict "ctx" . "component" "seaweedfs") | nindent 4 }}
   ports:
-    - { name: s3, port: 8333, targetPort: s3 }
+    - name: s3
+      port: 8333
+      targetPort: s3
+      {{- with $l.seaweedfs.nodePort }}
+      nodePort: {{ . }}
+      {{- end }}
 {{- end }}

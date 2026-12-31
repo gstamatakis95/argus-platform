@@ -154,6 +154,7 @@ local:
     image: mirror.gcr.io/chrislusf/seaweedfs:4.59
     # Buckets created after install .
     buckets: ["argus-uploads-local"]
+    nodePort: null   # a port of the node, so that the bucket can be reached from outside the cluster
     storage: 2Gi
     resources:
       requests: { cpu: 50m, memory: 128Mi }

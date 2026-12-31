@@ -31,6 +31,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -142,9 +143,14 @@ func (p *process) begin(name string, add func(*flag.FlagSet)) (config.Config, er
 		return cfg, err
 	}
 	cfg.DatabaseURL = storage.Named(cfg.DatabaseURL, p.service)
+	if !slices.Contains(serving, name) {
+		cfg.SignIn.Plugins = nil
+	}
 	if p.service != "" {
 		datadog.Register(p.service, version, cfg.Env, level)
-		telemetry.Configure(cfg.Telemetry)
+		if err := telemetry.Configure(cfg.Telemetry); err != nil {
+			return cfg, err
+		}
 	}
 	return cfg, nil
 }
@@ -162,22 +168,28 @@ func logs(name string) (slog.Level, error) {
 
 // Who signs people in and who decides about their rights. Everything else about people is core's.
 
-// signIn adds Cognito or, on a laptop, the stub issuer, which it returns.
-func signIn(cfg config.Config, o *server.Options) (*gate.Stub, error) {
+// signIn adds Cognito or, on a laptop, the stub issuer, which it returns, and the providers in other processes, which
+// have to answer now.
+func signIn(ctx context.Context, cfg config.Config, o *server.Options) (stub *gate.Stub, err error) {
 	switch cfg.Cognito.Issuer {
 	case "":
-		return nil, nil
 	case config.StubIssuer:
-		stub, err := gate.NewStub()
-		if err != nil {
+		if stub, err = gate.NewStub(); err != nil {
 			return nil, err
 		}
 		o.Providers = []identity.Provider{stub.Provider()}
-		return stub, nil
+	default:
+		o.Providers = []identity.Provider{gate.NewCognito(cfg.Cognito.Issuer, cfg.Cognito.ClientID)}
 	}
-	o.Providers = []identity.Provider{gate.NewCognito(cfg.Cognito.Issuer, cfg.Cognito.ClientID)}
-	return nil, nil
+	if o.Providers, err = server.Plugins(ctx, o.Providers, cfg.SignIn.Plugins); err != nil {
+		return nil, fmt.Errorf("sign_in.plugins: %w", err)
+	}
+	return stub, nil
 }
+
+// serving are the commands that take requests, and the one that tries what they need. Only these ask the providers in
+// other processes, so the worker and the relay go on when one of those is away.
+var serving = []string{"serve", "demo", "check"}
 
 // rights has Cedar decide in the process. With a policy store Verified Permissions answers too, from its own copy of
 // the grants.
@@ -220,7 +232,7 @@ func demo(ctx context.Context, p *process, out io.Writer) error {
 		return err
 	}
 	defer a.core.Close()
-	if !cfg.NoSample {
+	if !cfg.NoSample && !cfg.SignsIn() {
 		if err := a.core.Welcome(ctx, "reviewer"); err != nil {
 			return err
 		}
@@ -364,7 +376,7 @@ func open(ctx context.Context, cfg config.Config) (*app, error) {
 		o.Index = ix
 	}
 	if cfg.Bucket != "" {
-		b, err := storage.OpenFiles(ctx, cfg.Bucket)
+		b, err := storage.OpenFiles(ctx, cfg.Bucket, cfg.BucketURL)
 		if err != nil {
 			return nil, err
 		}
@@ -378,7 +390,7 @@ func open(ctx context.Context, cfg config.Config) (*app, error) {
 		o.Models = append(o.Models, p)
 	}
 	g := gate.New(cfg)
-	stub, err := signIn(cfg, &o)
+	stub, err := signIn(ctx, cfg, &o)
 	if err != nil {
 		return nil, err
 	}
@@ -395,7 +407,7 @@ func open(ctx context.Context, cfg config.Config) (*app, error) {
 		mux.HandleFunc("GET /healthz", healthy(cfg.Env))
 		up := &work.Uploads{Cfg: cfg, Guard: a.core.Guard, Queue: a.core.Queue(), Bucket: a.bucket}
 		up.Routes(mux)
-		return datadog.Wrap(g.Wrap(mux))
+		return g.Wrap(mux)
 	}
 	core, err := server.Open(ctx, o)
 	if err != nil {
@@ -478,7 +490,11 @@ func beside(ctx context.Context, wait time.Duration, serve, work func(ctx contex
 // followed. It returns when all of it has stopped.
 func (a *app) serve(ctx context.Context, cfg config.Config) error {
 	slog.Info("serving", "addr", cfg.Addr, "version", version, "search", cfg.SearchOutside(),
-		"bucket", cfg.Bucket != "", "sign_in", cfg.Cognito.Issuer != "", "policy_store", cfg.PolicyStore != "")
+		"bucket", cfg.Bucket != "", "sign_in", cfg.SignsIn(), "policy_store", cfg.PolicyStore != "")
+	if !cfg.SignsIn() {
+		slog.Warn("nobody signs in here: whoever gets through to this address is the owner and may do everything",
+			"open", cfg.Open)
+	}
 	ctx, stop := context.WithCancel(ctx)
 	var follow sync.WaitGroup
 	defer follow.Wait()

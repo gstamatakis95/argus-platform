@@ -26,6 +26,9 @@ spec:
       containers:
         - name: postgres
           image: {{ $l.postgres.image }}
+          # Every process keeps a few connections for each part of argus, about 30 in all, so the 100 of Postgres run out
+          # when argus-platform check runs beside the app, the worker and the relay. tools/test-services.sh has the same.
+          args: ["-c", "max_connections=300"]
           ports:
             - { name: pg, containerPort: 5432 }
           env:

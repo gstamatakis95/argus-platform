@@ -289,7 +289,8 @@ case "${1:-all}" in
     then
       cmd_smoke
     fi
-    log "up: the edge Worker is on $EDGE_URL"
+    log "up: open $EDGE_URL and sign in as owner@example.org, who owns the workspace default"
+    log "a stand-in takes the place of Google: any other address signs in too, as another person with no workspace"
     ;;
   *) die "usage: $0 [all|tools|cluster|images|kind-load|deploy|smoke]" ;;
 esac

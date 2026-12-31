@@ -5,6 +5,7 @@
 <picture><source media="(max-width: 1199px)" srcset="../diagrams/sign-in-phone.svg">
 <img src="../diagrams/sign-in.svg" alt="The browser goes from Argus to Cognito, which asks Google, and comes back to Argus with a session"></picture>
 <p>Cognito is a <a href="https://github.com/gstamatakis95/argus-knowledge-base/blob/main/docs/pages/people-and-access.html#your-own-sign-in">provider</a> in core's sense: it says who somebody is, and core does the rest. It is in <code>internal/gate</code>. Only a verified address counts.</p>
+<p>To use the sign-in your company has, name its <a href="https://github.com/gstamatakis95/argus-knowledge-base/blob/main/docs/pages/people-and-access.html#your-own-sign-in">provider</a> in <code>sign_in.plugins</code>, as in core, instead of Cognito or beside it. It has to answer when <code>serve</code> starts. The edge knows sessions, access tokens of Argus and ID tokens. It refuses a change that comes with another kind of bearer token.</p>
 <p>Whoever signs in with an address in <code>sign_in.owners</code> owns the workspace <code>default</code>, as long as it has no owner.</p>
 
 <h2 id="who-a-request-is-from">Who a request is from</h2>
@@ -15,7 +16,7 @@
 <li><strong>The gate</strong> in the app (<code>internal/gate</code>) refuses what neither the edge, nor the API token, nor a sign-in vouches for.</li>
 <li><strong>An agent</strong> uses an access token, which somebody makes for it under <strong>People and access</strong>. It then has the rights that were given to it.</li>
 </ul>
-<p>Where people can sign in (<code>cognito.issuer</code> is set), everybody has to. <strong>Until then whoever gets past the edge runs Argus</strong>, and can name any member and read and change their alerts. On <code>dev</code> only people we know get past the edge.</p>
+<p>Where people can sign in (<code>cognito.issuer</code> or <code>sign_in.plugins</code> is set), everybody has to. <strong>Until then whoever gets past the edge runs Argus</strong>: they are the owner called "Owner", and can name any member and read and change their alerts. <code>serve</code> warns about it in its log when it starts. On <code>dev</code> only people we know get past the edge.</p>
 
 <h2 id="two-engines-decide">Two engines decide</h2>
 <picture><source media="(max-width: 1199px)" srcset="../diagrams/two-engines-phone.svg">
@@ -40,7 +41,7 @@
 <pre><code class="language-sh">make up            # http://localhost:8787, sign in as owner@example.org
 make access-e2e    # the sign-in, an invite and an access token, driven by a browser
 </code></pre>
-<p>On a laptop a stand-in replaces Google, and any address signs in. It is the issuer <code>stub</code>, and the service refuses to start with it unless <code>env</code> is <code>local</code> or <code>test</code>.</p>
+<p>On a laptop a stand-in replaces Google, and any address signs in. <code>owner@example.org</code> owns the workspace <code>default</code> there. Every other address is another person, who needs an invite or makes a workspace. It is the issuer <code>stub</code>, and the service refuses to start with it unless <code>env</code> is <code>local</code> or <code>test</code>.</p>
 
 <h2 id="not-there-yet">Not there yet</h2>
 <ul>

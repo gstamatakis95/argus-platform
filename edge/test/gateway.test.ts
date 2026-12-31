@@ -3,9 +3,21 @@ import { env } from "cloudflare:workers"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { Env } from "../src/env.ts"
 import { originTarget } from "../src/gateway/proxy.ts"
+import { scriptSources } from "../src/http.ts"
 import { handle } from "../src/index.ts"
 import { resetMemoryLimits } from "../src/limits.ts"
 import { fakeOrigin } from "./helpers.ts"
+
+/** The files of the workbench: a page, a script, and nothing else. One that the browser has already is a 304. */
+const files = {
+	fetch: async (request: Request) => {
+		await request.text()
+		const type = { "/": "text/html; charset=utf-8", "/app/js/ui.js": "text/javascript" }[new URL(request.url).pathname]
+		if (type === undefined) return new Response(null, { status: 404 })
+		if (request.headers.has("if-none-match")) return new Response(null, { status: 304 })
+		return new Response("file", { headers: { "content-type": type } })
+	},
+} as unknown as Fetcher
 
 const TRACE = "4bf92f3577b34da6a3ce929d0e0e4736"
 const SPAN = "00f067aa0ba902b7"
@@ -67,13 +79,35 @@ describe("auth", () => {
 		])
 	})
 
+	it("tells a call that only reads from one that writes by its name, since both are a POST", async () => {
+		const origin = fakeOrigin()
+		const o = { ORIGIN: origin.fetcher, EDGE_API_TOKEN: "s3cret" }
+		const status = async (path: string, method = "POST") =>
+			(await call(new Request(`https://edge.test/${path}`, { method, body: "{}" }), o)).status
+		expect(await status("argus.search.v1.SearchService/Search")).toBe(200)
+		expect(await status("argus.access.v1.AccessService/Me")).toBe(200)
+		expect(await origin.seen[0]?.text()).toBe("{}")
+		for (const write of [
+			"argus.ingest.v1.IngestService/PutDocument",
+			"argus.knowledge.v1.KnowledgeService/AddFact",
+			"argus.search.v1.SearchService/Search/",
+			"argus.search.v1.SearchService/NoSuchCall",
+			"ui/uploads",
+			"platform/uploads",
+		]) {
+			expect(await status(write)).toBe(401)
+		}
+		expect(await status("argus.search.v1.SearchService/Search", "PUT")).toBe(401)
+		expect(origin.seen).toHaveLength(2)
+	})
+
 	it("leaves a sign-in of the app to the origin", async () => {
 		const origin = fakeOrigin()
 		const o = { ORIGIN: origin.fetcher, EDGE_API_TOKEN: "s3cret" }
 		const status = async (path: string, headers: Record<string, string>) =>
 			(await call(new Request(`https://edge.test${path}`, { method: "POST", body: "{}", headers }), o)).status
 		const cookie = "theme=dark; argus_session=abc"
-		for (const path of ["/ingest", "/mcp", "/argus.access.v1.AccessService/Me", "/sign-out"]) {
+		for (const path of ["/ingest", "/mcp", "/argus.access.v1.AccessService/CreateTeam", "/sign-out"]) {
 			expect(await status(path, { authorization: "Bearer argus_1_s" })).toBe(200)
 			expect(await status(path, { authorization: "Bearer aa.bb.cc" })).toBe(200)
 			expect(await status(path, { cookie, origin: "https://edge.test" })).toBe(200)
@@ -105,7 +139,47 @@ describe("auth", () => {
 	})
 })
 
+describe("files", () => {
+	it("gives a page and its files the security headers of the app", async () => {
+		const get = async (path: string, more: Partial<Env> = {}, headers: Record<string, string> = {}) => {
+			const res = await call(new Request(`https://edge.test${path}`, { headers }), { ASSETS: files, ...more })
+			return { status: res.status, headers: res.headers, policy: res.headers.get("content-security-policy") }
+		}
+		const known = { "if-none-match": '"x"' }
+		for (const got of [await get("/"), await get("/app/js/ui.js"), await get("/", {}, known)]) {
+			expect(got.policy).toBe("base-uri 'self'; frame-ancestors 'self'; object-src 'none'; script-src 'self'")
+			expect(got.headers.get("x-content-type-options")).toBe("nosniff")
+			expect(got.headers.get("referrer-policy")).toBe("same-origin")
+		}
+		expect((await get("/", {}, known)).status).toBe(304)
+		expect((await get("/")).headers.get("document-policy")).toBe("js-profiling")
+		expect((await get("/app/js/ui.js")).headers.get("document-policy")).toBeNull()
+		const watched = await get("/", { PAGE_SCRIPTS: "https://scripts.test 'sha256-x'" })
+		expect(watched.policy).toContain("; script-src 'self' https://scripts.test 'sha256-x'; worker-src 'self' blob:")
+	})
+
+	it("finds what a page runs beside the files of the app", async () => {
+		const own = '<script type="module" src="/app/js/main.js"></script>'
+		expect(await scriptSources(own)).toBe("")
+		const added = '<script src="https://scripts.test/a/b.js" crossorigin></script><script>alert(1)</script>'
+		expect(await scriptSources(own + added)).toBe(
+			"https://scripts.test 'sha256-bhHHL3z2vDgxUt0W3dWQOrprscmda2Y5pLsLg4GF+pI='",
+		)
+	})
+})
+
 describe("proxying", () => {
+	it("asks the origin what a path allows (OPTIONS), and never reads the question twice", async () => {
+		const origin = fakeOrigin(() => new Response(null, { status: 405, headers: { allow: "POST" } }))
+		for (const path of ["/", "/argus.access.v1.AccessService/Me"]) {
+			const question = new Request(`https://edge.test${path}`, { method: "OPTIONS", body: "{}" })
+			const res = await call(question, { ORIGIN: origin.fetcher, ASSETS: files, EDGE_API_TOKEN: "s3cret" })
+			expect(res.status).toBe(405)
+			expect(res.headers.get("allow")).toBe("POST")
+		}
+		expect(origin.seen).toHaveLength(2)
+	})
+
 	it("adds request id, trace, Datadog and edge-auth headers, and passes Access and auth through", async () => {
 		const origin = fakeOrigin(() => new Response('{"ok":true}', { headers: { "content-type": "application/json" } }))
 		const res = await call(

@@ -11,6 +11,8 @@ export interface Env {
 	ACCESS_TEAM_DOMAIN?: string
 	/** Cloudflare Access: the audience tag of the application in front of this Worker. */
 	ACCESS_AUD?: string
+	/** What the page may run beside its own files, for its Content-Security-Policy (scripts/deploy-config.mjs). */
+	PAGE_SCRIPTS?: string
 	/** In-memory fallback limit per IP and minute when there is no RL binding. Default 600. */
 	RATE_LIMIT_PER_MINUTE?: string
 

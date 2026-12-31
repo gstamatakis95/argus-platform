@@ -72,10 +72,17 @@ func TestRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, set := range []string{"cognito.issuer=stub", "cognito.issuer=https://pool", "nothing=1", "open=maybe",
-		"bedrock.embed_dim=256"} {
+		"bedrock.embed_dim=256", "uploads_url=http://files"} {
 		if _, err := Load("", []string{set}); err == nil {
 			t.Errorf("%s is accepted", set)
 		}
+	}
+	if c, err := Load("", []string{"cognito={issuer: 'https://pool', client_id: app}"}); err != nil || !c.SignsIn() {
+		t.Errorf("Cognito signs nobody in: %v", err)
+	}
+	if _, err := Load("", []string{"cognito={issuer: 'https://pool', client_id: app}",
+		"sign_in.open=true"}); err == nil {
+		t.Error("everybody signs in, and nobody does")
 	}
 	t.Setenv("ARGUS_DATABASE_URL", "memory://")
 	if _, err := Load("", nil); err == nil {

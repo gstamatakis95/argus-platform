@@ -4,8 +4,8 @@ One Cloudflare Worker (TypeScript, wrangler 4) in front of everything. Where it 
 
 It serves the workbench UI from Workers static assets (after the login, `run_worker_first`) and passes everything else
 on to the origin. On the way it checks the Cloudflare Access login of every request (`src/login.ts`), adds a request id,
-trace headers (W3C and Datadog) and the edge signature `x-argus-edge-auth`, asks for a bearer token on machine writes,
-and limits the rate per IP. It keeps no state.
+trace headers (W3C and Datadog) and the edge signature `x-argus-edge-auth`, asks for a bearer token when a machine changes
+something, and limits the rate per IP. It keeps no state.
 
 ## Run locally (no Cloudflare account)
 
@@ -32,8 +32,17 @@ answers 503. The column *Auth* says what is needed on top of that.
 | GET | `/`, `/app/*` | workbench UI (static assets, argus-knowledge-base's, via `scripts/sync-assets.mjs`) | none |
 | GET | `/healthz` | edge liveness, does not call the origin | none |
 | any | `/mcp`, `/mcp/*` | pass-through to the origin, body and response streamed unchanged, never cached | a sign-in of the app, or the API token |
-| GET, HEAD | anything else | proxied, never cached | none at the edge |
+| GET, HEAD, OPTIONS | anything else | proxied, never cached | none at the edge |
+| POST | a call that only reads, such as `/argus.search.v1.SearchService/Search` | proxied, never cached | none at the edge |
 | other | anything else | proxied | a signed-in person on our own pages (`Origin` is the edge itself), a sign-in of the app, or the API token |
+
+*A call that only reads* is one that core's table of calls says so of. They are in `src/reads.json`, because every call is a
+POST and its method says nothing. After core's pin has moved, `UPDATE=1 go test ./tools/workbench` writes the file again,
+and `make check` fails until then.
+
+**Security headers.** The page and its files get the headers that the app gives them (`pageHeaders` in `src/http.ts`), with a
+Content-Security-Policy that runs no script but our own. A deploy with Datadog's browser monitoring adds that script by its
+address and its checksum (`PAGE_SCRIPTS`, which `scripts/deploy-config.mjs` reads from the page).
 
 *Sign-in of the app* = an access token (`argus_…`) or an ID token as `Authorization: Bearer`, or the session cookie on our
 own pages. The edge only sees that it is there. The app checks it, and [what the person may do](../docs/pages/access.html).
@@ -49,10 +58,11 @@ workspace and the namespace, and a source that is deleted takes its past with it
 ## Numbers and settings
 
 **Numbers in Datadog.** With the secret `DD_API_KEY` the Worker sends `argus.edge.rate_limited` (refused requests by
-route, gathered for ten seconds) and, from the cron, whether the app behind the tunnel answers (`argus.edge.origin_up`,
+kind of route, `proxy` for what only reads, `write` or `mcp`, gathered for ten seconds) and, from the cron, whether the app behind the tunnel answers (`argus.edge.origin_up`,
 `argus.edge.origin_seconds`). Without it nothing is sent.
 
-Vars (wrangler.jsonc): `EDGE_ENV`, `ORIGIN_URL`, `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` (the login), `RATE_LIMIT_PER_MINUTE`.
+Vars (wrangler.jsonc): `EDGE_ENV`, `ORIGIN_URL`, `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` (the login),
+`PAGE_SCRIPTS`, `RATE_LIMIT_PER_MINUTE`.
 Secrets: `EDGE_API_TOKEN`, `ORIGIN_SHARED_SECRET`, `DD_API_KEY`. Bindings: `ASSETS`, `RL` (rate limiting), and
 optionally `ORIGIN` (a Workers VPC service to the Tunnel, then `ORIGIN_URL` only supplies the path base and Host). env `dev` is `argus-edge-dev` on workers.dev.
 

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"os"
 	"regexp"
 	"testing"
@@ -14,6 +15,7 @@ import (
 	"github.com/gstamatakis95/argus-knowledge-base/ports/blob"
 	"github.com/gstamatakis95/argus-knowledge-base/ports/jobs"
 	"github.com/gstamatakis95/argus-knowledge-base/ports/scope"
+	"github.com/gstamatakis95/argus-knowledge-base/ports/telemetry"
 	"github.com/gstamatakis95/argus-knowledge-base/server"
 )
 
@@ -60,6 +62,60 @@ func TestHandlers(t *testing.T) {
 	if h = (&Worker{Core: core{}}).queueWorker().Handlers; h[server.ReadJob] != nil || h[Kind] != nil {
 		t.Error("a worker without a bucket takes files that another process has")
 	}
+}
+
+// spans is a sink that marks the context of a span.
+type spans struct{ telemetry.Null }
+
+// spanKey is the key of the mark.
+type spanKey struct{}
+
+// Span marks a context with the name of the span.
+func (spans) Span(ctx context.Context, name, _ string, _ map[string]string) (context.Context, func(error)) {
+	return context.WithValue(ctx, spanKey{}, name), func(error) {}
+}
+
+// lines keeps the span each line of the log was written in.
+type lines struct {
+	slog.Handler
+	in map[string]any
+}
+
+// Enabled takes every line.
+func (lines) Enabled(context.Context, slog.Level) bool { return true }
+
+// Handle keeps a line.
+func (l lines) Handle(ctx context.Context, r slog.Record) error {
+	l.in[r.Message] = ctx.Value(spanKey{})
+	return nil
+}
+
+// TestTheLogKnowsTheJobsTrace runs a job and looks for its span at the line that says how it ended.
+func TestTheLogKnowsTheJobsTrace(t *testing.T) {
+	q, err := jobs.Open(t.Context(), "memory://trace")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer q.Close()
+	if _, _, err := q.Enqueue(t.Context(), scope.Default, jobs.Job{Kind: "broken"}); err != nil {
+		t.Fatal(err)
+	}
+	telemetry.Use(spans{})
+	defer telemetry.Use(telemetry.Null{})
+	before, l := slog.Default(), lines{slog.DiscardHandler, map[string]any{}}
+	slog.SetDefault(slog.New(l))
+	defer slog.SetDefault(before)
+	w := &Worker{Core: core{}, Queue: q}
+	if n, err := w.Once(t.Context()); n != 1 || err != nil {
+		t.Fatalf("%d jobs ran: %v", n, err)
+	}
+	if l.in["job finished"] != "argus.job" {
+		t.Errorf("the lines were written in the spans %v", l.in)
+	}
+	w.runs.Range(func(k, _ any) bool {
+		t.Errorf("the run %v is still kept", k)
+		return true
+	})
 }
 
 // TestAWorkerListens stops a worker that listens, and one whose stream can never work.
