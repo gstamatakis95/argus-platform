@@ -30,10 +30,21 @@ async function signIn(browser, email, screen) {
   return page
 }
 
+// openYou opens the list behind the picture in the bar, with who is in, their role and the way out.
+const openYou = page => page.getByRole("button", { name: "You and this workspace", exact: true }).click()
+
+// isA waits until that list says which role somebody has, and closes it.
+async function isA(page, role) {
+  await openYou(page)
+  await page.locator(".topbar .who", { hasText: role }).waitFor()
+  await page.keyboard.press("Escape")
+  await page.locator(".topbar .who").waitFor({ state: "detached" })
+}
+
 async function main() {
   const browser = await chromium.launch()
   const owner = await signIn(browser, "owner@example.org", "people/invites")
-  await owner.waitForSelector(".rail .ident:has-text('Owner')")
+  await isA(owner, "Owner")
   await owner.goto(`${base}/#/people/invites`)
   await owner.click(".page-head >> text=Invite")
   await owner.fill(".modal input[type=email]", "guest@example.org")
@@ -45,7 +56,7 @@ async function main() {
   const guest = await signIn(browser, "guest@example.org", "overview")
   await guest.waitForSelector("[data-testid=welcome]")
   await guest.click("text=Accept")
-  await guest.waitForSelector(".rail .ident:has-text('Viewer')")
+  await isA(guest, "Viewer")
   console.log("ok   the guest finds the invite, accepts it, and is a viewer")
 
   const made = await guest.evaluate(call, { method: "CreateToken", body: { tenant: "default", name: "agent" } })
@@ -55,7 +66,8 @@ async function main() {
   assert.equal(refused.status, 403)
   console.log("ok   an agent with a token of the guest is the guest, and may no more")
 
-  await guest.click(".rail .ident >> text=Sign out")
+  await openYou(guest)
+  await guest.click(".topbar .who >> text=Sign out")
   await guest.waitForSelector("[data-testid=sign-in]")
   assert.equal(await guest.evaluate(() => fetch("/ontology/export").then(r => r.status)), 401)
   console.log("ok   signed out, the graph is closed")
