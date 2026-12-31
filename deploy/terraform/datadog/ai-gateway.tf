@@ -15,49 +15,35 @@ locals {
     openrouter = { name = "Argus OpenRouter", known_provider = "custom" }
   }
 
-  # The names argus uses, and what each provider calls the same model.
+  # The models that each provider may be asked for, as core registers them: its id there, the name in argus and the sizes
+  # it stands for. The prices are dollars per million tokens on OpenRouter, 2026-12-24. Core needs them for its own budget
+  # and knows those of Anthropic. Datadog keeps its list by itself.
   ai_gateway_models = {
-    anthropic = {
-      fast             = "claude-haiku-5-5"
-      strong           = "claude-opus-5-5"
-      judge            = "claude-fable-5-2"
-      claude-haiku-5-5 = "claude-haiku-5-5"
-      claude-opus-5-5  = "claude-opus-5-5"
-      claude-fable-5-2 = "claude-fable-5-2"
-    }
-    openrouter = {
-      fast             = "anthropic/claude-haiku-5.5"
-      strong           = "anthropic/claude-opus-5.5"
-      judge            = "anthropic/claude-fable-5.2"
-      claude-haiku-5-5 = "anthropic/claude-haiku-5.5"
-      claude-opus-5-5  = "anthropic/claude-opus-5.5"
-      claude-fable-5-2 = "anthropic/claude-fable-5.2"
-      mistral-5-flash  = "mistralai/mistral-5-flash"
-    }
-  }
-
-  # Dollars per million tokens on OpenRouter, input and output, 2026-12-24. Core needs them for its own budget. Datadog
-  # keeps its list by itself.
-  ai_gateway_prices = {
-    "anthropic/claude-haiku-5.5" = [0.1, 0.5]
-    "anthropic/claude-opus-5.5"  = [4, 20]
-    "anthropic/claude-fable-5.2" = [8, 40]
-    "mistralai/mistral-5-flash"  = [0.105, 0.3]
+    anthropic = [
+      { id = "claude-haiku-5-5", name = "claude-haiku-5-5", stands_for = ["fast"] },
+      { id = "claude-opus-5-5", name = "claude-opus-5-5", stands_for = ["strong"] },
+      { id = "claude-fable-5-2", name = "claude-fable-5-2", stands_for = ["judge"] },
+    ]
+    openrouter = [
+      { id = "anthropic/claude-haiku-5.5", name = "claude-haiku-5-5", stands_for = ["fast"], input_usd = 0.1, output_usd = 0.5 },
+      { id = "anthropic/claude-opus-5.5", name = "claude-opus-5-5", stands_for = ["strong"], input_usd = 4, output_usd = 20 },
+      { id = "anthropic/claude-fable-5.2", name = "claude-fable-5-2", stands_for = ["judge"], input_usd = 8, output_usd = 40 },
+      { id = "mistralai/mistral-5-flash", name = "mistral-5-flash", stands_for = [], input_usd = 0.105, output_usd = 0.3 },
+    ]
   }
 
   # The part of argus.yaml that sends model calls through the gateway. deploy/aws/deploy.sh puts it into the chart.
   ai_gateway_order = [for k in var.ai_gateway_order : k if contains(keys(var.ai_gateway_accounts), k)]
   ai_gateway_adapters = {
-    anthropic  = { kind = "anthropic", url = local.ai_gateway_url, bearer = true }
-    openrouter = { kind = "openai", name = "openrouter", url = "${local.ai_gateway_url}/v1" }
+    anthropic  = { name = "anthropic", kind = "anthropic", url = local.ai_gateway_url, bearer = true }
+    openrouter = { name = "openrouter", kind = "openrouter", url = "${local.ai_gateway_url}/v1" }
   }
   ai_gateway_config = {
     models = {
       routes = { generate = local.ai_gateway_order, decide = local.ai_gateway_order }
-      prices = local.ai_gateway_prices
       providers = [for k in local.ai_gateway_order : merge(local.ai_gateway_adapters[k], {
         key_env = "MODEL_GATEWAY_TOKEN"
-        models  = { for name, id in local.ai_gateway_models[k] : name => "${datadog_ai_gateway_provider.argus[k].slug}/${id}" }
+        models  = [for m in local.ai_gateway_models[k] : merge(m, { id = "${datadog_ai_gateway_provider.argus[k].slug}/${m.id}" })]
       })]
     }
   }

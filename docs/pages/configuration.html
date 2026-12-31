@@ -49,12 +49,16 @@ cognito:                    # who signs people in. With an issuer everybody has 
   client_id: my-app-client
 policy_store: ""            # the Verified Permissions policy store. Without it Cedar decides inside the app
 
-bedrock:                    # models on Amazon Bedrock, see below (none without a region)
-  region: eu-central-1
-  model_prefix: eu.anthropic. # put before a Claude model's name (global.anthropic.)
-  models: {judge: eu.anthropic.claude-opus-5-5} # what to send instead of a name, "*" is any other
-  embed_model: amazon.titan-embed-text-v2:0 # or a Cohere Embed model
-  embed_dim: 1024           # the length of a vector (the model's own)
+bedrock:                    # models on Amazon Bedrock, one entry for each region or set of limits, see below (none)
+  - name: bedrock           # what routes, settings and people call it (bedrock)
+    region: eu-central-1
+    model_prefix: eu.anthropic. # put before the id of a Claude model (global.anthropic.)
+    embed_dim: 1024         # the length of a vector (the model's own)
+    requests_per_minute: 200 # limits and models are written as under models.providers of core
+    models:                 # the only ones it is asked for (all current Claude models, and Titan for vectors)
+      - {id: claude-haiku-5-5, stands_for: [fast]}
+      - {id: claude-opus-5-6, stands_for: [strong, judge], effort: high}
+      - {id: "amazon.titan-embed-text-v2:0", embeds: true} # or a Cohere Embed model
 
 rum:                        # Datadog's browser monitoring, when serve hands out the page itself. Both ids are public
   application_id: ""
@@ -73,17 +77,19 @@ rum:                        # Datadog's browser monitoring, when serve hands out
 <p>There are no usernames and passwords here. Until <code>cognito</code> or <code>sign_in.plugins</code> says how people sign in, nobody does, as with <code>sign_in.open</code> in core (<a href="access.html#who-a-request-is-from">who a request is from</a>).</p>
 
 <h3 id="amazon-bedrock">Amazon Bedrock</h3>
-<p>With a <code>region</code>, <code>bedrock</code> is one more model provider beside those of core. To use it, name it in the routes, which are core's setting:</p>
-<pre><code class="language-yaml">bedrock: {region: eu-central-1, model_prefix: eu.anthropic.}
+<p>Each entry of <code>bedrock</code> is one more model provider beside those of core, <a href="https://github.com/gstamatakis95/argus-knowledge-base/blob/main/docs/pages/llm-gateway.html#registering-a-provider">registered in the same way</a>. The routes, which are core's setting, give the order:</p>
+<pre><code class="language-yaml">bedrock:
+  - {name: frankfurt, region: eu-central-1, model_prefix: eu.anthropic.}
+  - {name: ireland, region: eu-west-1, model_prefix: eu.anthropic.}
 models:
   routes:
-    generate: [bedrock, anthropic] # the first that answers
-    decide: [bedrock, anthropic]
+    generate: [frankfurt, ireland, anthropic] # the first that answers
+    decide: [frankfurt, ireland, anthropic]
 </code></pre>
 <ul>
 <li><strong>Credentials</strong> come from the AWS default chain. On the cluster that is the role of the node, which may call only the models in <code>bedrock_model_ids</code> of the <a href="../../deploy/terraform/aws/README.md">aws stack</a>.</li>
-<li><strong>Prices</strong> are the list prices of Claude, with <code>models.prices</code> on top. Give a price for every other model, or the budget cannot count it before a call. How budgets, limits and retries work is in core's guide <a href="https://github.com/gstamatakis95/argus-knowledge-base/blob/main/docs/pages/llm-gateway.html">The LLM Gateway</a>.</li>
-<li><strong>Before December 2026</strong> this was <code>kind: bedrock</code> under <code>models.providers</code>. Move its fields here. <code>url</code> replaces the address of AWS, for a private endpoint.</li>
+<li><strong>Prices</strong> are the list prices of Claude, unless a model has <code>input_usd</code> and <code>output_usd</code> of its own. Give a price for every other model, or the budget cannot count it before a call. How budgets, limits and retries work is in core's guide <a href="https://github.com/gstamatakis95/argus-knowledge-base/blob/main/docs/pages/llm-gateway.html">The LLM Gateway</a>.</li>
+<li><strong>A workspace</strong> can register providers of its own on the screen Models, but not Bedrock, because its credentials are those of the node. <code>url</code> replaces the address of AWS, for a private endpoint.</li>
 </ul>
 
 <h3 id="on-a-cluster">On a cluster</h3>
