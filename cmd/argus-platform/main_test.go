@@ -198,7 +198,8 @@ func (p *platform) asActor(who, actor string) []string {
 	return append(p.through(name, "acme"), "x-argus-actor", url.PathEscape(actor))
 }
 
-// TestPeopleReachTheirOwnAlerts lets two people of one workspace set preferences, and refuses who names the other.
+// TestPeopleReachTheirOwnAlerts lets two people of one workspace set preferences, and gives each only their own:
+// a name in the header beside a sign-in is ignored.
 func TestPeopleReachTheirOwnAlerts(t *testing.T) {
 	p := launch(t)
 	as := p.asActor
@@ -207,15 +208,9 @@ func TestPeopleReachTheirOwnAlerts(t *testing.T) {
 		t.Fatalf("ada: %d %v", code, got)
 	}
 	for who, other := range map[string]string{ada: bob, bob: ada} {
-		for _, actor := range []string{who, ""} {
+		for _, actor := range []string{who, "", other, "Vera"} {
 			code, got := p.call("POST", alertsRPC+"GetPrefs", none, as(who, actor)...)
 			if code != http.StatusOK || (got["soon_days"] == 9.0) != (who == ada) {
-				t.Errorf("%s as %q: %d %v", who, actor, code, got)
-			}
-		}
-		for _, actor := range []string{other, "Vera"} {
-			if code, got := p.call("POST", alertsRPC+"GetPrefs", none,
-				as(who, actor)...); code != http.StatusForbidden {
 				t.Errorf("%s as %q: %d %v", who, actor, code, got)
 			}
 		}

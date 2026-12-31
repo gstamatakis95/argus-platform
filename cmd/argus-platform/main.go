@@ -148,7 +148,9 @@ func (p *process) begin(name string, add func(*flag.FlagSet)) (config.Config, er
 	}
 	if p.service != "" {
 		datadog.Register(p.service, version, cfg.Env, level)
-		telemetry.Configure(cfg.Telemetry)
+		if err := telemetry.Configure(cfg.Telemetry); err != nil {
+			return cfg, err
+		}
 	}
 	return cfg, nil
 }
