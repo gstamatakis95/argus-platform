@@ -4,8 +4,8 @@ import { EdgeError } from "./errors.ts"
 /**
  * Edge authentication. Two secrets, two audiences:
  *
- *  - EDGE_API_TOKEN: the bearer token callers present for write routes (any method other than GET, HEAD, OPTIONS)
- *    and for /mcp. Unset in env local: auth is off. Unset elsewhere: those routes answer 503 (fail closed).
+ *  - EDGE_API_TOKEN: the bearer token callers present for everything that writes (onlyReads in http.ts tells) and for
+ *    /mcp. Unset in env local: auth is off. Unset elsewhere: those routes answer 503 (fail closed).
  *  - ORIGIN_SHARED_SECRET: what the edge adds to every origin request as `x-argus-edge-auth`, so
  *    that the origin knows them from others.
  *

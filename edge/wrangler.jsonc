@@ -61,6 +61,8 @@
 				// The login (src/login.ts). Set per deploy from Terraform, and until then every route but /healthz is closed.
 				"ACCESS_TEAM_DOMAIN": "",
 				"ACCESS_AUD": "",
+				// Datadog's script in the page, for the page's security headers. Set per deploy from the page itself.
+				"PAGE_SCRIPTS": "",
 				"RATE_LIMIT_PER_MINUTE": "600"
 			},
 			"ratelimits": [{ "name": "RL", "namespace_id": "1001", "simple": { "limit": 600, "period": 60 } }],

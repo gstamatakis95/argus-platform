@@ -2,7 +2,7 @@ import { carriesSignIn, requireApiToken } from "./auth.ts"
 import { type Env, isLocal } from "./env.ts"
 import { EdgeError, toEdgeError } from "./errors.ts"
 import { passThrough } from "./gateway/proxy.ts"
-import { clientIp, isReadMethod, jsonResponse } from "./http.ts"
+import { asksForFile, clientIp, jsonResponse, onlyReads, pageHeaders } from "./http.ts"
 import { enforceRateLimit } from "./limits.ts"
 import { createLogger, errorFields } from "./log.ts"
 import { type Caller, personMayWrite, requireLogin } from "./login.ts"
@@ -15,6 +15,7 @@ import { requestIdOf, startOrContinueTrace } from "./trace.ts"
  *   GET  /healthz                         edge liveness, no origin call
  *   *    /mcp, /mcp/*                     pass-through to origin, streaming API token, or a sign-in of the app
  *   GET  everything else                  proxied                           none at the edge
+ *   POST a call that only reads           proxied                           none at the edge (reads.json names them)
  *   *    everything else (writes)         proxied                           API token, a sign-in of the app, or a person
  *                                                                           from the app's pages
  *
@@ -24,7 +25,7 @@ import { requestIdOf, startOrContinueTrace } from "./trace.ts"
 /** The kind of route a request is for, as metrics name it: a closed set, never the path. */
 function routeKind(request: Request, path: string): string {
 	if (path === "/mcp" || path.startsWith("/mcp/")) return "mcp"
-	return isReadMethod(request.method) ? "proxy" : "write"
+	return onlyReads(request) ? "proxy" : "write"
 }
 
 /** Whether a write goes on to the origin without the API token. Locally the stand-in for the sign-in page is open. */
@@ -34,17 +35,18 @@ function mayWrite(caller: Caller, request: Request, env: Env, path: string): boo
 }
 
 /**
- * A file of the workbench UI, or null when there is none at this path and the request belongs to the origin. A page
- * may be profiled: without the header the browser refuses Datadog's profiler (internal/datadog/rum).
+ * A file of the workbench UI, or null when there is none at this path and the request belongs to the origin. It has the
+ * security headers that the app gives the same file, also when the browser has it already (304). A page may be profiled:
+ * without the header the browser refuses Datadog's profiler (internal/datadog/rum).
  */
 async function staticPage(request: Request, env: Env): Promise<Response | null> {
-	if (!env.ASSETS || !isReadMethod(request.method)) return null
+	if (!env.ASSETS || !asksForFile(request)) return null
 	const response = await env.ASSETS.fetch(request)
 	if (response.status === 404) return null
-	if (!response.headers.get("content-type")?.startsWith("text/html")) return response
-	const page = new Response(response.body, response)
-	page.headers.set("document-policy", "js-profiling")
-	return page
+	const file = new Response(response.body, response)
+	for (const [name, value] of Object.entries(pageHeaders(env.PAGE_SCRIPTS))) file.headers.set(name, value)
+	if (file.headers.get("content-type")?.startsWith("text/html")) file.headers.set("document-policy", "js-profiling")
+	return file
 }
 
 export async function handle(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -76,7 +78,7 @@ export async function handle(request: Request, env: Env, ctx: ExecutionContext):
 				route = "mcp"
 				if (!carriesSignIn(request)) await requireApiToken(request, env)
 				response = await passThrough(request, env, pc)
-			} else if (isReadMethod(request.method)) {
+			} else if (onlyReads(request)) {
 				response = await passThrough(request, env, pc)
 			} else {
 				route = "write"

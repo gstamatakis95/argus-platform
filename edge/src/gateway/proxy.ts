@@ -44,11 +44,15 @@ function originHeaders(request: Request, env: Env, pc: Pick<ProxyContext, "reque
 	return headers
 }
 
+/** Whether to send a body on. A question about a path (OPTIONS) has none that anybody reads. */
+function mayHaveBody(request: Request): boolean {
+	return !["GET", "HEAD", "OPTIONS"].includes(request.method)
+}
+
 /** One origin request, through the ORIGIN binding when bound, else a plain fetch to ORIGIN_URL. */
 async function sendToOrigin(request: Request, env: Env, pc: ProxyContext): Promise<Response> {
 	if (!env.ORIGIN_URL) throw new EdgeError(503, "misconfigured", "ORIGIN_URL is not set")
 	const target = originTarget(new URL(request.url), env.ORIGIN_URL)
-	const hasBody = request.method !== "GET" && request.method !== "HEAD"
 	const headers = originHeaders(request, env, pc)
 	const token = bearerToken(request)
 	if (token !== null && env.EDGE_API_TOKEN && (await safeEqual(token, env.EDGE_API_TOKEN))) {
@@ -58,7 +62,7 @@ async function sendToOrigin(request: Request, env: Env, pc: ProxyContext): Promi
 		method: request.method,
 		headers,
 		redirect: "manual",
-		...(hasBody ? { body: request.body } : {}),
+		...(mayHaveBody(request) ? { body: request.body } : {}),
 	}
 	try {
 		return await (env.ORIGIN ?? globalThis).fetch(target.toString(), init)
