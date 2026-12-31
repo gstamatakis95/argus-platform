@@ -53,7 +53,6 @@ go run ./cmd/argus-platform demo --set telemetry=none     # http://127.0.0.1:800
 | `deploy/terraform` | Everything in the cloud ([guide](deploy/terraform/README.md)) |
 | `deploy/site` | Settings of the public site with the guides ([guide](https://argus-docs.argus-wiki.workers.dev/docs/platform/hosting/#the-public-site)) |
 | `deploy/pages` | The page on GitHub Pages that forwards to the service ([guide](https://argus-docs.argus-wiki.workers.dev/docs/platform/hosting/#the-github-pages-address)) |
-| `examples/temper` | A demo of an app that acts on what argus knows, with approvals kept in memory or on Temper ([guide](examples/temper/README.md)) |
 | `tests/telemetry`, `tests/ui` | Traffic for the dashboards, and a browser test of the sign-in |
 
 ## Test it

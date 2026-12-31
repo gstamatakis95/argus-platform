@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { Env } from "../src/env.ts"
 import { createLogger } from "../src/log.ts"
-import { countRateLimited, gaugeOrigin, gaugeTapAge, resetMetrics } from "../src/metrics.ts"
+import { countRateLimited, gaugeOrigin, resetMetrics } from "../src/metrics.ts"
 import { fakeOrigin } from "./helpers.ts"
 
 const log = createLogger()
@@ -33,7 +33,6 @@ afterEach(() => {
 describe("edge metrics", () => {
 	it("sends nothing without a key", async () => {
 		expect(countRateLimited({ EDGE_ENV: "dev" } as Env, "proxy", log)).toBeNull()
-		await gaugeTapAge({ EDGE_ENV: "dev" } as Env, 5, log)
 		await gaugeOrigin({ EDGE_ENV: "dev", ORIGIN_URL: "http://origin" } as Env, log)
 		expect(bodies).toHaveLength(0)
 	})
@@ -69,13 +68,6 @@ describe("edge metrics", () => {
 		expect(bodies.map((b) => b.series[0]?.points[0]?.value)).toEqual([1, 2, 1])
 	})
 
-	it("reports the tap's age, and nothing before the first event", async () => {
-		await gaugeTapAge(env, null, log)
-		await gaugeTapAge(env, 42, log)
-		expect(bodies).toHaveLength(1)
-		expect(bodies[0]?.series[0]).toMatchObject({ metric: "argus.tap.last_event_age_seconds", points: [{ value: 42 }] })
-	})
-
 	it("reports whether the app behind the tunnel is well", async () => {
 		const app = fakeOrigin(() => new Response("{}", { status: 503 }))
 		await gaugeOrigin({ ...env, ORIGIN_URL: "http://argus.internal/", ORIGIN: app.fetcher }, log)
@@ -95,6 +87,6 @@ describe("edge metrics", () => {
 		vi.stubGlobal("fetch", async () => {
 			throw new Error("offline")
 		})
-		await expect(gaugeTapAge(env, 1, log)).resolves.toBeUndefined()
+		await expect(gaugeOrigin({ ...env, ORIGIN_URL: "http://origin" }, log)).resolves.toBeUndefined()
 	})
 })

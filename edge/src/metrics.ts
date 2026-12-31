@@ -2,8 +2,8 @@ import type { Env } from "./env.ts"
 import { errorFields, type Logger } from "./log.ts"
 
 /**
- * The Worker's own numbers for Datadog: refused requests, the age of the last Wikipedia event, and whether the app
- * behind the tunnel answers. They are the edge entries of the metric catalogue (argus-knowledge-base ports/telemetry
+ * The Worker's own numbers for Datadog: refused requests, and whether the app behind the tunnel
+ * answers. They are the edge entries of the metric catalogue (argus-knowledge-base ports/telemetry
  * and internal/datadog), sent straight to the metrics API because a Worker has
  * no Agent. Without DD_API_KEY nothing is sent, and a failed send never reaches the caller.
  *
@@ -125,10 +125,4 @@ export async function gaugeOrigin(env: Env, log: Logger, now = Date.now()): Prom
 		[gauge(env, "argus.edge.origin_up", up, tags, now), gauge(env, "argus.edge.origin_seconds", took, tags, now)],
 		log,
 	)
-}
-
-/** Sends how long ago the tap received its last event. A tap that never received one reports nothing. */
-export async function gaugeTapAge(env: Env, seconds: number | null, log: Logger, now = Date.now()): Promise<void> {
-	if (seconds === null) return
-	await send(env, [gauge(env, "argus.tap.last_event_age_seconds", seconds, [], now)], log)
 }

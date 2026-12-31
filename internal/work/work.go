@@ -202,7 +202,6 @@ func repeat(ctx context.Context, every time.Duration, what string, fn func(conte
 //	POST /platform/uploads/{id}/complete   the browser is done: check the object's size and type and queue the job, or
 //	                                       give up on it and delete the object
 //	GET  /platform/jobs/{id}               a job of the caller's tenant, for the progress shown in the workbench
-//	POST /internal/jobs                    the edge tap files one event as a job (the edge's secret only)
 //
 // Core says who asks and in which workspace, which is never a field of the body. A namespace in the body, and the
 // namespace of a job read back, are asked about like the request's own.
@@ -232,9 +231,6 @@ const PostLasts = 15 * time.Minute
 
 // attempts is how often a job is tried before it is parked as dead.
 const attempts = 5
-
-// tapNamespace is where the changes of the live tap are filed, in the tenant default.
-const tapNamespace = "wikipedia"
 
 // Uploads serves the routes. Guard is core's: it lets whoever has a right through and puts their scope in the context.
 // Bucket is nil when no bucket is configured.
@@ -271,8 +267,6 @@ func (u *Uploads) Routes(mux *http.ServeMux) {
 	} {
 		mux.Handle(pattern, u.Guard(access.WorkspaceRead, answering(pattern, h)))
 	}
-	const event = "POST /internal/jobs"
-	mux.Handle(event, answering(event, u.event))
 }
 
 // answering serves a route that returns its status and answer.
@@ -534,32 +528,6 @@ func (u *Uploads) verify(ctx context.Context, j jobs.Job) error {
 	return fail(http.StatusUnprocessableEntity, "%s", bad)
 }
 
-// event files one event of the edge tap (edge/source-event.schema.json) as a job, once per event id.
-func (u *Uploads) event(r *http.Request) (int, any, error) {
-	if !u.Cfg.Open && !gate.FromEdge(r.Context()) {
-		return 0, nil, fail(http.StatusForbidden, "only the edge Worker files events")
-	}
-	raw, err := io.ReadAll(r.Body)
-	if err != nil {
-		return 0, nil, fail(http.StatusRequestEntityTooLarge, "an event is at most %d bytes", maxBody)
-	}
-	var ev struct {
-		Source  string `json:"source"`
-		EventID string `json:"event_id"`
-	}
-	if err := json.Unmarshal(raw, &ev); err != nil || ev.Source == "" || ev.EventID == "" {
-		return 0, nil, fail(http.StatusBadRequest, "expected a SourceEvent with source and event_id")
-	}
-	s, err := scope.New("", tapNamespace)
-	if err != nil {
-		return 0, nil, err
-	}
-	id := []rune(ev.EventID)
-	j, created, err := u.Queue.Enqueue(r.Context(), s, jobs.Job{Kind: ev.Source, State: jobs.Ready, Payload: raw,
-		DedupeKey: string(id[:min(len(id), 200)]), MaxAttempts: attempts})
-	return http.StatusAccepted, jobReply{Job: viewOf(j), Created: &created}, err
-}
-
 // Agents says what agents can do over MCP with the platform's own routes, besides everything in core: files too
 // large for a tool call. How operations work is in core's docs/pages/agents.html. This package has no rules of its own,
 // the routes ask core.
@@ -569,5 +537,5 @@ var uploadsJSON []byte
 
 // Operations are the catalogues of the platform.
 func Operations() []*operations.Catalogue {
-	return []*operations.Catalogue{operations.MustLoad(uploadsJSON, nil)}
+	return []*operations.Catalogue{operations.MustLoad(uploadsJSON)}
 }

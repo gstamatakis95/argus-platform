@@ -105,25 +105,6 @@ locals {
       EOT
     }
 
-    "tap-freshness" = {
-      name     = "Wikipedia stream freshness"
-      type     = "query alert"
-      query    = "max(last_10m):max:argus.tap.last_event_age_seconds{env:${var.env}} > ${var.tap_age_critical_s}"
-      service  = local.services.edge
-      priority = 2
-      critical = var.tap_age_critical_s
-      warning  = var.tap_age_warning_s
-      message  = <<-EOT
-        {{#is_alert}}The last Wikipedia event arrived {{value}} s ago (alert: ${var.tap_age_critical_s} s),
-        or nothing reports it any more.{{/is_alert}}
-        {{#is_recovery}}Wikipedia events are arriving again.{{/is_recovery}}
-        Check the tap Durable Object's logs (Workers trace events in Logs) and stream.wikimedia.org.
-      EOT
-      # Silence means the tap is down, but only where the stream is turned on.
-      notify_no_data    = var.live && var.wikipedia_stream
-      no_data_timeframe = 20
-    }
-
     "llm-spend-daily" = {
       name            = "LLM spend per day"
       type            = "query alert"

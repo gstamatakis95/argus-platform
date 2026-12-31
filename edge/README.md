@@ -1,41 +1,24 @@
 # edge: the Argus edge Worker
 
-One Cloudflare Worker (TypeScript, wrangler 4) with three jobs. Where it sits in the whole service is in the [overview](../docs/pages/overview.html).
+One Cloudflare Worker (TypeScript, wrangler 4) in front of everything. Where it sits in the whole service is in the [overview](../docs/pages/overview.html).
 
-1. **Gateway.** Serves the workbench UI from Workers static assets (after the login, `run_worker_first`) and proxies everything else to the origin,
-   checking the Cloudflare Access login of every request (`src/login.ts`),
-   adding a request id, W3C and Datadog trace headers, bearer auth on machine writes, a per-IP rate limit and the edge
-   signature `x-argus-edge-auth`.
-2. **Wikipedia tap.** A Durable Object holds the EventStreams SSE connection, filters it to a tracked set of pages
-   and Wikidata items, archives accepted events to R2 and hands them to a per-page debouncer.
-3. **Per-page debounce.** One Durable Object per page coalesces a burst of edits into one `SourceEvent`, files it
-   as a job on the origin (`POST /internal/jobs`, `src/jobs.ts`), and drops bursts that undo themselves. There is
-   no queue service: the origin's Postgres jobs table is the queue ([docs/pages/jobs.html](../docs/pages/jobs.html)).
-
-Code borrowed from argus (`apps/gateway/src/{auth,limits,log,trace,http,errors}.ts`) and the behaviour of
-`crates/argus-wiki` (SSE parser, offset-array `Last-Event-ID`, canaries, backoff) were ported and cut down. Nothing
-Lance or engine specific came along.
+It serves the workbench UI from Workers static assets (after the login, `run_worker_first`) and passes everything else
+on to the origin. On the way it checks the Cloudflare Access login of every request (`src/login.ts`), adds a request id,
+trace headers (W3C and Datadog) and the edge signature `x-argus-edge-auth`, asks for a bearer token on machine writes,
+and limits the rate per IP. It keeps no state.
 
 ## Run locally (no Cloudflare account)
 
 ```sh
 pnpm install
-pnpm mock-stream                      # mock EventStreams on 127.0.0.1:8099 (replays test/fixtures/*.jsonl)
 pnpm dev                              # wrangler dev --env local --local on 127.0.0.1:8787 (syncs ./public first)
 # optional: the app (`argus-platform serve`) on 127.0.0.1:8000 for the proxied routes (else they answer 502)
-
-curl -X PUT localhost:8787/internal/tap/pages -H 'content-type: application/json' \
-  --data @test/fixtures/tracked.json   # track Apple Inc., Microsoft, Nvidia, Q312, Q2283, Q182477, ...
-curl localhost:8787/internal/tap/status
-# with the app running: argus-platform jobs stats
 ```
 
-Jobs appear after `DEBOUNCE_SECONDS` (900), add `--var DEBOUNCE_SECONDS:5` to `pnpm dev` for a quick look. Copy
-`.dev.vars.example` to `.dev.vars` to turn auth on locally. Point at the real stream with
-`--var WIKI_STREAM_URL:https://stream.wikimedia.org/v2/stream/recentchange` (set `WIKI_CONTACT` then).
+Copy `.dev.vars.example` to `.dev.vars` to turn auth on locally.
 
 `pnpm run check` runs typecheck (with `wrangler types`), Biome, the Vitest suite (on `@cloudflare/vitest-plugin`,
-env `local`, the mock stream started by `vitest.config.ts`) and `wrangler deploy --dry-run --env dev`.
+env `local`) and `wrangler deploy --dry-run --env dev`.
 
 ## Routes
 
@@ -48,9 +31,6 @@ answers 503. The column *Auth* says what is needed on top of that.
 | --- | --- | --- | --- |
 | GET | `/`, `/app/*` | workbench UI (static assets, argus-knowledge-base's, via `scripts/sync-assets.mjs`) | none |
 | GET | `/healthz` | edge liveness, does not call the origin | none |
-| GET | `/internal/tap/status` | connected, last event id and time, lag, counts, tracked totals, next alarm | shared secret or API token |
-| GET, PUT | `/internal/tap/pages` | read or replace the tracked set: JSON list of `{wiki, title, page_id?}` or `"Q123"` | shared secret or API token |
-| POST | `/internal/tap/start`, `/internal/tap/stop` | start or stop the tap's alarm chain | shared secret or API token |
 | any | `/mcp`, `/mcp/*` | pass-through to the origin, body and response streamed unchanged, never cached | a sign-in of the app, or the API token |
 | GET, HEAD | anything else | proxied, never cached | none at the edge |
 | other | anything else | proxied | a signed-in person on our own pages (`Origin` is the edge itself), a sign-in of the app, or the API token |
@@ -59,58 +39,22 @@ answers 503. The column *Auth* says what is needed on top of that.
 own pages. The edge only sees that it is there. The app checks it, and [what the person may do](../docs/pages/access.html).
 
 *API token* = `Authorization: Bearer <EDGE_API_TOKEN>`, off in env `local` while the secret is unset, 503 elsewhere
-while it is unset. *Shared secret* = `x-argus-edge-auth: <ORIGIN_SHARED_SECRET>` or
-`Authorization: Bearer <ORIGIN_SHARED_SECRET>`, open in env `local` while unset. The login token and the caller's own
+while it is unset. The login token and the caller's own
 `Authorization` are forwarded to the origin unchanged. A request with the API token also gets
 `x-argus-edge-caller: machine`, so that the app takes it for whoever runs Argus. The edge removes that header from every other request.
 
 **No cache.** The edge keeps no answer, not even one about the past. What a caller may read depends on who they are, the
 workspace and the namespace, and a source that is deleted takes its past with it.
 
-## Durable Objects
-
-<picture><source media="(max-width: 1199px)" srcset="../docs/diagrams/wiki-tap-phone.svg">
-<img src="../docs/diagrams/wiki-tap.svg" alt="A burst of edits to one page becomes one job"></picture>
-
-- **WikiTap** (name `tap`). An alarm runs one session: one streaming fetch, read until the server ends it, it
-  fails, or `TAP_SESSION_SECONDS` (840, an outbound connection keeps a DO alive at most 15 minutes) pass. Then the
-  next alarm: 1 s after a session that received events, else exponential backoff with full jitter, 1 s to 60 s.
-  A watchdog alarm is set before each session, and a cron (`*/5`) calls `ensureRunning()`. The SSE `id` (a JSON
-  array of per-partition offsets) is stored as-is and sent as `Last-Event-ID`. It is saved only after an accepted
-  event is in R2 and in its debouncer. A 4xx on a stored id clears it and resumes with `?since=<last event dt>`.
-  Filter: canary events skipped, namespace 0 only (articles and Wikidata items), `edit`/`new`/`log delete|restore`,
-  bots skipped unless `TAP_INCLUDE_BOTS`, tracked pages only. The User-Agent is `WIKI_USER_AGENT` plus the
-  `WIKI_CONTACT` secret, outside env `local` the tap refuses to connect without a contact.
-- **PageDebouncer** (name `<wiki>:<page_id>`, or `<wiki>:title:<title>` when the page id is unknown). The first
-  event of a burst sets an alarm `DEBOUNCE_SECONDS` (900) later, later events replace the head without moving it.
-  On the alarm, an edit whose sha1 equals the base sha1 (the parent of the burst's first revision when the stream
-  carries it, else the last emitted sha1) is dropped. Otherwise one job is filed with `first_rev_id`,
-  `revs_in_burst` and `parent_rev_id` = the revision before the burst. Events at or below the highest rev_id seen,
-  and recently seen event ids, are ignored, so replays after a crash add nothing. A failed send throws, and the
-  runtime retries the alarm.
+## Numbers and settings
 
 **Numbers in Datadog.** With the secret `DD_API_KEY` the Worker sends `argus.edge.rate_limited` (refused requests by
-route, gathered for ten seconds) and, from the cron, `argus.tap.last_event_age_seconds`. Without it nothing is sent.
+route, gathered for ten seconds) and, from the cron, whether the app behind the tunnel answers (`argus.edge.origin_up`,
+`argus.edge.origin_seconds`). Without it nothing is sent.
 
-**recentchange or page_change.** `recentchange` (the configured default, as briefed) carries neither the page id nor
-the revision sha1. So with it `page_id` comes only from the tracked entry, `sha1` is null, and the sha1 no-op drop
-never fires. `mediawiki.page_change.v1` carries both (and the parent's sha1). The tap parses either, chosen per
-event by `$schema`, switching is one var: `WIKI_STREAM_URL=https://stream.wikimedia.org/v2/stream/mediawiki.page_change.v1`.
-
-## SourceEvent
-
-Contract: [`source-event.schema.json`](source-event.schema.json) (JSON Schema 2020-12),
-TypeScript in `src/source-event.ts`. Sent as the JSON body of `POST /internal/jobs` with the shared secret, the
-origin stores it as the job's payload, deduplicated by `event_id`. A `raw` that would make the body larger than
-120 kB is replaced by a stub. `user` is never an IP: logged-out editors become `"anonymous"`. `raw` is the head event as received.
-
-## Configuration
-
-Vars (wrangler.jsonc): `EDGE_ENV`, `ORIGIN_URL`, `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` (the login), `WIKI_STREAM_URL`, `WIKI_USER_AGENT`, `DEBOUNCE_SECONDS`,
-`TAP_INCLUDE_BOTS`, `TAP_AUTOSTART`, `TAP_SESSION_SECONDS`, `RATE_LIMIT_PER_MINUTE`.
-Secrets: `EDGE_API_TOKEN`, `ORIGIN_SHARED_SECRET`, `WIKI_CONTACT`, `DD_API_KEY`. Bindings: `ASSETS`,
-`TAP`, `PAGE`, `RAW` (R2), `RL` (rate limiting), and optionally
-`ORIGIN` (a Workers VPC service to the Tunnel, then `ORIGIN_URL` only supplies the path base and Host). env `dev` is `argus-edge-dev` on workers.dev.
+Vars (wrangler.jsonc): `EDGE_ENV`, `ORIGIN_URL`, `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` (the login), `RATE_LIMIT_PER_MINUTE`.
+Secrets: `EDGE_API_TOKEN`, `ORIGIN_SHARED_SECRET`, `DD_API_KEY`. Bindings: `ASSETS`, `RL` (rate limiting), and
+optionally `ORIGIN` (a Workers VPC service to the Tunnel, then `ORIGIN_URL` only supplies the path base and Host). env `dev` is `argus-edge-dev` on workers.dev.
 
 The workflow `deploy` publishes it ([a deploy](../docs/pages/hosting.html#a-deploy)). No account id is committed:
 `scripts/deploy-config.mjs` writes the git-ignored `wrangler.deploy.json` with the ids from Terraform. Nothing else here

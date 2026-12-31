@@ -6,8 +6,8 @@ import { EdgeError } from "./errors.ts"
  *
  *  - EDGE_API_TOKEN: the bearer token callers present for write routes (any method other than GET, HEAD, OPTIONS)
  *    and for /mcp. Unset in env local: auth is off. Unset elsewhere: those routes answer 503 (fail closed).
- *  - ORIGIN_SHARED_SECRET: what the edge adds to every origin request as `x-argus-edge-auth`, and what the Python
- *    side presents to /internal/* (as `x-argus-edge-auth` or `Authorization: Bearer`). Unset in env local: open.
+ *  - ORIGIN_SHARED_SECRET: what the edge adds to every origin request as `x-argus-edge-auth`, so
+ *    that the origin knows them from others.
  *
  * People do not use either: outside env local they sign in with Cloudflare Access, which login.ts checks. A request
  * with a sign-in of the app itself (carriesSignIn) needs neither: the app checks that, and what it may do.
@@ -64,22 +64,4 @@ export async function requireApiToken(request: Request, env: Env): Promise<void>
 			"www-authenticate": 'Bearer realm="argus", error="invalid_token"',
 		})
 	}
-}
-
-/**
- * Throws unless the request carries the shared secret (or, when `allowApiToken`, the API token). Used by
- * /internal/*, which the Python side and operators call.
- */
-export async function requireInternal(request: Request, env: Env, allowApiToken = false): Promise<void> {
-	const secret = env.ORIGIN_SHARED_SECRET
-	if (!secret) {
-		if (isLocal(env)) return
-		throw new EdgeError(503, "misconfigured", "internal routes are disabled: ORIGIN_SHARED_SECRET is not set")
-	}
-	const presented = request.headers.get("x-argus-edge-auth") ?? bearerToken(request)
-	if (presented !== null) {
-		if (await safeEqual(presented, secret)) return
-		if (allowApiToken && env.EDGE_API_TOKEN && (await safeEqual(presented, env.EDGE_API_TOKEN))) return
-	}
-	throw new EdgeError(401, "unauthorized", "internal route: shared secret required")
 }

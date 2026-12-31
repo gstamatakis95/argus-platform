@@ -1,6 +1,6 @@
 # The Cloudflare side of Argus (docs/pages/hosting.html), for one environment:
 #
-#   r2.tf          R2 buckets argus-raw-<env> (raw event archive) and argus-exports-<env> (public exports)
+#   r2.tf          the R2 bucket argus-exports-<env> (public exports)
 #   tunnel.tf      the Cloudflare Tunnel to the k3s node, its configuration, and the Workers VPC service the edge
 #                  Worker binds to (no zone needed)
 #   access.tf      the Cloudflare Access login in front of the whole workers.dev hostname
@@ -10,11 +10,10 @@
 #   secrets.tf     the edge-to-origin shared secret and the edge's API token
 #
 # What is NOT here, and why:
-#   * the edge Worker, its Durable Objects, routes and Worker secrets: wrangler deploys them in the same CI job
+#   * the edge Worker, its routes and Worker secrets: wrangler deploys them in the same CI job
 #   * API tokens: the owner creates them in the dashboard. A token that can create tokens is not used, so a leaked
 #     Terraform token cannot mint others (docs/pages/hosting.html).
-#   * a queue: there is none. The tap files each change as a job on the origin, whose Postgres jobs table is the
-#     queue (docs/pages/jobs.html).
+#   * a queue: the jobs table in Postgres is the queue (docs/pages/jobs.html).
 #   * DNS records, WAF and rate-limit rules: there is no zone yet (workers.dev). Setting zone_id turns on the zone
 #     Logpush jobs, DNS and WAF resources are added with the domain.
 #

@@ -144,8 +144,6 @@ variable "secret_names" {
     "database-app-password",
     "database-datadog-password",
     "datadog-api-key",
-    "wikimedia-oauth-token",
-    "wikimedia-contact",
     "secrets-key",
     "model-gateway-token",
   ]

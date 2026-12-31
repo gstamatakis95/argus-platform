@@ -18,7 +18,7 @@ their hashes. Terraform itself is pinned to 1.17.3 (`tools/check-terraform.sh` a
 `.github/workflows/terraform.yml`). Every stack needs at least 1.11 for native S3 lock files (`use_lockfile`).
 
 The programs themselves are not Terraform: the [deploy workflow](../../docs/pages/hosting.html#a-deploy) installs them on the
-node and publishes the edge Worker with its Durable Objects and secrets.
+node and publishes the edge Worker with its secrets.
 
 ## Credentials
 
@@ -47,7 +47,6 @@ Owner steps are done once by hand. CI steps are the Terraform workflow (`.github
 | 9 | CI | `datadog` apply (needs the RDS and OpenSearch names of step 7 for its monitors). |
 | 10 | Owner | GitHub: Settings, Pages, Source "GitHub Actions". Can be done any time before step 11. |
 | 11 | CI | Run the workflow `deploy`. It fills the secrets the service needs, installs it, publishes the edge and points GitHub Pages at it. |
-| 12 | Owner | Only for the live Wikipedia stream: `aws secretsmanager put-secret-value --secret-id argus/dev/<name> --secret-string file://<file>` for `wikimedia-oauth-token` and `wikimedia-contact`. Values never go through a shell history or a file in the repository. |
 
 After that, every change is a pull request (plans in CI), merged to `main`, then applied by dispatching the workflow
 with `apply`, which waits for the owner's approval of the `dev` environment.

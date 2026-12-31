@@ -1,16 +1,13 @@
-# R2 buckets (docs/pages/hosting.html): the raw event archive the tap writes, and the public exports and dataset
-# downloads (no egress fees). R2 encrypts every object at rest. Neither bucket is destroyed by Terraform.
+# The R2 bucket (docs/pages/hosting.html) for the public exports and dataset downloads (no egress fees). R2 encrypts
+# every object at rest, and Terraform never destroys the bucket.
 
-resource "cloudflare_r2_bucket" "raw" {
-  account_id   = var.account_id
-  name         = "argus-raw-${var.env}"
-  location     = var.r2_location
-  jurisdiction = var.r2_jurisdiction
+# The archive of the live Wikipedia feed, which is gone. Terraform forgets the bucket and leaves what is in it, so
+# delete argus-raw-<env> by hand when nobody needs it.
+removed {
+  from = cloudflare_r2_bucket.raw
 
   lifecycle {
-    prevent_destroy = true
-    # The location hint applies only when the bucket is created.
-    ignore_changes = [location]
+    destroy = false
   }
 }
 

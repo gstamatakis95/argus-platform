@@ -103,21 +103,6 @@ describe("auth", () => {
 		}
 		expect(origin.seen.map((r) => r.headers.get("x-argus-edge-caller"))).toEqual(["machine", null, null])
 	})
-
-	it("guards /internal/* with the shared secret when it is set", async () => {
-		const o = { ORIGIN_SHARED_SECRET: "edge-secret", EDGE_API_TOKEN: "api" }
-		const url = "https://edge.test/internal/tap/status"
-		expect((await call(new Request(url), o)).status).toBe(401)
-		expect((await call(new Request(url, { headers: { "x-argus-edge-auth": "edge-secret" } }), o)).status).toBe(200)
-		expect((await call(new Request(url, { headers: { authorization: "Bearer api" } }), o)).status).toBe(200)
-		// The local queue routes are gone: the queue is the origin's jobs table.
-		const pull = new Request("https://edge.test/internal/queue/messages/pull", {
-			method: "POST",
-			body: "{}",
-			headers: { "x-argus-edge-auth": "edge-secret" },
-		})
-		expect((await call(pull, o)).status).toBe(404)
-	})
 })
 
 describe("proxying", () => {

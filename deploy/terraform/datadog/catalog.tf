@@ -109,7 +109,7 @@ locals {
     }
     (local.services.edge) = {
       display     = "Argus edge"
-      description = "Cloudflare Worker: serves the workbench, checks the sign-in, limits rates and passes the rest to the API through the tunnel. Its Wikipedia tap files jobs on the API."
+      description = "Cloudflare Worker: serves the workbench, checks the sign-in, limits rates and passes the rest to the API through the tunnel."
       tier        = "1"
       type        = "web"
       languages   = ["js"]
@@ -136,7 +136,7 @@ locals {
     }
     (local.services.worker) = {
       display     = "Argus worker"
-      description = "Claims jobs from the jobs table in Postgres (dropped files, samples, Wikipedia events), reads and runs extraction."
+      description = "Claims jobs from the jobs table in Postgres (dropped files, samples), reads and runs extraction."
       tier        = "2"
       type        = "custom"
       languages   = ["go"]

@@ -4,7 +4,6 @@ datadog_site = "datadoghq.eu"
 env          = "dev"
 aws_region   = "eu-central-1"
 # live                  = false # before the first deploy of an environment
-# wikipedia_stream      = true  # where the edge reads the stream
 # notify                = "@your-handle"
 # synthetics_health_url = "https://argus-edge-dev.your-subdomain.workers.dev/healthz"
 # ai_gateway_accounts   = { openrouter = { integration_account_id = "<id>", provider_id = "<id>" } }
