@@ -130,8 +130,8 @@ github.com/google/pprof v0.0.0-20250403155104-27863c87afa6 h1:BHT72Gu3keYf3ZEu2J
 github.com/google/pprof v0.0.0-20250403155104-27863c87afa6/go.mod h1:boTsfXsheKC2y+lKOCMpSfarhxDeIzfZG1jqGcPl3cA=
 github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=
 github.com/google/uuid v1.6.0/go.mod h1:TIyPZe4MgqvfeYDBFedMoGGpEw/LqOeaOT+nhxU+yHo=
-github.com/gstamatakis95/argus-knowledge-base v0.3.1-0.20261231151919-32879eede874 h1:NKmttHpKDS0l+NLCnRlq6vNq5Z0v2ytMff1aMxlbVGI=
-github.com/gstamatakis95/argus-knowledge-base v0.3.1-0.20261231151919-32879eede874/go.mod h1:lp2iQ3T5+OCPWvty5OiIYZ1lcMl7+c+e5Y7zbeiGtvk=
+github.com/gstamatakis95/argus-knowledge-base v0.3.1-0.20261231204652-78cfe620005c h1:wFSWekZ0mvj6XqT2kal1OzblVgV/8qBnt0uecRFV4nY=
+github.com/gstamatakis95/argus-knowledge-base v0.3.1-0.20261231204652-78cfe620005c/go.mod h1:lp2iQ3T5+OCPWvty5OiIYZ1lcMl7+c+e5Y7zbeiGtvk=
 github.com/hashicorp/go-version v1.9.0 h1:CeOIz6k+LoN3qX9Z0tyQrPtiB1DFYRPfCIBtaXPSCnA=
 github.com/hashicorp/go-version v1.9.0/go.mod h1:fltr4n8CU8Ke44wwGCBoEymUuxUHl09ZGVZPK5anwXA=
 github.com/itchyny/gojq v0.12.19 h1:ttXA0XCLEMoaLOz5lSeFOZ6u6Q3QxmG46vfgI4O0DEs=
