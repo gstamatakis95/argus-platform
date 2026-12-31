@@ -73,7 +73,5 @@
   }
  ],
  "same": {},
- "left_out": {
-  "POST /internal/jobs": "Only the edge files events."
- }
+ "left_out": {}
 }

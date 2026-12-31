@@ -90,7 +90,7 @@ func TestAgentsReachEverything(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	route := regexp.MustCompile(`"([A-Z]+ /(?:platform|internal)/[^"]+)"`)
+	route := regexp.MustCompile(`"([A-Z]+ /platform/[^"]+)"`)
 	for _, m := range route.FindAllStringSubmatch(string(src), -1) {
 		served[m[1]] = true
 	}
@@ -118,7 +118,7 @@ func TestAgentsReachEverything(t *testing.T) {
 			t.Errorf("a catalogue names %s, which is not served", at)
 		}
 	}
-	if len(served) < 4 {
+	if len(served) < 3 {
 		t.Errorf("only %d routes were looked at", len(served))
 	}
 }

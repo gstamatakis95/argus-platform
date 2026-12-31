@@ -1,4 +1,4 @@
-{{- /* The edge Worker under workerd (local only): UI assets, gateway to the app, the tap (files jobs on the app). */}}
+{{- /* The edge Worker under workerd (local only): UI assets, gateway to the app. */}}
 {{- if .Values.edge.enabled }}
 {{- $name := printf "%s-edge" .Release.Name }}
 apiVersion: apps/v1
@@ -8,7 +8,6 @@ metadata:
   labels: {{- include "argus.labels" . | nindent 4 }}
     {{- include "argus.selector" (dict "ctx" . "component" "edge") | nindent 4 }}
 spec:
-  # One replica: the Durable Objects (tap, debouncers) live in this pod's workerd.
   replicas: 1
   strategy: { type: Recreate }
   selector:
@@ -44,7 +43,6 @@ spec:
             {{- end }}
             {{- include "argus.secretEnv" (dict "ctx" . "key" "EDGE_API_TOKEN" "optional" true) | nindent 12 }}
             {{- include "argus.secretEnv" (dict "ctx" . "key" "ARGUS_ORIGIN_SHARED_SECRET" "name" "ORIGIN_SHARED_SECRET") | nindent 12 }}
-            {{- include "argus.secretEnv" (dict "ctx" . "key" "ARGUS_WIKI_CONTACT" "name" "WIKI_CONTACT" "optional" true) | nindent 12 }}
           startupProbe:
             httpGet: { path: /healthz, port: http }
             periodSeconds: 3
@@ -63,17 +61,8 @@ spec:
             - { name: data, mountPath: /data }
             - { name: wrangler, mountPath: /srv/edge/.wrangler }
             - { name: tmp, mountPath: /tmp }
-        {{- if .Values.edge.mockStream.enabled }}
-        - name: mock-stream
-          image: {{ include "argus.edgeImage" . }}
-          imagePullPolicy: {{ .Values.images.edge.pullPolicy }}
-          args: {{ prepend .Values.edge.mockStream.args "mock-stream" | toJson }}
-          resources: {{- toYaml .Values.edge.mockStream.resources | nindent 12 }}
-          securityContext: {{- toYaml .Values.containerSecurityContext | nindent 12 }}
-            readOnlyRootFilesystem: true
-        {{- end }}
       volumes:
-        # Durable Object and R2 state of workerd (--persist-to). Lost with the pod: local only.
+        # The state of workerd (--persist-to). Lost with the pod: local only.
         - { name: data, emptyDir: {} }
         - { name: wrangler, emptyDir: {} }
         - { name: tmp, emptyDir: {} }

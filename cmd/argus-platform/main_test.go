@@ -747,33 +747,17 @@ func TestRefusedUploads(t *testing.T) {
 	}
 }
 
-// TestEventsComeFromTheEdgeOnce files a tap event twice and tries to file one as somebody else.
-func TestEventsComeFromTheEdgeOnce(t *testing.T) {
+// TestDeadJobsGetAnotherTry gives up on an upload whose file never came whole, and puts its job back in the queue.
+func TestDeadJobsGetAnotherTry(t *testing.T) {
 	p := launch(t)
-	ev := map[string]any{"source": "wikipedia", "event_id": "e1", "title": "x"}
-	for _, want := range []bool{true, false} {
-		code, got := p.call("POST", "/internal/jobs", ev, "x-argus-edge-auth", "edge")
-		if code != http.StatusAccepted || got["created"] != want || job(got)["namespace"] != "wikipedia" {
-			t.Fatalf("event %d %v, want created %v", code, got, want)
-		}
-	}
-	if code, _ := p.call("POST", "/internal/jobs", ev, "authorization", "Bearer tok"); code != http.StatusForbidden {
-		t.Errorf("the API token filed an event: %d", code)
-	}
-	if code, _ := p.as("ada", "POST", "/internal/jobs", ev); code != http.StatusForbidden {
-		t.Errorf("a person filed an event: %d", code)
-	}
-	if code, _ := p.call("POST", "/internal/jobs", map[string]any{}, "x-argus-edge-auth", "edge"); code != 400 {
-		t.Errorf("an event without an id: %d", code)
-	}
-	p.drain()
+	p.as("ada", "POST", "/platform/uploads/"+p.upload("short.md", "x", "text/markdown")+"/complete", nil)
 	var out bytes.Buffer
 	if err := run(context.Background(), []string{"jobs", "stats"}, &out); err != nil ||
 		!strings.Contains(out.String(), "\"dead\": {\n  \"depth\": 1,") {
-		t.Errorf("the event no handler knows is not parked: %v %s", err, out.String())
+		t.Errorf("the job is not parked: %v %s", err, out.String())
 	}
 	out.Reset()
-	if err := run(context.Background(), []string{"jobs", "requeue", "--kind", "wikipedia"}, &out); err != nil ||
+	if err := run(context.Background(), []string{"jobs", "requeue", "--kind", "upload"}, &out); err != nil ||
 		!strings.Contains(out.String(), `"requeued": 1`) {
 		t.Errorf("requeue: %v %s", err, out.String())
 	}
@@ -867,7 +851,7 @@ func TestAgentToolsNeedASignIn(t *testing.T) {
 // TestBodiesAreBounded sends 5 MB where only a file may be that large, and 33 MB to a call, which takes 32.
 func TestBodiesAreBounded(t *testing.T) {
 	p := start(t, "cognito", "{}")
-	for path, c := range map[string]struct{ size, want int }{"/mcp": {5, 413}, "/internal/jobs": {5, 413},
+	for path, c := range map[string]struct{ size, want int }{"/mcp": {5, 413},
 		"/ui/uploads?name=long.txt": {5, 202}, ontologyRPC + "EditOntology": {33, 429}} {
 		long := `{"rationale": "` + strings.Repeat("a ", c.size<<19) + `"}`
 		if code, got := p.raw(path, long, "x-argus-edge-auth", "edge"); code != c.want {
@@ -950,24 +934,17 @@ func TestCheck(t *testing.T) {
 }
 
 // watch is a rule that notes every new thing.
-const watch = `document: { dsl: '1.1.0', namespace: default, name: new-things, version: '1.0.0' }
-schedule: { on: { one: { with: { type: argus.entity.added } } } }
-input: { from: '${ .[0] }' }
-do:
-  - note:
-      call: log:1.0.0@default
-      with: { text: '${ .subject.name }' }
-`
+var watch = map[string]any{"form": map[string]any{"name": "new-things", "kinds": []string{"argus.entity.added"},
+	"steps": []any{map[string]any{"name": "note", "tool": "log", "with": map[string]any{"text": "{subject.name}"}}}}}
 
 // TestRulesRunOnTheQueue publishes a rule, adds a thing, and finds its finished run. Who may only read sees the run
 // and changes nothing.
 func TestRulesRunOnTheQueue(t *testing.T) {
 	p := launch(t)
-	if code, got := p.as("bob", "POST", rulesRPC+"SaveRule",
-		map[string]any{"source": watch}); code != http.StatusForbidden {
+	if code, got := p.as("bob", "POST", rulesRPC+"SaveRule", watch); code != http.StatusForbidden {
 		t.Fatalf("bob may only read but wrote a rule: %d %v", code, got)
 	}
-	code, got := p.as("ada", "POST", rulesRPC+"SaveRule", map[string]any{"source": watch})
+	code, got := p.as("ada", "POST", rulesRPC+"SaveRule", watch)
 	rule, _ := got["id"].(string)
 	if code >= 300 || rule == "" {
 		t.Fatalf("save %d %v", code, got)

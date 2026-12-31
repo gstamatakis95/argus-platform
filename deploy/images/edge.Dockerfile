@@ -26,7 +26,7 @@ FROM ${NODE_IMAGE}
 LABEL org.opencontainers.image.title="argus-edge" \
       org.opencontainers.image.description="Argus edge Worker under workerd (wrangler dev --env local --local)" \
       org.opencontainers.image.licenses="Apache-2.0"
-# ca-certificates: workerd's outbound TLS (the real Wikimedia stream, when configured). tini: signals and zombies.
+# ca-certificates: workerd's outbound TLS. tini: signals and zombies.
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates tini && rm -rf /var/lib/apt/lists/*
 ENV CI=1 WRANGLER_SEND_METRICS=false NODE_ENV=development HOME=/home/node \
     PNPM_HOME=/home/node/.pnpm PATH=/home/node/.pnpm:$PATH

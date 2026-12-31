@@ -758,8 +758,6 @@ var platform = map[string]telemetry.Metric{
 		Description: "Requests checked for a sign-in or machine token"},
 	"argus.edge.rate_limited": {Kind: "count", Unit: "request", Tags: []string{"route"},
 		Description: "Requests the edge Worker refused for rate limit"},
-	"argus.tap.last_event_age_seconds": {Kind: "gauge", Unit: "second", Tags: []string{},
-		Description: "Age of the last change event the tap received"},
 	"argus.edge.origin_up": {Kind: "gauge", Unit: "", Tags: []string{"target"},
 		Description: "1 when the edge got an answer from the app through the tunnel, else 0"},
 	"argus.edge.origin_seconds": {Kind: "gauge", Unit: "second", Tags: []string{"target"},

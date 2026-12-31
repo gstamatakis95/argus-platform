@@ -80,16 +80,12 @@ locals {
       title = "Coming in: the edge", color = "outside"
       rows = [[
         {
-          title = "Requests at the edge", w = 4, display = "bars"
+          title = "Requests at the edge", w = 6, display = "bars"
           q     = "sum:cloudflare.workers.requests.all{*}.as_count()"
         },
         {
-          title = "Failed at the edge", w = 4, display = "bars"
+          title = "Failed at the edge", w = 6, display = "bars"
           q     = "sum:cloudflare.workers.requests.errors{*}.as_count()"
-        },
-        { title = "Age of the last Wikipedia event (s)", w = 4
-          q     = "max:argus.tap.last_event_age_seconds{${local.e}}"
-          warn  = var.tap_age_warning_s, crit = var.tap_age_critical_s
         },
       ]]
     },

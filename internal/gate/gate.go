@@ -85,15 +85,6 @@ func same(got, want string) bool {
 	return want != "" && subtle.ConstantTimeCompare(a[:], b[:]) == 1
 }
 
-// edgeKey is the context key of whether the edge itself makes a request.
-type edgeKey struct{}
-
-// FromEdge tells whether the edge itself makes a request: it carried the edge's secret and is made for nobody.
-func FromEdge(ctx context.Context) bool {
-	is, _ := ctx.Value(edgeKey{}).(bool)
-	return is
-}
-
 // Wrap puts the gate in front of a handler.
 func (g *Gate) Wrap(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -121,7 +112,7 @@ func (g *Gate) Wrap(next http.Handler) http.Handler {
 			count("machine", "ok")
 			g.asRunner(r)
 		}
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), edgeKey{}, edge && !signed && !token)))
+		next.ServeHTTP(w, r)
 	})
 }
 

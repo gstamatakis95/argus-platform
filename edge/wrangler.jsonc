@@ -3,20 +3,16 @@
  *
  * Environments (always pass --env, since Wrangler does not inherit bindings or vars into named environments):
  *   local  `wrangler dev --env local --local`: no Cloudflare account. The origin is argus-platform on
- *          127.0.0.1:8000, the stream is the mock (`pnpm mock-stream`, 127.0.0.1:8099). The tap files each
- *          debounced change as a job on the origin (POST /internal/jobs): the queue is the origin's Postgres
- *          jobs table, there is no queue service (docs/pages/jobs.html). Also what the test suite loads.
+ *          127.0.0.1:8000. Also what the test suite loads.
  *   dev    the cloud demo on workers.dev (`argus-edge-dev`). No account id is committed: Wrangler reads
  *          CLOUDFLARE_ACCOUNT_ID from the environment.
  *
  * Secrets (never in this file, use `wrangler secret put` per environment, or .dev.vars locally):
  *   EDGE_API_TOKEN        bearer token for write routes and /mcp (unset in env local: auth off)
- *   ORIGIN_SHARED_SECRET  sent to the origin as `x-argus-edge-auth`, also guards /internal/*
+ *   ORIGIN_SHARED_SECRET  sent to the origin as `x-argus-edge-auth`
  *   DD_API_KEY            the Worker's own metrics go to Datadog with it (src/metrics.ts, unset: none are sent)
- *   WIKI_CONTACT          appended to WIKI_USER_AGENT (Wikimedia User-Agent policy), only for the tap, off in dev
  *
- * Nothing here creates resources. The R2 bucket and (later) the Workers VPC service are created by
- * Terraform in deploy/terraform/cloudflare.
+ * Nothing here creates resources. Terraform in deploy/terraform/cloudflare creates the Workers VPC service.
  */
 {
 	"$schema": "./node_modules/wrangler/config-schema.json",
@@ -36,11 +32,11 @@
 		"html_handling": "auto-trailing-slash"
 	},
 
-	// SQLite-backed Durable Objects. v2 deletes QueueBuffer, the local stand-in for Cloudflare Queues: the queue is
-	// the origin's Postgres jobs table now (docs/pages/jobs.html). The history stays the same in every environment.
+	// No Durable Objects are left. The history says which classes there were, so that a deploy deletes what is stored.
 	"migrations": [
 		{ "tag": "v1", "new_sqlite_classes": ["WikiTap", "PageDebouncer", "QueueBuffer"] },
-		{ "tag": "v2", "deleted_classes": ["QueueBuffer"] }
+		{ "tag": "v2", "deleted_classes": ["QueueBuffer"] },
+		{ "tag": "v3", "deleted_classes": ["WikiTap", "PageDebouncer"] }
 	],
 
 	"env": {
@@ -48,22 +44,9 @@
 			"vars": {
 				"EDGE_ENV": "local",
 				"ORIGIN_URL": "http://127.0.0.1:8000",
-				// Override with --var WIKI_STREAM_URL:https://stream.wikimedia.org/v2/stream/recentchange to read the
-				// real stream from a laptop.
-				"WIKI_STREAM_URL": "http://127.0.0.1:8099/v2/stream/recentchange",
-				"WIKI_USER_AGENT": "ArgusEdge/0.1 (local development)",
-				"DEBOUNCE_SECONDS": "900",
-				"TAP_INCLUDE_BOTS": "false",
-				"TAP_AUTOSTART": "true",
-				"TAP_SESSION_SECONDS": "840",
 				"RATE_LIMIT_PER_MINUTE": "600"
 			},
-			"durable_objects": {
-				"bindings": [{ "name": "TAP", "class_name": "WikiTap" }, { "name": "PAGE", "class_name": "PageDebouncer" }]
-			},
-			"r2_buckets": [{ "binding": "RAW", "bucket_name": "argus-raw-local" }],
 			"ratelimits": [{ "name": "RL", "namespace_id": "1001", "simple": { "limit": 600, "period": 60 } }],
-			"triggers": { "crons": ["*/5 * * * *"] },
 			"observability": { "enabled": false }
 		},
 
@@ -78,20 +61,10 @@
 				// The login (src/login.ts). Set per deploy from Terraform, and until then every route but /healthz is closed.
 				"ACCESS_TEAM_DOMAIN": "",
 				"ACCESS_AUD": "",
-				"WIKI_STREAM_URL": "https://stream.wikimedia.org/v2/stream/recentchange",
-				"WIKI_USER_AGENT": "ArgusEdge/0.1 (Argus live Wikipedia demo)",
-				"DEBOUNCE_SECONDS": "900",
-				"TAP_INCLUDE_BOTS": "false",
-				"TAP_AUTOSTART": "false",
-				"TAP_SESSION_SECONDS": "840",
 				"RATE_LIMIT_PER_MINUTE": "600"
 			},
-			"durable_objects": {
-				"bindings": [{ "name": "TAP", "class_name": "WikiTap" }, { "name": "PAGE", "class_name": "PageDebouncer" }]
-			},
-			"r2_buckets": [{ "binding": "RAW", "bucket_name": "argus-raw-dev" }],
 			"ratelimits": [{ "name": "RL", "namespace_id": "1001", "simple": { "limit": 600, "period": 60 } }],
-			// Keeps the tap's alarm chain alive even if it was ever lost.
+			// Tells Datadog whether the origin answers (src/metrics.ts).
 			"triggers": { "crons": ["*/5 * * * *"] },
 			// The Logpush job of the cloudflare stack takes the trace events of Workers that say so, to Datadog's logs.
 			"logpush": true,

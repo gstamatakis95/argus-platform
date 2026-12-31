@@ -22,7 +22,6 @@ How to change argus-platform without breaking it. [README.md](README.md) says wh
 | `docs/` | The guides, one HTML file each in `docs/pages/`, with their diagrams. `docs/site.json` is their menu |
 | `tests/` | The browser suite of signing in, and traffic for the telemetry check |
 | `tools/` | The checks, the test services, the browser suites on real services, and the diagrams (`diagrams`) |
-| `examples/temper/` | An app that acts on what Argus knows |
 
 ## Rules
 
