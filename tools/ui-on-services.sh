@@ -24,6 +24,16 @@ platform=${ARGUS_BIN:-$work/argus-platform}
 printf 'env: test\ntelemetry: none\n' > "$work/argus.yaml"
 printf '#!/bin/sh\nshift 3\nexec "%s" demo --config "%s/argus.yaml" "$@"\n' "$platform" "$work" > "$work/argus"
 chmod +x "$work/argus"
+# Every suite of the pinned core runs, so a new one is taken along with the pin, but for those that cannot run here:
+#   password   it signs in with a username and a password. The platform has none, people sign in with a provider.
+left_out=" password "
 suites=("$@")
-[ ${#suites[@]} -eq 0 ] && suites=(alerts ask automations connect graph knowledge learning livedocs merge namespaces people reasoner samples screens smoke suggestions team temporal tests timeline uploads)
+if [ ${#suites[@]} -eq 0 ]
+then
+  for file in "$core"/tests/ui/*.js
+  do
+    name=$(basename -s .js "$file")
+    [[ $left_out == *" $name "* ]] || suites+=("$name")
+  done
+fi
 ARGUS_BIN="$work/argus" bash "$core/tools/ui-suites.sh" "${suites[@]}"
