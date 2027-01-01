@@ -64,12 +64,12 @@
 <p><strong>From then on the service has a model</strong>, so Ask and other steps that worked by rules start to make paid calls. <code>settings: {llm: {off: true}}</code> stops that.</p>
 
 <h2 id="go-back-to-direct-calls">Go back to direct calls</h2>
-<p>The gateway is only an address in <code>argus.yaml</code>. Leave it out and set <code>ANTHROPIC_API_KEY</code>, or name OpenRouter itself:</p>
+<p>The gateway is only an address in <code>argus.yaml</code>. Leave it out and add a provider on the screen Models, or name one for all workspaces:</p>
 <pre><code class="language-yaml">models:
   providers:
     - name: openrouter
       kind: openrouter
-      key_env: OPENROUTER_API_KEY
+      key_file: /run/secrets/argus/OPENROUTER_KEY # listed under secrets.files of the chart
       models:
         - {id: anthropic/claude-haiku-5.5, stands_for: [fast]}
         - {id: anthropic/claude-opus-5.5, stands_for: [strong, judge]}

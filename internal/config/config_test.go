@@ -10,13 +10,15 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/gstamatakis95/argus-knowledge-base/server"
 )
 
 // clean leaves only a database in the environment and works in an empty folder.
 func clean(t *testing.T) {
 	t.Helper()
 	t.Chdir(t.TempDir())
-	for _, name := range []string{originSecret, "ARGUS_API_TOKEN", "ANTHROPIC_API_KEY", "OPENAI_API_KEY"} {
+	for _, name := range []string{"ARGUS_ORIGIN_SHARED_SECRET", "ARGUS_API_TOKEN", "ARGUS_SECRETS_KEY"} {
 		t.Setenv(name, "")
 	}
 	t.Setenv("ARGUS_DATABASE_URL", "postgres://x")
@@ -67,6 +69,27 @@ func TestLoadAFile(t *testing.T) {
 	}
 }
 
+// TestCredentials reads the secrets from the files that argus.yaml names, and refuses their old variables.
+func TestCredentials(t *testing.T) {
+	clean(t)
+	for name, text := range map[string]string{"edge": "s\n", "token": "t"} {
+		if err := os.WriteFile(name, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set := []string{"edge_secret_file=edge", "api_token_file=token"}
+	if c, err := Load("", set); err != nil || c.EdgeSecret != "s" || c.APIToken != "t" {
+		t.Errorf("%q %q %v", c.EdgeSecret, c.APIToken, err)
+	}
+	if _, err := Load("", []string{"edge_secret_file=no-such-file"}); err == nil {
+		t.Error("a missing file is ignored")
+	}
+	t.Setenv("ARGUS_ORIGIN_SHARED_SECRET", "s")
+	if _, err := Load("", set); err == nil {
+		t.Error("the old variable is ignored")
+	}
+}
+
 // TestRefused checks what stops the start of a deployed environment.
 func TestRefused(t *testing.T) {
 	clean(t)
@@ -108,7 +131,8 @@ func TestTheGuideShowsEverything(t *testing.T) {
 	if err := os.WriteFile("argus.yaml", []byte(html.UnescapeString(string(m[1]))), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Load("", nil); err != nil {
+	var c Config
+	if err := server.ReadFile("", nil, &c); err != nil {
 		t.Error(err)
 	}
 	for _, f := range reflect.VisibleFields(reflect.TypeFor[Config]()) {
@@ -117,10 +141,8 @@ func TestTheGuideShowsEverything(t *testing.T) {
 			t.Errorf("the guide does not show %s", name)
 		}
 	}
-	for _, name := range []string{originSecret, "ARGUS_DATABASE_URL", "ARGUS_API_TOKEN", "ARGUS_SECRETS_KEY"} {
-		if !strings.Contains(string(doc), "<code>"+name+"</code>") {
-			t.Errorf("the guide does not list %s", name)
-		}
+	if !strings.Contains(string(doc), "<code>ARGUS_DATABASE_URL</code>") {
+		t.Error("the guide does not tell of ARGUS_DATABASE_URL")
 	}
 }
 

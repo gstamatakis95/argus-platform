@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -484,9 +485,15 @@ func start(t *testing.T, own ...string) *platform {
 	for i := 0; i < len(own); i += 2 {
 		file[own[i]] = own[i+1]
 	}
+	dir := t.TempDir()
+	for name, text := range map[string]string{"api_token_file": "tok", "edge_secret_file": "edge"} {
+		file[name] = filepath.Join(dir, name)
+		if err := os.WriteFile(file[name], []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	file["secrets_key_file"] = filepath.Join(dir, "argus.key")
 	settle(t, file)
-	t.Setenv("ARGUS_API_TOKEN", "tok")
-	t.Setenv("ARGUS_ORIGIN_SHARED_SECRET", "edge")
 	ctx := context.Background()
 	if err := run(ctx, []string{"migrate"}, io.Discard); err != nil {
 		t.Fatal(err)

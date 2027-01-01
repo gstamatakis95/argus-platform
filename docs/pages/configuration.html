@@ -1,28 +1,32 @@
 <h1>Configuration</h1>
-<p>The platform reads one optional file, <code>argus.yaml</code>. Only secrets and the address of the database are in the environment.</p>
+<p>The platform reads one optional file, <code>argus.yaml</code>. Keys and passwords are in files of their own, and only the address of the database is in the environment.</p>
 <table>
 <thead><tr><th>What</th><th>Where</th></tr></thead>
 <tbody>
-<tr><td>Secrets, and the address of the database</td><td>the environment. On a cluster it comes from the Kubernetes Secret</td></tr>
+<tr><td>The address of the database</td><td>the variable <code>ARGUS_DATABASE_URL</code></td></tr>
+<tr><td>Keys and passwords</td><td>files that <code>argus.yaml</code> names, and the workbench for those that people enter</td></tr>
 <tr><td>Everything else</td><td><code>argus.yaml</code>. On a cluster it is <code>config</code> in the Helm values</td></tr>
 <tr><td>What changes from run to run, such as <code>--addr</code></td><td>a flag, see <code>argus-platform &lt;command&gt; -h</code></td></tr>
 </tbody>
 </table>
 <p>Every process (<code>serve</code>, <code>relay</code>, <code>worker</code>, <code>migrate</code> and the other commands) reads the same file once, when it starts. A name that does not exist stops the start, so a typo cannot go unnoticed.</p>
 
-<h2 id="the-environment">The environment</h2>
+<h2 id="keys-and-passwords">Keys and passwords</h2>
+<p><strong>People enter theirs in the workbench</strong>: the keys of model providers on the screen Models, those of Slack and web hooks under Connections. They are encrypted before they are stored.</p>
+<p><strong>The platform's own are files</strong> that <code>argus.yaml</code> names, each with one value. On a cluster the chart mounts them from the Kubernetes Secret into <code>/run/secrets/argus</code> and names them itself:</p>
 <table>
-<thead><tr><th>Variable</th><th>What it holds</th></tr></thead>
+<thead><tr><th>Setting</th><th>What is in the file</th><th>Key of the Secret</th></tr></thead>
 <tbody>
-<tr><td><code>ARGUS_DATABASE_URL</code></td><td>Postgres of every process, required. The role must not be a superuser or have <code>BYPASSRLS</code>. <code>memory://</code> keeps everything in the process and needs no server, for <code>env: local</code> and <code>test</code> only</td></tr>
-<tr><td><code>ARGUS_ORIGIN_SHARED_SECRET</code></td><td>The secret the edge Worker sends with each request (the Worker's <code>ORIGIN_SHARED_SECRET</code>)</td></tr>
-<tr><td><code>ARGUS_API_TOKEN</code></td><td>A bearer token for callers that do not come through the edge, such as scripts</td></tr>
-<tr><td><code>ARGUS_SECRETS_KEY</code></td><td>32 bytes in base64 that seal the keys of <a href="https://github.com/gstamatakis95/argus-knowledge-base/blob/main/docs/pages/automations.html">connections</a>. <code>serve</code> and <code>worker</code> need the same one</td></tr>
-<tr><td><code>ANTHROPIC_API_KEY</code>, <code>OPENAI_API_KEY</code></td><td>Each turns on its model provider</td></tr>
-<tr><td><code>MODEL_GATEWAY_TOKEN</code></td><td>The token for <a href="model-gateway.html">Datadog AI Gateway</a>, when model calls go through it</td></tr>
+<tr><td><code>edge_secret_file</code></td><td>What the edge Worker sends with each request (the Worker's <code>ORIGIN_SHARED_SECRET</code>)</td><td><code>ARGUS_ORIGIN_SHARED_SECRET</code></td></tr>
+<tr><td><code>api_token_file</code></td><td>A bearer token for callers that do not come through the edge, such as scripts. Only on the local stack</td><td><code>ARGUS_API_TOKEN</code></td></tr>
+<tr><td><code>secrets_key_file</code></td><td>The key that encrypts what people enter. <code>serve</code> and <code>worker</code> need the same one. Without a cluster the program <a href="https://github.com/gstamatakis95/argus-knowledge-base/blob/main/docs/pages/configuration.html#the-key-that-encrypts">writes it itself</a></td><td><code>ARGUS_SECRETS_KEY</code></td></tr>
+<tr><td><code>key_file</code> of a provider</td><td>The token for <a href="model-gateway.html">Datadog AI Gateway</a>, when model calls go through it</td><td><code>MODEL_GATEWAY_TOKEN</code></td></tr>
 </tbody>
 </table>
 <p>In the cloud they come from Secrets Manager, and every one has a copy in the 1Password vault <code>argus</code> (<a href="hosting.html">hosting</a>). <code>make up</code> makes its own.</p>
+
+<h2 id="the-environment">The environment</h2>
+<p><code>ARGUS_DATABASE_URL</code> is the only variable of Argus: the Postgres of every process, required. The role must not be a superuser or have <code>BYPASSRLS</code>. <code>memory://</code> keeps everything in the process and needs no server, for <code>env: local</code> and <code>test</code> only.</p>
 <p>Two kinds of standard variables stay as well, because the programs around Argus read them too: those of the AWS SDK (<code>AWS_REGION</code>, <code>AWS_ENDPOINT_URL_S3</code>), and those of Datadog:</p>
 <table>
 <thead><tr><th>Variable</th><th>Default</th></tr></thead>
@@ -42,6 +46,7 @@ log_level: info             # debug, info, warn or error
 search_url: database://     # in the database, or another Postgres (postgres://...), or memory:// for this process
 uploads_bucket: argus-uploads # the S3 bucket that browsers upload to (none: dropped files stay on the disk of serve)
 uploads_url: ""             # where browsers and agents reach the bucket, when it is another address than this program's own (the address of the AWS SDK)
+edge_secret_file: /run/secrets/argus/ARGUS_ORIGIN_SHARED_SECRET # what the edge sends with each request (none)
 open: false                 # true: requests need no secret and no token. Only for env local and test
 
 cognito:                    # who signs people in. With an issuer everybody has to, see access.html (nobody signs in, unless sign_in.plugins has a provider)
@@ -94,12 +99,15 @@ models:
 
 <h3 id="on-a-cluster">On a cluster</h3>
 <p>The chart writes <code>config</code> of its values into a ConfigMap, and the pods start again when it changes. It adds <code>env</code> and <code>uploads_bucket</code> itself. On the local stack it also adds <code>uploads_url</code> with the port that kind opens for the bucket (<code>http://localhost:8788</code>), and <code>telemetry: none</code> unless an Agent is installed (<code>DD_API_KEY=... make up</code>).</p>
-<pre><code class="language-bash">ARGUS_HELM_ARGS="--set config.log_level=debug" make deploy
+<pre><code class="language-bash">make deploy ARGS="--set config.log_level=debug"
 </code></pre>
-<p>A password that <code>config</code> only names, such as <code>password_env</code> of a <a href="https://github.com/gstamatakis95/argus-knowledge-base/blob/main/docs/pages/streams.html">Kafka topic</a>, reaches the pods through <code>extraEnv</code>. Keep the password itself in a Kubernetes Secret:</p>
-<pre><code class="language-yaml">extraEnv:
-  - name: KAFKA_PASSWORD
-    valueFrom: {secretKeyRef: {name: argus-kafka, key: password}}
+<p>A password of your own, such as the <code>password_file</code> of a <a href="https://github.com/gstamatakis95/argus-knowledge-base/blob/main/docs/pages/streams.html">Kafka topic</a>, goes into the Secret under a name that you choose. List that name, and the pods get it as a file:</p>
+<pre><code class="language-yaml">secrets:
+  files: [MODEL_GATEWAY_TOKEN, KAFKA_PASSWORD]
+config:
+  streams:
+    - {kind: kafka, brokers: ["kafka:9093"], topic: notes, group: argus, sasl: plain, user: argus,
+       password_file: /run/secrets/argus/KAFKA_PASSWORD}
 </code></pre>
 <p>For the cloud, <code>deploy/aws/deploy.sh</code> fills in what Terraform knows. The two ids of Datadog's browser monitoring go into the page that the edge serves, in the same step.</p>
 
@@ -113,7 +121,6 @@ models:
 <tbody>
 <tr><td><code>ARGUS_TEST_DATABASE_URL</code></td><td>A Postgres server for the Go tests (a plain role, so row-level security applies, that may create databases). Without it they run in memory</td></tr>
 <tr><td><code>ARGUS_TEST_S3_BUCKET</code></td><td>A bucket, with the AWS SDK's own variables naming the endpoint and the credentials</td></tr>
-<tr><td><code>ARGUS_UI_PG</code></td><td>The Postgres of the browser suites. <code>make ui</code> sets it</td></tr>
 </tbody>
 </table>
 

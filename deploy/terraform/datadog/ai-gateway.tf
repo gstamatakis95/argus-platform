@@ -42,8 +42,8 @@ locals {
     models = {
       routes = { generate = local.ai_gateway_order, decide = local.ai_gateway_order }
       providers = [for k in local.ai_gateway_order : merge(local.ai_gateway_adapters[k], {
-        key_env = "MODEL_GATEWAY_TOKEN"
-        models  = [for m in local.ai_gateway_models[k] : merge(m, { id = "${datadog_ai_gateway_provider.argus[k].slug}/${m.id}" })]
+        key_file = "/run/secrets/argus/MODEL_GATEWAY_TOKEN"
+        models   = [for m in local.ai_gateway_models[k] : merge(m, { id = "${datadog_ai_gateway_provider.argus[k].slug}/${m.id}" })]
       })]
     }
   }
