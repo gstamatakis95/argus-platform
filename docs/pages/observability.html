@@ -14,7 +14,7 @@
 <tr><td>How well does each step work?</td><td><strong>Argus · App</strong></td><td>the page in the browser, requests, reading, streams, records, clusters, taxonomies, runs, reviews, automations, answer tests, search and Ask</td></tr>
 <tr><td>What do the models cost, and do they answer?</td><td><strong>Argus · LLM Gateway</strong></td><td>spend by step, model and workspace, failures, speed, tokens</td></tr>
 <tr><td>Who gets in, and who is refused?</td><td><strong>Argus · Access</strong></td><td>sign-ins, permission decisions, policy changes</td></tr>
-<tr><td>How is each cloud service doing?</td><td><strong>Argus · Platform</strong></td><td>the edge and what it reaches, tools for agents, uploads, jobs, Postgres, OpenSearch</td></tr>
+<tr><td>How is each cloud service doing?</td><td><strong>Argus · Platform</strong></td><td>the edge and what it reaches, tools for agents, uploads, jobs, Postgres, search</td></tr>
 <tr><td>Is a process slow, leaking or restarting?</td><td><strong>Argus · Runtime</strong></td><td>requests, SQL and jobs as traced, memory, containers, the server they run on, logs</td></tr>
 <tr><td>Are changes getting to main?</td><td><strong>Argus · Delivery</strong></td><td>pull requests and tests</td></tr>
 </tbody>
@@ -35,7 +35,7 @@
 <tr><td>Automations</td><td>a run fails, or stops to ask a person</td></tr>
 <tr><td>The browser</td><td>the page runs into many errors</td></tr>
 <tr><td>Access</td><td>calls about people and rights fail, the two engines disagree, or a policy change is not copied</td></tr>
-<tr><td>Postgres and OpenSearch</td><td>disk, memory, CPU or connections run out</td></tr>
+<tr><td>Postgres</td><td>disk, memory, CPU or connections run out</td></tr>
 <tr><td>Programs</td><td>they restart, leak or log many errors. 30 minutes of silence alert too, unless <code>live = false</code>, which is for an environment that is not deployed yet</td></tr>
 <tr><td>The server</td><td>less than a tenth of its memory is free, or the kernel stopped a program for lack of memory</td></tr>
 <tr><td>Public address</td><td>it does not answer from two places in Europe, asked every 5 minutes</td></tr>
@@ -82,7 +82,7 @@
 <tr><td>What should change?</td><td>Recommendations, such as an index that is missing or that nothing uses</td></tr>
 </tbody>
 </table>
-<p>OpenSearch reports each index by itself: its size and its documents. The profiler shows for each program where time, memory and waiting for locks go.</p>
+<p>The tables of search have a part of their own on <strong>Argus · Platform</strong>: their size, and which of their indexes is used. The profiler shows for each program where time, memory and waiting for locks go.</p>
 <p>Left out on purpose, because AWS bills them: the logs of Postgres in CloudWatch, and RDS Enhanced Monitoring.</p>
 
 <h2 id="looking-into-kubernetes">Looking into Kubernetes</h2>

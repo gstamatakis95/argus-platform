@@ -1,4 +1,4 @@
-{{- /* argus-platform relay: follows the version log (outbox) in Postgres into OpenSearch. */}}
+{{- /* argus-platform relay: follows the version log (outbox) in Postgres into the search index. */}}
 {{- if .Values.relay.enabled }}
 apiVersion: apps/v1
 kind: Deployment

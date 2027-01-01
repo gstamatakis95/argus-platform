@@ -57,7 +57,6 @@ tags.datadoghq.com/version: {{ .ctx.Chart.AppVersion | quote }}
 {{- define "argus.config" -}}
 {{- $own := dict "env" .Values.env "uploads_bucket" (include "argus.uploadsBucket" .) -}}
 {{- if .Values.local.enabled -}}
-{{- $_ := set $own "search_url" (printf "opensearch+http://%s-opensearch:9200" .Release.Name) -}}
 {{- /* Without an Agent in the cluster (up.sh installs one when DD_API_KEY is set) nothing would take the telemetry. */}}
 {{- if not .Values.datadog.enabled }}{{ $_ := set $own "telemetry" "none" }}{{ end -}}
 {{- end -}}
@@ -100,7 +99,7 @@ checksum/config: {{ include "argus.config" . | sha256sum }}
 {{- else }}
 {{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_DATABASE_URL") }}
 {{- with $ctx.Values.awsRegion }}
-# The AWS SDK (uploads, OpenSearch request signing) takes its credentials from the node's role and its region from here.
+# The AWS SDK (uploads, models, permissions) takes its credentials from the node's role and its region from here.
 - name: AWS_REGION
   value: {{ . | quote }}
 {{- end }}
@@ -128,7 +127,7 @@ checksum/config: {{ include "argus.config" . | sha256sum }}
     name: {{ .Release.Name }}-config
 {{- end -}}
 
-{{/* Wait until Postgres and OpenSearch answer and, with migrated, until the migrate Job has made the tables:
+{{/* Wait until Postgres answers and, with migrated, until the migrate Job has made the tables:
      (dict "ctx" . "service" "argus-api" "migrated" true) */}}
 {{- define "argus.waitForDeps" -}}
 {{- $ctx := .ctx -}}

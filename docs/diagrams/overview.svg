@@ -52,20 +52,15 @@ text{font-family:"Argus Sans",system-ui,sans-serif;fill:var(--ink)}
 <text class="small" x="163" y="253">through a private tunnel</text>
 <rect class="area" x="30" y="458" width="900" height="112" rx="14"/>
 <text class="strong" x="46" y="483">Data in AWS</text>
-<rect class="box store" x="50" y="496" width="278" height="60" rx="8"/>
+<rect class="box store" x="50" y="496" width="424" height="60" rx="8"/>
 <text class="strong" x="64" y="519.5">Postgres</text>
-<text class="body" x="64" y="541.5">the truth, and the job queue</text>
-<rect class="box store" x="341" y="496" width="278" height="60" rx="8"/>
-<text class="strong" x="355" y="519.5">S3</text>
-<text class="body" x="355" y="541.5">uploaded files</text>
-<rect class="box store" x="632" y="496" width="278" height="60" rx="8"/>
-<text class="strong" x="646" y="519.5">OpenSearch</text>
-<text class="body" x="646" y="541.5">finds words and meanings</text>
-<path class="flow" d="M189 418L189 451"/>
-<path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(189 458) rotate(90)"/>
-<path class="flow" d="M480 418L480 451"/>
-<path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(480 458) rotate(90)"/>
-<path class="flow" d="M771 418L771 451"/>
-<path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(771 458) rotate(90)"/>
+<text class="body" x="64" y="541.5">the truth, the job queue, and search by words and meaning</text>
+<path class="flow" d="M262 418L262 451"/>
+<path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(262 458) rotate(90)"/>
+<rect class="box store" x="486" y="496" width="424" height="60" rx="8"/>
+<text class="strong" x="500" y="519.5">S3</text>
+<text class="body" x="500" y="541.5">uploaded files</text>
+<path class="flow" d="M698 418L698 451"/>
+<path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(698 458) rotate(90)"/>
 <text class="body" x="30" y="604">Datadog sees all of it: traces, metrics, logs, model calls and browser sessions.</text>
 </svg>

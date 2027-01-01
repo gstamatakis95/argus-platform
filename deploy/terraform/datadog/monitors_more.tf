@@ -19,7 +19,7 @@ locals {
         {{#is_alert}}The edge got no good answer from {{target.name}} for 15 minutes. People see errors.{{/is_alert}}
         {{#is_no_data}}The edge has stopped asking. Its timer or its Datadog key is broken.{{/is_no_data}}
         {{#is_recovery}}{{target.name}} answers the edge again.{{/is_recovery}}
-        The tunnel, the machine, or Postgres and OpenSearch behind the app. The edge's logs name the answer it got.
+        The tunnel, the machine, or Postgres behind the app. The edge's logs name the answer it got.
       EOT
       notify_no_data    = var.live
       no_data_timeframe = 45
@@ -299,7 +299,7 @@ locals {
       message         = <<-EOT
         {{#is_alert}}The slowest 5% of searches take {{value}} s.{{/is_alert}}
         {{#is_recovery}}Search is fast again.{{/is_recovery}}
-        Check OpenSearch's memory and shards on "Argus · Platform".
+        Check the load on Postgres and the indexes of search on "Argus · Platform".
       EOT
       on_missing_data = "resolve"
     }
@@ -381,39 +381,6 @@ locals {
         {{#is_alert}}Postgres broke {{value}} deadlocks in the last hour.{{/is_alert}}
         {{#is_recovery}}No deadlocks in the last hour.{{/is_recovery}}
         Two writers take the same rows in a different order. The Postgres log names both.
-      EOT
-      on_missing_data = "resolve"
-    }
-
-    "opensearch-disk" = {
-      name = "OpenSearch disk nearly full"
-      type = "query alert"
-      query = join("", [
-        "min(last_15m):min:elasticsearch.fs.total.available_in_bytes{${local.dash_os}}",
-        " < ${var.opensearch_free_disk_critical_bytes}",
-      ])
-      service         = local.services.relay
-      priority        = 2
-      critical        = var.opensearch_free_disk_critical_bytes
-      message         = <<-EOT
-        {{#is_alert}}OpenSearch has {{value}} bytes free. It stops taking writes when full.{{/is_alert}}
-        {{#is_recovery}}OpenSearch has room again.{{/is_recovery}}
-        Raise the volume size in the aws stack.
-      EOT
-      on_missing_data = "resolve"
-    }
-
-    "opensearch-heap" = {
-      name            = "OpenSearch short of memory"
-      type            = "query alert"
-      query           = "min(last_30m):max:jvm.mem.heap_in_use{${local.dash_os}} > ${var.opensearch_heap_critical}"
-      service         = local.services.relay
-      priority        = 3
-      critical        = var.opensearch_heap_critical
-      message         = <<-EOT
-        {{#is_alert}}OpenSearch has kept {{value}}% of its Java memory in use for 30 minutes.{{/is_alert}}
-        {{#is_recovery}}OpenSearch has memory to spare again.{{/is_recovery}}
-        Fewer shards or a larger instance.
       EOT
       on_missing_data = "resolve"
     }

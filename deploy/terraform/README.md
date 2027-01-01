@@ -9,9 +9,9 @@ Everything Argus runs on is Terraform in this directory, one stack per provider,
 | --- | --- | --- | --- |
 | [`org`](org/README.md) | `hashicorp/aws` | the AWS organisation, its accounts, the limits on them, sign-in for people, the audit trail | the owner, once, from their machine |
 | [`bootstrap`](bootstrap/README.md) | `hashicorp/aws` 6.75.0 | state bucket, GitHub OIDC provider, roles `argus-plan`, `argus-deploy`, `argus-claude`, the permissions boundary, the Budget | the owner, once, from their machine |
-| [`aws`](aws/README.md) | `hashicorp/aws` 6.75.0 | VPC, RDS PostgreSQL 17, OpenSearch, the k3s node, image registry, snapshot bucket, empty Secrets Manager entries, CloudTrail, Access Analyzer | GitHub Actions, environment `dev` |
+| [`aws`](aws/README.md) | `hashicorp/aws` 6.75.0 | VPC, RDS PostgreSQL 17, the k3s node, image registry, empty Secrets Manager entries, CloudTrail, Access Analyzer | GitHub Actions, environment `dev` |
 | [`cloudflare`](cloudflare/README.md) | `cloudflare/cloudflare` 5.30.0, `hashicorp/random` 3.9.1, `hashicorp/aws` 6.75.0 | R2 buckets, Tunnel and Workers VPC service, Access, Turnstile, Logpush, AI Gateway | GitHub Actions, environment `dev` |
-| [`datadog`](datadog/README.md) | `DataDog/datadog` 4.34.0, `hashicorp/aws` 6.75.0 | AWS and Cloudflare integrations, seven dashboards, 43 monitors, five SLOs, log pipeline, a health check from outside, AI Gateway (off until its keys are there) | GitHub Actions, environment `dev` |
+| [`datadog`](datadog/README.md) | `DataDog/datadog` 4.34.0, `hashicorp/aws` 6.75.0 | AWS and Cloudflare integrations, seven dashboards, 41 monitors, five SLOs, log pipeline, a health check from outside, AI Gateway (off until its keys are there) | GitHub Actions, environment `dev` |
 
 Provider versions were checked against registry.terraform.io on 2026-12-21, each stack's `.terraform.lock.hcl` pins
 their hashes. Terraform itself is pinned to 1.17.3 (`tools/check-terraform.sh` and
@@ -44,7 +44,7 @@ Owner steps are done once by hand. CI steps are the Terraform workflow (`.github
 | 6 | Owner | GitHub: environment `dev` (required reviewer: the owner, deployment branches: `main`), its variable `AWS_DEPLOY_ROLE_ARN` and secrets `CLOUDFLARE_API_TOKEN`, `DD_API_KEY`, `DD_APP_KEY`, `CLOUDFLARE_DATADOG_TOKEN`, repository variables `AWS_REGION`, `AWS_PLAN_ROLE_ARN`, `TF_STATE_BUCKET`, `TF_STATE_REGION`, `CLOUDFLARE_ACCOUNT_ID`, repository secrets `CLOUDFLARE_READ_TOKEN`, `DD_API_KEY`, `DD_APP_KEY_READ`. Non-personal tfvars as variables `TFVARS_AWS`, `TFVARS_CLOUDFLARE`, `TFVARS_DATADOG`, personal ones (e-mail addresses) as secrets of the same names. Store `AWS_PLAN_ROLE_ARN`, `AWS_DEPLOY_ROLE_ARN`, `TF_STATE_BUCKET` and `CLOUDFLARE_ACCOUNT_ID` as secrets of the same names too: they hold account ids, a workflow log shows variables in the clear and hides secrets, and the workflows prefer the secret. Then `ARGUS_CLOUD_READY=true`. |
 | 7 | CI | Run the workflow: `aws` apply. |
 | 8 | CI | `cloudflare` apply. It looks up the node of step 7. |
-| 9 | CI | `datadog` apply (needs the RDS and OpenSearch names of step 7 for its monitors). |
+| 9 | CI | `datadog` apply (needs the RDS name of step 7 for its monitors). |
 | 10 | Owner | GitHub: Settings, Pages, Source "GitHub Actions". Can be done any time before step 11. |
 | 11 | CI | Run the workflow `deploy`. It fills the secrets the service needs, installs it, publishes the edge and points GitHub Pages at it. |
 

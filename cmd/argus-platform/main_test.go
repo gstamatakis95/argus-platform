@@ -405,9 +405,9 @@ func TestBedrockAnswers(t *testing.T) {
 	}
 }
 
-// Tests of the processes together, on a real Postgres (ARGUS_TEST_DATABASE_URL, a role that may create databases)
-// and, when ARGUS_TEST_OS_URL is set, a real OpenSearch: a file goes from the browser through the bucket, the queue,
-// the worker and the relay to a search result, in its own workspace only.
+// Tests of the processes together, on a real Postgres (ARGUS_TEST_DATABASE_URL, a role that may create databases):
+// a file goes from the browser through the bucket, the queue, the worker and the relay to a search result, in its own
+// workspace only.
 
 const page = "# Plans\n\nAcme Corp uses the Summit plan. Globex uses the Basic plan.\n"
 
@@ -481,9 +481,6 @@ func start(t *testing.T, own ...string) *platform {
 	t.Helper()
 	file := map[string]string{"env": "test", "uploads_bucket": "memory", "telemetry": "none",
 		"cognito": "{issuer: stub}", "no_sample": "true"}
-	if u := os.Getenv("ARGUS_TEST_OS_URL"); u != "" {
-		file["search_url"] = u + "?prefix=argus-" + strings.ToLower(rand.Text()[:8])
-	}
 	for i := 0; i < len(own); i += 2 {
 		file[own[i]] = own[i+1]
 	}
@@ -503,13 +500,6 @@ func start(t *testing.T, own ...string) *platform {
 		t.Fatal(err)
 	}
 	t.Cleanup(a.core.Close)
-	if cfg.SearchOutside() {
-		ix, err := storage.OpenIndex(ctx, cfg.SearchURL)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = ix.Drop(ctx) })
-	}
 	ts := httptest.NewServer(a.core.Handler())
 	t.Cleanup(ts.Close)
 	return &platform{t: t, a: a, cfg: cfg, url: ts.URL, bucket: a.bucket.(*storage.Memory),
@@ -677,7 +667,7 @@ func TestUploadReachesSearch(t *testing.T) {
 		t.Errorf("the file %q is still in the bucket after it was read: %v", key, err)
 	}
 	err := run(context.Background(), []string{"relay", "--once"}, io.Discard)
-	if (err != nil) != (p.cfg.SearchURL == "") {
+	if (err != nil) != (p.cfg.SearchIn(p.cfg.DatabaseURL) == "") {
 		t.Fatalf("relay %v", err)
 	}
 	p.found("authorization", "Bearer "+p.token("ada"), "x-argus-tenant", "acme")

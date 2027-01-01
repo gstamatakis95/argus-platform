@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 250" width="960" height="250" role="img">
-<title>A write goes to Postgres, and the relay brings it to OpenSearch</title>
+<title>A write goes to the tables, and the relay brings it to the search index beside them</title>
 <style>
 :root{--sheet:#f7f9f8;--area:#e7ecea;--ink:#13262c;--ink2:#4c5f64;--plain:#fff;--edge:#c6d0cc;--source:#f4e7c8;--agent:#dfe3f8;--store:#d3ebdd;--people:#f6dbe1;--mark:#f8dc7c;--source-s:#a16400;--agent-s:#2a3fcb;--store-s:#17734d;--people-s:#b02a4c}
 @media (prefers-color-scheme:dark){:root{--sheet:#142329;--area:#0e191c;--ink:#e3ebe8;--ink2:#a3b4b3;--plain:#22363d;--edge:#3a525a;--source:#44370f;--agent:#28367a;--store:#17452f;--people:#54213a;--mark:#806a14;--source-s:#e2ad4a;--agent-s:#93a5ff;--store-s:#62c99d;--people-s:#f08aa2}}
@@ -25,11 +25,11 @@ text{font-family:"Argus Sans",system-ui,sans-serif;fill:var(--ink)}
 <text class="strong" x="44" y="75.5">A write</text>
 <text class="body" x="44" y="97.5">from an agent or a person</text>
 <rect class="box store" x="320" y="40" width="240" height="84" rx="8"/>
-<text class="strong" x="334" y="65.5">Postgres</text>
+<text class="strong" x="334" y="65.5">Tables</text>
 <text class="body" x="334" y="87.5">the row and its version, in one</text>
 <text class="body" x="334" y="107.5">transaction</text>
 <rect class="box store" x="700" y="40" width="230" height="84" rx="8"/>
-<text class="strong" x="714" y="75.5">OpenSearch</text>
+<text class="strong" x="714" y="75.5">Search index</text>
 <text class="body" x="714" y="97.5">a copy, made for searching</text>
 <path class="flow" d="M230 82L313 82"/>
 <path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(320 82) rotate(0)"/>
@@ -45,5 +45,5 @@ text{font-family:"Argus Sans",system-ui,sans-serif;fill:var(--ink)}
 <path class="flow" d="M815 124L815 163"/>
 <path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(815 170) rotate(90)"/>
 <text class="small" x="30" y="186">If the index is lost, the relay builds it</text>
-<text class="small" x="30" y="206">again from Postgres.</text>
+<text class="small" x="30" y="206">again from the tables.</text>
 </svg>

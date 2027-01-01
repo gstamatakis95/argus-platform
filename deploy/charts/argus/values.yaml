@@ -34,7 +34,7 @@ secrets:
   name: argus-secrets
 
 # argus.yaml, the settings of every pod of the app image (docs/pages/configuration.html lists them). The chart adds env, the
-# uploads bucket and, on the local stack, the address of OpenSearch and no telemetry without an Agent. Nothing secret.
+# uploads bucket and, on the local stack, no telemetry without an Agent. Nothing secret.
 config:
   # Half of what the worker may use: a small file can unpack to gigabytes of text.
   read_memory_mb: 512
@@ -45,7 +45,7 @@ extraEnv: []
 # jobs table in Postgres (docs/pages/jobs.html). Empty: argus-uploads-local in SeaweedFS (local.enabled).
 uploadsBucket: ""
 
-# Off the local stack: the region the AWS SDK works in (uploads bucket, OpenSearch request signing).
+# Off the local stack: the region the AWS SDK works in (uploads bucket, models, permissions).
 awsRegion: ""
 
 # Off the local stack: the step that makes the app's database role (templates/db-roles.yaml), run as the admin role
@@ -128,12 +128,12 @@ edge:
 datadog:
   enabled: false
 
-# Local-only dependencies, for kind. Off on AWS (RDS and OpenSearch Service, URLs in the Secret).
+# Local-only dependencies, for kind. Off on AWS (RDS, its URL in the Secret).
 local:
   enabled: false
   storageClassName: ""   # empty: the cluster default (kind: standard, local-path)
   postgres:
-    image: mirror.gcr.io/library/postgres:17.12
+    image: mirror.gcr.io/pgvector/pgvector:1.0.0-pg17-trixie   # Postgres with pgvector, which search needs
     database: argus
     # The admin role (the image's bootstrap superuser): only the migrate Job's db-roles step uses it.
     user: argus
@@ -143,13 +143,6 @@ local:
     resources:
       requests: { cpu: 100m, memory: 256Mi }
       limits: { memory: 1Gi }
-  opensearch:
-    image: mirror.gcr.io/opensearchproject/opensearch:3.10.1
-    heap: 512m
-    storage: 4Gi
-    resources:
-      requests: { cpu: 250m, memory: 1Gi }
-      limits: { memory: 2Gi }
   seaweedfs:
     image: mirror.gcr.io/chrislusf/seaweedfs:4.59
     # Buckets created after install .

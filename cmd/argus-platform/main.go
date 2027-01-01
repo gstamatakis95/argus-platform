@@ -1,16 +1,15 @@
 // Command argus-platform is Argus as the platform runs it: core (github.com/gstamatakis95/argus-knowledge-base/server)
-// with OpenSearch for the search documents, S3 for files, the access gate in front and Datadog behind. Every process is
-// this binary with a subcommand:
+// with S3 for files, the access gate in front and Datadog behind. Every process is this binary with a subcommand:
 //
 //	argus-platform serve [--addr :8000]   the API, the workbench, gRPC and MCP at /mcp
-//	argus-platform relay [--once]         keeps OpenSearch behind Postgres
+//	argus-platform relay [--once]         keeps the search index behind the data
 //	argus-platform worker [--once]        runs the jobs of the queue
 //	argus-platform migrate [--check] [--reindex]   upgrades the tables and search indexes, or says what it would do
 //	argus-platform mcp                    MCP on standard input and output, for a local agent
 //	argus-platform jobs stats             the jobs and the age of the oldest, per state
 //	argus-platform jobs requeue [--id N,N] [--kind K]   sends dead jobs back with fresh attempts
 //	argus-platform demo [--domain D]      seeds sample data into an empty database and serves it (local runs only)
-//	argus-platform wait [--migrated]      waits for Postgres and OpenSearch, and for the tables
+//	argus-platform wait [--migrated]      waits for Postgres, and for the tables
 //	argus-platform check                  tries what this process depends on and says what it found
 //	argus-platform version
 //
@@ -244,8 +243,8 @@ func demo(ctx context.Context, p *process, out io.Writer) error {
 	return a.serve(ctx, cfg)
 }
 
-// wait returns once Postgres and OpenSearch answer and, with --migrated, the database has the tables of this version.
-// It gives up at once when the database belongs to a later version.
+// wait returns once Postgres answers, also the one of the search index when that is another, and, with --migrated, the
+// database has the tables of this version. It gives up at once when the database belongs to a later version.
 func wait(ctx context.Context, p *process, _ io.Writer) error {
 	migrated, limit := false, 10*time.Minute
 	cfg, err := p.begin("wait", func(fs *flag.FlagSet) {
@@ -261,16 +260,12 @@ func wait(ctx context.Context, p *process, _ io.Writer) error {
 	if migrated {
 		ready = storage.Migrated
 	}
-	if err := until(ctx, "Postgres", func(ctx context.Context) error {
-		return ready(ctx, cfg.DatabaseURL)
-	}); err != nil || !cfg.SearchOutside() {
+	err = until(ctx, "Postgres", func(ctx context.Context) error { return ready(ctx, cfg.DatabaseURL) })
+	index := cfg.SearchIn(cfg.DatabaseURL)
+	if err != nil || index == "" || index == cfg.DatabaseURL {
 		return err
 	}
-	ix, err := storage.OpenIndex(ctx, cfg.SearchURL)
-	if err != nil {
-		return err
-	}
-	return until(ctx, "OpenSearch", ix.Ready)
+	return until(ctx, "the Postgres of search", func(ctx context.Context) error { return storage.Up(ctx, index) })
 }
 
 // until tries fn every two seconds until it works, ctx ends, or a later version owns the database.
@@ -358,8 +353,7 @@ type app struct {
 	stub   *gate.Stub
 }
 
-// open opens core. Without search_url search runs in the process, and without uploads_bucket dropped files stay on
-// the disk of the process that took them.
+// open opens core. Without uploads_bucket dropped files stay on the disk of the process that took them.
 func open(ctx context.Context, cfg config.Config) (*app, error) {
 	a := &app{}
 	o := server.Options{DatabaseURL: cfg.DatabaseURL, Config: cfg.Config, Version: version, AccessLog: true,
@@ -367,13 +361,6 @@ func open(ctx context.Context, cfg config.Config) (*app, error) {
 		Guides: []server.Guides{
 			{Repository: "argus-knowledge-base", Files: coredocs.Files},
 			{Folder: "platform", Repository: "argus-platform", Files: docs.Files}}}
-	if cfg.SearchOutside() {
-		ix, err := storage.OpenIndex(ctx, cfg.SearchURL)
-		if err != nil {
-			return nil, err
-		}
-		o.Index = ix
-	}
 	if cfg.Bucket != "" {
 		b, err := storage.OpenFiles(ctx, cfg.Bucket, cfg.BucketURL)
 		if err != nil {
@@ -482,7 +469,7 @@ func beside(ctx context.Context, wait time.Duration, serve, work func(ctx contex
 // serve serves an open app until ctx ends or its worker fails, and copies the changes of rights to where they are
 // followed. It returns when all of it has stopped.
 func (a *app) serve(ctx context.Context, cfg config.Config) error {
-	slog.Info("serving", "addr", cfg.Addr, "version", version, "search", cfg.SearchOutside(),
+	slog.Info("serving", "addr", cfg.Addr, "version", version, "search", cfg.SearchIn(cfg.DatabaseURL) != "",
 		"bucket", cfg.Bucket != "", "sign_in", cfg.SignsIn(), "policy_store", cfg.PolicyStore != "")
 	if !cfg.SignsIn() {
 		slog.Warn("nobody signs in here: whoever gets through to this address is the owner and may do everything",
@@ -536,8 +523,8 @@ func relay(ctx context.Context, p *process, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if !cfg.SearchOutside() {
-		return errors.New("the relay needs search_url (opensearch+http://...)")
+	if cfg.SearchIn(cfg.DatabaseURL) == "" {
+		return errors.New("the relay needs a search index outside of this process (search_url: database://)")
 	}
 	a, err := open(ctx, cfg)
 	if err != nil {
@@ -576,9 +563,9 @@ func worker(ctx context.Context, p *process, out io.Writer) error {
 	return w.Run(ctx)
 }
 
-// migrate creates and upgrades the tables and the search indexes, and says what it found, so the log of a deploy tells
-// whether there is a way back. With --check it only says that. The search documents of a scope are built by whoever
-// first looks at it, --reindex builds all of them again now.
+// migrate creates and upgrades the tables and, by opening core, the search index, and says what it found, so the log of
+// a deploy tells whether there is a way back. With --check it only says that. The search documents of a scope are built
+// by whoever first looks at it, --reindex builds all of them again now.
 func migrate(ctx context.Context, p *process, out io.Writer) error {
 	reindex, check := false, false
 	cfg, err := p.begin("migrate", func(fs *flag.FlagSet) {
@@ -596,34 +583,26 @@ func migrate(ctx context.Context, p *process, out io.Writer) error {
 	if err := server.Migrate(ctx, cfg.DatabaseURL, version); err != nil {
 		return err
 	}
-	res := map[string]any{"database": found}
-	if cfg.SearchOutside() {
-		ix, err := storage.OpenIndex(ctx, cfg.SearchURL)
-		if err != nil {
-			return err
-		}
-		if err := ix.Setup(ctx); err != nil {
-			return err
-		}
-		res["search"] = ix.Name()
+	a, err := open(ctx, cfg)
+	if err != nil {
+		return err
 	}
+	defer a.core.Close()
+	st, err := a.core.Status(ctx)
+	if err != nil {
+		return err
+	}
+	res := map[string]any{"database": found, "search": st["engine"]}
 	if reindex {
-		n, err := rebuild(ctx, cfg)
-		if err != nil {
+		if res["documents"], err = a.rebuild(ctx); err != nil {
 			return err
 		}
-		res["documents"] = n
 	}
 	return answer(out, res)
 }
 
 // rebuild builds the search documents of every scope again and counts them per scope and kind.
-func rebuild(ctx context.Context, cfg config.Config) (map[string]map[string]int, error) {
-	a, err := open(ctx, cfg)
-	if err != nil {
-		return nil, err
-	}
-	defer a.core.Close()
+func (a *app) rebuild(ctx context.Context) (map[string]map[string]int, error) {
 	scopes, err := a.core.Scopes(ctx)
 	if err != nil {
 		return nil, err

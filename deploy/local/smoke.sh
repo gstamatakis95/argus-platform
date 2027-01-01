@@ -9,9 +9,9 @@
 #  5. signing in                the first owner signs in through the edge with the stand-in for Cognito, and an agent's
 #                               token that is none is refused (docs/pages/access.html)
 #  6. IngestService/PutDocument  a small document through the edge with the local EDGE_API_TOKEN
-#  7. OpenSearch has it         queried directly in the OpenSearch pod, without the API (so the relay put it there:
-#                               Postgres -> outbox -> relay -> OpenSearch), then the relay's log shows the apply
-#  8. SearchService/Search      through the edge: the API finds it, engine opensearch
+#  7. the index has it          read in the Postgres pod, without the API (so the relay put it there: tables -> outbox ->
+#                               relay -> search index), then the relay's log shows the apply
+#  8. SearchService/Search      through the edge: the API finds it, engine postgres
 #  9. argus-platform check      in the app pod: an object goes into and out of the uploads bucket (SeaweedFS), the jobs
 #                               table answers (docs/pages/jobs.html), and the Postgres role is bound by row-level security
 # 10. a file                    dropped on the workbench through the edge. The worker takes its job and reads it
@@ -137,13 +137,12 @@ code="$(http -o /dev/null -w '%{http_code}' "$EDGE_URL/argus.$put" -H 'content-t
 [ "$code" = 401 ] || fail "PutDocument without the token answered $code, not 401"
 pass "PutDocument without the token is refused (401)"
 
-# 7. the relay carried it into OpenSearch (asked directly, so no search-time refresh by the API is involved)
+# 7. the relay carried it into the search index (read directly, so no search-time refresh by the API is involved)
 found=""
 for _ in $(seq 1 30)
 do
-  n="$(kc exec statefulset/"$RELEASE"-opensearch -- curl -s "http://127.0.0.1:9200/argus-*/_search?q=$word&size=0" \
-       | python3 -c 'import json, sys
-print(json.load(sys.stdin)["hits"]["total"]["value"])' 2>/dev/null || true)"
+  n="$(kc exec statefulset/"$RELEASE"-postgres -- psql -U argus -d argus -qtA \
+       -c "SELECT count(*) FROM search_index_f2.chunks WHERE words LIKE '%$word%'" 2>/dev/null || true)"
   if [ "${n:-0}" -gt 0 ]
   then
     found="$n"
@@ -151,8 +150,8 @@ print(json.load(sys.stdin)["hits"]["total"]["value"])' 2>/dev/null || true)"
   fi
   sleep 1
 done
-[ -n "$found" ] || fail "OpenSearch has no document with '$word' after 30 s (relay not following the outbox?)"
-pass "OpenSearch holds $found search documents with '$word' (written by the relay)"
+[ -n "$found" ] || fail "the search index has nothing with '$word' after 30 s (relay not following the outbox?)"
+pass "the search index holds $found texts with '$word' (written by the relay)"
 relay_line=""
 for _ in $(seq 1 10)
 do
@@ -171,8 +170,8 @@ grep -q "$word" /tmp/argus-smoke-search.json || fail "Search did not find '$word
 engine="$(call /dev/stdout search.v1.SearchService/Status '{}' | sed 's/200$//' \
           | python3 -c 'import json, sys
 print(json.load(sys.stdin).get("engine", ""))' 2>/dev/null || true)"
-[ "$engine" = opensearch ] || fail "search engine is '$engine', not opensearch"
-pass "Search for $word (edge -> app -> OpenSearch) found it, engine: $engine"
+[ "$engine" = postgres ] || fail "search engine is '$engine', not postgres"
+pass "Search for $word (edge -> app -> Postgres) found it, engine: $engine"
 
 # 9. what the app depends on, tried from its own pod
 checked="$(kc exec deployment/"$RELEASE"-app -c app -- argus-platform check 2>/dev/null)" || fail "argus-platform check failed: \

@@ -40,9 +40,9 @@ text{font-family:"Argus Sans",system-ui,sans-serif;fill:var(--ink)}
 <text class="strong" x="600" y="210">RDS for PostgreSQL</text>
 <text class="strong" x="30" y="266">Search</text>
 <rect class="box agent" x="216" y="237" width="340" height="46" rx="8"/>
-<text class="strong" x="230" y="265">OpenSearch in a container</text>
+<text class="strong" x="230" y="265">pgvector, in the same Postgres</text>
 <rect class="box plain" x="586" y="237" width="344" height="46" rx="8"/>
-<text class="strong" x="600" y="265">OpenSearch Service</text>
+<text class="strong" x="600" y="265">pgvector, in the same Postgres</text>
 <text class="strong" x="30" y="321">Files</text>
 <rect class="box agent" x="216" y="292" width="340" height="46" rx="8"/>
 <text class="strong" x="230" y="320">SeaweedFS, which speaks S3</text>

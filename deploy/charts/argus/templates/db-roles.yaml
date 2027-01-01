@@ -4,7 +4,7 @@ superuser: there the step leaves out the attributes only a superuser may name (a
 {{- if or .Values.local.enabled .Values.database.roles.enabled }}
 {{- $dd := and (not .Values.local.enabled) .Values.database.roles.datadogUser }}
 # Idempotent: creates the app's role, resets its password and attributes, and hands it the objects an older stack
-# created as the admin (so an existing volume is fixed in place). psql variables: app, pw, and dd, ddpw for the
+# created as the admin (so an existing volume is fixed in place). It also makes the extensions of search. psql variables: app, pw, and dd, ddpw for the
 # read-only role of the Datadog Agent (Database Monitoring), made only when database.roles.datadogUser is set.
 apiVersion: v1
 kind: ConfigMap
@@ -35,6 +35,10 @@ data:
       FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
      WHERE n.nspname IN ('public', 'argus_ops', 'argus_access') AND p.proowner <> (SELECT oid FROM pg_roles WHERE rolname = :'app')
        AND NOT EXISTS (SELECT FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e') \gexec
+    -- Search needs these two. The app's role may not make the first, and only who made an extension may update it.
+    CREATE EXTENSION IF NOT EXISTS vector;
+    CREATE EXTENSION IF NOT EXISTS fuzzystrmatch;
+    ALTER EXTENSION vector UPDATE;
     SELECT rolname, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = :'app';
     {{- if $dd }}
     SELECT format('CREATE ROLE %I LOGIN', :'dd')

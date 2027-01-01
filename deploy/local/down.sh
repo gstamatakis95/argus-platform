@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deletes the local kind cluster (and with it every volume: Postgres, OpenSearch, SeaweedFS data, the local secret).
+# Deletes the local kind cluster (and with it every volume: Postgres, SeaweedFS data, the local secret).
 # The built images stay in Docker, `docker image rm argus/app argus/edge` removes them.
 # shellcheck source=deploy/local/lib.sh source-path=SCRIPTDIR
 . "$(dirname "$0")/lib.sh"

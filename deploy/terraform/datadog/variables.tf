@@ -54,7 +54,7 @@ variable "datadog_role_name" {
 
 variable "aws_metric_namespaces" {
   # These four only. They have no app-side or Agent equivalent (Cognito sign-ins, the managed
-  # MCP gateway, the RDS host, S3 bucket size). OpenSearch, Fargate and Bedrock come from the Agent and LLM Obs.
+  # MCP gateway, the RDS host, S3 bucket size). Fargate and Bedrock come from the Agent and LLM Obs.
   description = "CloudWatch namespaces the AWS integration polls (names as GET /api/v2/integration/aws/available_namespaces)."
   type        = list(string)
   default     = ["AWS/Cognito", "AWS/Bedrock-AgentCore", "AWS/RDS", "AWS/S3"]
@@ -87,12 +87,6 @@ variable "cloudflare_integration_resources" {
 
 variable "rds_identifier" {
   description = "RDS instance identifier (null: argus-<env>, as the aws stack names it)."
-  type        = string
-  default     = null
-}
-
-variable "opensearch_domain" {
-  description = "OpenSearch domain name (null: argus-<env>, as the aws stack names it)."
   type        = string
   default     = null
 }
@@ -324,18 +318,6 @@ variable "rds_connections_critical" {
   description = "Share of Postgres connections in use that alerts (0.8 = 80 %)."
   type        = number
   default     = 0.8
-}
-
-variable "opensearch_heap_critical" {
-  description = "OpenSearch Java memory in use that alerts, in percent."
-  type        = number
-  default     = 85
-}
-
-variable "opensearch_free_disk_critical_bytes" {
-  description = "OpenSearch free disk that alerts, in bytes."
-  type        = number
-  default     = 2147483648
 }
 
 variable "container_restarts_critical" {

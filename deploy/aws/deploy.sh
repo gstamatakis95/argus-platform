@@ -79,7 +79,7 @@ cmd_outputs() {
     [[ -n "$value" ]] || die "the datadog stack has a model gateway and no token for it: apply it again"
     log "model calls go through Datadog AI Gateway"
   fi
-  for key in registry_host node_instance_id rds_host rds_master_secret opensearch_host uploads_bucket
+  for key in registry_host node_instance_id rds_host rds_master_secret uploads_bucket
   do
     value="$(aws_out "$key")"
     [[ "$key" != registry_host ]] || mask "${value%%.*}"
@@ -187,13 +187,12 @@ chart_values() {
       awsRegion: $d.region, uploadsBucket: $d.uploads_bucket,
       images: { app: { repository: $d.repositories.app, tag: $tag } },
       database: { roles: { host: $d.rds_host, port: $d.rds_port, database: $d.rds_database, adminUser: $d.rds_admin_user } },
-      config: ({ search_url: "opensearch+https://\($d.opensearch_host):443?aws=\($d.region)",
-        sign_in: { public_url: $url } } + $aws[0].config.value + ($dd[0].model_gateway.value // {}))
+      config: ({ sign_in: { public_url: $url } } + $aws[0].config.value + ($dd[0].model_gateway.value // {}))
     }'
 }
 
-# The two checks of the Datadog Agent that need an address: Postgres with Database Monitoring, table by table, which its
-# advice on indexes and vacuuming needs, and OpenSearch index by index, which takes signed requests from the node's role.
+# The check of the Datadog Agent that needs an address: Postgres with Database Monitoring, table by table, which its
+# advice on indexes and vacuuming needs.
 datadog_checks() {
   jq -n --slurpfile aws "$OUT/aws.json" '
     $aws[0].deploy.value as $d | { datadog: { confd: {
@@ -202,11 +201,7 @@ datadog_checks() {
         host: $d.rds_host, port: $d.rds_port, dbname: $d.rds_database, username: "datadog", ssl: "require",
         password: "ENC[k8s_secret@argus/datadog-database/password]",
         aws: { instance_endpoint: $d.rds_host, region: $d.region },
-        tags: ["dbinstanceidentifier:\($d.rds_identifier)"] }] } | tojson),
-      "elastic.yaml": ({ init_config: {}, instances: [{
-        url: "https://\($d.opensearch_host)", cluster_stats: true, index_stats: true,
-        auth_type: "aws", aws_region: $d.region, aws_service: "es", aws_host: $d.opensearch_host,
-        tags: ["opensearch_domain:\($d.opensearch_domain)"] }] } | tojson)
+        tags: ["dbinstanceidentifier:\($d.rds_identifier)"] }] } | tojson)
     } } }'
 }
 
@@ -224,7 +219,7 @@ node_script() {
       REGION: $d.region, SECRET_PREFIX: $d.secret_prefix, REGISTRY_HOST: $d.registry_host,
       CHART_REPOSITORY: $d.repositories.argus, CHART_VERSION: $chart, RDS_HOST: $d.rds_host,
       RDS_PORT: ($d.rds_port | tostring), RDS_DATABASE: $d.rds_database, RDS_MASTER_SECRET: $d.rds_master_secret,
-      OPENSEARCH_HOST: $d.opensearch_host, HELM_VERSION: $helm, HELM_SHA256: $helm_sha,
+      HELM_VERSION: $helm, HELM_SHA256: $helm_sha,
       DATADOG_CHART_VERSION: $dd, VALUES_B64: $values, DATADOG_VALUES_B64: $dd_values, DATADOG_CHECKS_B64: $checks,
       MODEL_GATEWAY: $gateway
     } | to_entries[] | "export \(.key)=\(.value | @sh)"' "$OUT/aws.json"

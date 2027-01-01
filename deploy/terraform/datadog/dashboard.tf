@@ -3,8 +3,8 @@
 
 locals {
   dash_rds = "dbinstanceidentifier:${local.rds_identifier}"
-  # The cluster-checks Agent's elastic check tags OpenSearch with opensearch_domain (AWS/ES is not polled).
-  dash_os = "opensearch_domain:${local.opensearch_domain}"
+  # The tables of the search index, which are in the same database. The name ends with the number of their form.
+  dash_search = "${local.dash_rds},schema:search_index_*"
 
   # What to open next.
   dashboard_questions = {
@@ -120,7 +120,7 @@ locals {
       ]
     },
     {
-      title = "What is kept: Postgres and OpenSearch", color = "kept"
+      title = "What is kept, in Postgres", color = "kept"
       rows = [[
         {
           title = "Postgres CPU (%)", w = 3, crit = var.rds_cpu_critical
@@ -128,12 +128,12 @@ locals {
         },
         { title = "Postgres free disk (bytes)", q = "min:aws.rds.free_storage_space{${local.dash_rds}}", w = 3 },
         {
-          title = "OpenSearch health (0 red, 1 yellow, 2 green)", w = 3
-          q     = "min:elasticsearch.cluster_status{${local.dash_os}}"
+          title = "Search index (bytes)", w = 3
+          q     = "sum:postgresql.total_size{${local.dash_search}}"
         },
         {
-          title = "OpenSearch free disk (bytes)", w = 3
-          q     = "min:elasticsearch.fs.total.available_in_bytes{${local.dash_os}}"
+          title = "Connections used (share)", w = 3, crit = var.rds_connections_critical
+          q     = "max:postgresql.percent_usage_connections{${local.dash_rds}}"
         },
       ]]
     },

@@ -1,7 +1,7 @@
 # Network (docs/pages/hosting.html). The node sits in a public subnet with a public IPv4 for outbound traffic only:
 # its security group has no inbound rule at all. Users reach it through the Cloudflare Tunnel (outbound from
-# cloudflared), administrators through SSM Session Manager. No NAT gateway. RDS and OpenSearch sit in private subnets
-# whose route table has no route to the internet, and accept connections only from the node's security group.
+# cloudflared), administrators through SSM Session Manager. No NAT gateway. RDS sits in private subnets
+# whose route table has no route to the internet, and accepts connections only from the node's security group.
 
 resource "aws_vpc" "main" {
   cidr_block           = var.vpc_cidr
@@ -118,23 +118,6 @@ resource "aws_vpc_security_group_ingress_rule" "rds_from_node" {
   referenced_security_group_id = aws_security_group.node.id
 }
 
-resource "aws_security_group" "opensearch" {
-  name        = "${local.name}-opensearch"
-  description = "OpenSearch: HTTPS from the k3s node only."
-  vpc_id      = aws_vpc.main.id
-
-  tags = { Name = "${local.name}-opensearch" }
-}
-
-resource "aws_vpc_security_group_ingress_rule" "opensearch_from_node" {
-  security_group_id            = aws_security_group.opensearch.id
-  description                  = "HTTPS from the k3s node."
-  ip_protocol                  = "tcp"
-  from_port                    = 443
-  to_port                      = 443
-  referenced_security_group_id = aws_security_group.node.id
-}
-
 resource "aws_security_group" "endpoints" {
   count = var.enable_interface_endpoints ? 1 : 0
 
@@ -158,7 +141,7 @@ resource "aws_vpc_security_group_ingress_rule" "endpoints_from_node" {
 
 # --- VPC endpoints ---------------------------------------------------------------------------------------------------
 
-# S3 gateway endpoint: free, snapshot and state traffic stays on the AWS network.
+# S3 gateway endpoint: free, upload and state traffic stays on the AWS network.
 resource "aws_vpc_endpoint" "s3" {
   vpc_id            = aws_vpc.main.id
   service_name      = "com.amazonaws.${var.aws_region}.s3"

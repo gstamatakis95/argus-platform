@@ -4,9 +4,8 @@
 #
 # Instance role: SSM, the named Secrets Manager entries (plus the RDS-managed master secret), pulls from our image
 # registry, Bedrock InvokeModel on
-# var.bedrock_model_ids only, OpenSearch HTTP on this domain (the role is the domain's master user), decisions and
-# per-grant policies on the access policy store (verified_permissions.tf), and PassRole on the snapshot role (to
-# register the snapshot repository).
+# var.bedrock_model_ids only, and decisions and per-grant policies on the access policy store
+# (verified_permissions.tf).
 
 data "aws_ssm_parameter" "al2023_arm64" {
   name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64"
@@ -24,7 +23,7 @@ data "aws_iam_policy_document" "node_trust" {
 
 resource "aws_iam_role" "node" {
   name                 = "${local.name}-node"
-  description          = "The k3s node: SSM, named secrets, Bedrock on configured models, OpenSearch, access."
+  description          = "The k3s node: SSM, named secrets, Bedrock on configured models, access."
   assume_role_policy   = data.aws_iam_policy_document.node_trust.json
   permissions_boundary = local.boundary_arn
 }
@@ -82,12 +81,6 @@ data "aws_iam_policy_document" "node" {
   }
 
   statement {
-    sid       = "OpenSearchHttp"
-    actions   = ["es:ESHttpGet", "es:ESHttpHead", "es:ESHttpPost", "es:ESHttpPut", "es:ESHttpDelete", "es:ESHttpPatch"]
-    resources = ["${aws_opensearch_domain.main.arn}/*"]
-  }
-
-  statement {
     sid       = "Uploads"
     actions   = ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"]
     resources = ["${aws_s3_bucket.uploads.arn}/tenants/*"]
@@ -114,17 +107,6 @@ data "aws_iam_policy_document" "node" {
       "verifiedpermissions:ListPolicies",
     ]
     resources = [aws_verifiedpermissions_policy_store.access.arn]
-  }
-
-  statement {
-    sid       = "RegisterSnapshotRepository"
-    actions   = ["iam:PassRole"]
-    resources = [aws_iam_role.snapshot.arn]
-    condition {
-      test     = "StringEquals"
-      variable = "iam:PassedToService"
-      values   = ["es.amazonaws.com"]
-    }
   }
 }
 

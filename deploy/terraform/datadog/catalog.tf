@@ -1,5 +1,5 @@
 # Datadog Software Catalog: the system `argus`, one service per deployed program (web, edge, api, worker, relay, migrate)
-# and one datastore per store they keep data in (Postgres, OpenSearch, the uploads bucket), in the catalog's v3 schema
+# and one datastore per store they keep data in (Postgres, the uploads bucket), in the catalog's v3 schema
 # (github.com/DataDog/schema, service-catalog/v3), with resource datadog_software_catalog (attribute `entity`, a YAML or
 # JSON document).
 #
@@ -57,7 +57,7 @@ locals {
 
   # The stores, by the short name `depends_on` uses.
   catalog_stores = {
-    for k, name in { postgres = "postgres", search = "opensearch", uploads = "uploads" } :
+    for k, name in { postgres = "postgres", uploads = "uploads" } :
     k => "${var.service_prefix}-${name}"
   }
   catalog_store_refs = { for k, name in local.catalog_stores : k => "datastore:${name}" }
@@ -65,22 +65,12 @@ locals {
   catalog_datastores = {
     (local.catalog_stores.postgres) = {
       display     = "Argus Postgres"
-      description = "RDS for PostgreSQL. Holds everything argus knows, people and rights, and the jobs table, which is the queue."
+      description = "RDS for PostgreSQL. Holds everything argus knows, people and rights, the jobs table, which is the queue, and the search index."
       tier        = "1"
       type        = "postgres"
       link = {
         name = "Database Monitoring"
         url  = "${local.catalog_app_url}/databases"
-      }
-    }
-    (local.catalog_stores.search) = {
-      display     = "Argus OpenSearch"
-      description = "The search documents, a copy the relay makes from Postgres. It can be built again at any time."
-      tier        = "2"
-      type        = "opensearch"
-      link = {
-        name = "Metrics"
-        url  = "${local.catalog_app_url}/metric/summary?filter=elasticsearch"
       }
     }
     (local.catalog_stores.uploads) = {
@@ -149,11 +139,11 @@ locals {
     }
     (local.services.relay) = {
       display     = "Argus relay"
-      description = "Follows the Postgres version log (transactional outbox) and indexes it into OpenSearch."
+      description = "Follows the Postgres version log (transactional outbox) and keeps the search index up to date."
       tier        = "2"
       type        = "custom"
       languages   = ["go"]
-      depends_on  = [local.catalog_store_refs.postgres, local.catalog_store_refs.search]
+      depends_on  = [local.catalog_store_refs.postgres]
       core_paths  = local.catalog_core_shared
       paths       = local.catalog_app_shared
       docs        = "docs/pages/hosting.html"
@@ -164,7 +154,7 @@ locals {
       tier        = "3"
       type        = "custom"
       languages   = ["go"]
-      depends_on  = [local.catalog_store_refs.postgres, local.catalog_store_refs.search]
+      depends_on  = [local.catalog_store_refs.postgres]
       core_paths  = local.catalog_core_shared
       paths       = local.catalog_app_shared
       docs        = "docs/pages/hosting.html"

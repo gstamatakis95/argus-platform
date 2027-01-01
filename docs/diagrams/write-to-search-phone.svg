@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 336 375" width="336" height="375" role="img">
-<title>A write goes to Postgres, and the relay brings it to OpenSearch</title>
+<title>A write goes to the tables, and the relay brings it to the search index beside them</title>
 <style>
 :root{--sheet:#f7f9f8;--area:#e7ecea;--ink:#13262c;--ink2:#4c5f64;--plain:#fff;--edge:#c6d0cc;--source:#f4e7c8;--agent:#dfe3f8;--store:#d3ebdd;--people:#f6dbe1;--mark:#f8dc7c;--source-s:#a16400;--agent-s:#2a3fcb;--store-s:#17734d;--people-s:#b02a4c}
 @media (prefers-color-scheme:dark){:root{--sheet:#142329;--area:#0e191c;--ink:#e3ebe8;--ink2:#a3b4b3;--plain:#22363d;--edge:#3a525a;--source:#44370f;--agent:#28367a;--store:#17452f;--people:#54213a;--mark:#806a14;--source-s:#e2ad4a;--agent-s:#93a5ff;--store-s:#62c99d;--people-s:#f08aa2}}
@@ -25,18 +25,18 @@ text{font-family:"Argus Sans",system-ui,sans-serif;fill:var(--ink)}
 <text class="strong" x="26" y="38">A write</text>
 <text class="body" x="26" y="60">from an agent or a person</text>
 <rect class="box store" x="12" y="105" width="312" height="85" rx="8"/>
-<text class="strong" x="26" y="131">Postgres</text>
+<text class="strong" x="26" y="131">Tables</text>
 <text class="body" x="26" y="153">the row and its version, in one transaction</text>
 <text class="body" x="26" y="173">Exact: read it here</text>
 <path class="flow" d="M52 77L52 98"/>
 <path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(52 105) rotate(90)"/>
 <rect class="box store" x="12" y="226" width="312" height="85" rx="8"/>
-<text class="strong" x="26" y="252">OpenSearch</text>
+<text class="strong" x="26" y="252">Search index</text>
 <text class="body" x="26" y="274">a copy, made for searching</text>
 <text class="body" x="26" y="294">A second behind</text>
 <path class="flow" d="M52 190L52 219"/>
 <path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(52 226) rotate(90)"/>
 <text class="small" x="62" y="213">the relay</text>
-<text class="small" x="14" y="337">If the index is lost, the relay builds it again from</text>
-<text class="small" x="14" y="357">Postgres.</text>
+<text class="small" x="14" y="337">If the index is lost, the relay builds it again from the</text>
+<text class="small" x="14" y="357">tables.</text>
 </svg>

@@ -16,7 +16,7 @@ output "node_private_ip" {
 }
 
 output "node_role_arn" {
-  description = "Instance role of the k3s node (also the OpenSearch master user)."
+  description = "Instance role of the k3s node."
   value       = aws_iam_role.node.arn
 }
 
@@ -38,26 +38,6 @@ output "rds_identifier" {
 output "rds_master_secret_arn" {
   description = "ARN of the RDS-managed secret that holds the master password."
   value       = try(aws_db_instance.main.master_user_secret[0].secret_arn, null)
-}
-
-output "opensearch_endpoint" {
-  description = "OpenSearch domain endpoint (private, HTTPS)."
-  value       = aws_opensearch_domain.main.endpoint
-}
-
-output "opensearch_domain_name" {
-  description = "OpenSearch domain name (Datadog's domainname tag)."
-  value       = aws_opensearch_domain.main.domain_name
-}
-
-output "snapshot_bucket" {
-  description = "S3 bucket for OpenSearch manual snapshots."
-  value       = aws_s3_bucket.snapshots.bucket
-}
-
-output "snapshot_role_arn" {
-  description = "Role OpenSearch assumes to write snapshots (passed when registering the repository)."
-  value       = aws_iam_role.snapshot.arn
 }
 
 output "secret_arns" {
@@ -90,8 +70,6 @@ output "deploy" {
     rds_database      = aws_db_instance.main.db_name
     rds_admin_user    = aws_db_instance.main.username
     rds_master_secret = try(aws_db_instance.main.master_user_secret[0].secret_arn, null)
-    opensearch_host   = aws_opensearch_domain.main.endpoint
-    opensearch_domain = aws_opensearch_domain.main.domain_name
     uploads_bucket    = aws_s3_bucket.uploads.bucket
     secret_prefix     = "argus/${var.env}/"
   }

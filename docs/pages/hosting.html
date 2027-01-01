@@ -81,7 +81,7 @@ deploy/aws/from-machine.sh deploy
 <picture><source media="(max-width: 1199px)" srcset="../diagrams/network-phone.svg">
 <img src="../diagrams/network.svg" alt="Everyone reaches Cloudflare, Cloudflare reaches our machine through a tunnel, and only our machine reaches the data"></picture>
 <ul>
-<li>The database and the search service have no public address. Only our machine can reach them.</li>
+<li>The database has no public address. Only our machine can reach it. The search index is in it, so search needs no service of its own.</li>
 <li>Our machine accepts no connections from outside. It opens a tunnel to Cloudflare, and requests arrive through that.</li>
 <li>The edge signs each request it passes on, and the program refuses any other.</li>
 </ul>
@@ -105,14 +105,13 @@ deploy/aws/from-machine.sh deploy
 <table>
 <thead><tr><th>Part</th><th style="text-align:right">A month</th></tr></thead>
 <tbody>
-<tr><td>OpenSearch</td><td style="text-align:right">$64</td></tr>
 <tr><td>Private links to AWS services</td><td style="text-align:right">$35</td></tr>
 <tr><td>The machine that runs the program, with its address</td><td style="text-align:right">$35</td></tr>
 <tr><td>Postgres</td><td style="text-align:right">$30</td></tr>
 <tr><td>Logs, files, images and secrets</td><td style="text-align:right">about $5</td></tr>
 <tr><td>Cloudflare</td><td style="text-align:right">$6</td></tr>
-<tr><td><strong>Total</strong></td><td style="text-align:right"><strong>about $175</strong></td></tr>
+<tr><td><strong>Total</strong></td><td style="text-align:right"><strong>about $111</strong></td></tr>
 </tbody>
 </table>
 <p>These are list prices from 22 December 2026, before tax, without the models and Datadog. Set <code>budget_amount_usd</code> in the <code>bootstrap</code> stack to the amount you want to be warned at. It is $200 unless you change it.</p>
-<p>About $65 of this can be saved. <code>opensearch_instance_type = "t3.small.search"</code> has half the memory and costs half. <code>enable_interface_endpoints = false</code> drops the private links, and our machine then reaches the same services over its own connection.</p>
+<p>About $35 of this can be saved. <code>enable_interface_endpoints = false</code> drops the private links, and our machine then reaches the same services over its own connection.</p>

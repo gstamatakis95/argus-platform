@@ -28,7 +28,7 @@ locals {
     }
     platform = {
       title       = "Argus · Platform"
-      description = "Every managed component: the edge and what it reaches, tools for agents, uploads, jobs, Postgres and OpenSearch."
+      description = "Every managed component: the edge and what it reaches, tools for agents, uploads, jobs, Postgres and search."
       groups      = local.platform_dashboard_groups
     }
     llm = {

@@ -57,30 +57,6 @@ variable "rds_max_allocated_storage_gb" {
   default     = 50
 }
 
-variable "opensearch_engine_version" {
-  description = "OpenSearch engine version (OpenSearch_3.9 is the newest AWS listed on 2026-12-21)."
-  type        = string
-  default     = "OpenSearch_3.9"
-}
-
-variable "opensearch_instance_type" {
-  description = "OpenSearch data node type (t3.small.search saves about $26 a month if the vectors fit, docs/pages/hosting.html)."
-  type        = string
-  default     = "t3.medium.search"
-}
-
-variable "opensearch_volume_gb" {
-  description = "OpenSearch gp3 volume per node, in GB."
-  type        = number
-  default     = 20
-}
-
-variable "create_opensearch_service_linked_role" {
-  description = "Create the OpenSearch service-linked role (false when the account already has it)."
-  type        = bool
-  default     = true
-}
-
 variable "node_instance_type" {
   description = "EC2 type of the k3s node (arm64: the AMI is Amazon Linux 2023 for arm64)."
   type        = string
