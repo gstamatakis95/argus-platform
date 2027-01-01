@@ -3,21 +3,25 @@
 # suite an empty database, runs some side by side and tries a failed one again.
 # The suites and the sample data are those of the argus-knowledge-base commit go.mod pins, read from the Go module cache.
 #
-#   tools/ui-on-services.sh [suite ...]
+#   tools/ui-on-services.sh [--db URL] [--settle MS] [suite ...]
 #
-# Environment: ARGUS_UI_PG (default postgresql://argus_app:argus_app@localhost:5432/argus, a role without BYPASSRLS
-# that may create databases, in which new databases have the extensions vector and fuzzystrmatch), ARGUS_BIN (a built
-# argus-platform instead of building one), and what core's tools/ui-suites.sh reads (NODE_PATH, UI_SHOTS, SETTLE_MS,
-# UI_RETRIES, UI_PORT, UI_JOBS). Needs Go, psql, Node 18+ and Playwright. Exit code: the number of failed suites.
+# --db is a role without BYPASSRLS that may create databases, in which new databases have the extensions vector and
+# fuzzystrmatch (the Postgres of tools/test-services.sh). All options of core's tools/ui-suites.sh work too, such as
+# --jobs and --shots. Needs Go, psql, Node 18+ and Playwright. Exit code: the number of failed suites.
 set -u
 cd "$(dirname "$0")/.." || exit 1
-export UI_PG_URL=${ARGUS_UI_PG:-postgresql://argus_app:argus_app@localhost:5432/argus}
+options=(--db "postgresql://argus_app:argus_app@localhost:55433/argus?sslmode=disable" --settle 2000)
+while [[ ${1:-} == --* ]]
+do
+  options+=("$1" "$2")
+  shift 2
+done
 go mod download github.com/gstamatakis95/argus-knowledge-base || exit 1
 core=$(go list -m -f '{{.Dir}}' github.com/gstamatakis95/argus-knowledge-base) || exit 1
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-platform=${ARGUS_BIN:-$work/argus-platform}
-[ -n "${ARGUS_BIN:-}" ] || go build -o "$platform" ./cmd/argus-platform || exit 1
+platform=$work/argus-platform
+go build -o "$platform" ./cmd/argus-platform || exit 1
 # What core's runner starts as "argus demo -static <folder> ...": the platform with settings for a test. The folder is
 # core's copy of the workbench that counts the controls used, which only core needs.
 printf 'env: test\ntelemetry: none\n' > "$work/argus.yaml"
@@ -35,4 +39,4 @@ then
     [[ $left_out == *" $name "* ]] || suites+=("$name")
   done
 fi
-ARGUS_BIN="$work/argus" bash "$core/tools/ui-suites.sh" "${suites[@]}"
+bash "$core/tools/ui-suites.sh" "${options[@]}" --argus "$work/argus" "${suites[@]}"

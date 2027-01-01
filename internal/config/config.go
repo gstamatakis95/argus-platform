@@ -1,13 +1,12 @@
 // Package config is what an operator decides about the platform's processes, read once at the start. Most of it comes
-// from argus.yaml, which holds core's settings (server.Config) and the platform's own side by side. The environment
-// holds only secrets and the address of the database. docs/pages/configuration.html lists both, which a test checks.
-// Datadog's and the AWS SDK's own variables are read by their packages.
+// from argus.yaml, which holds core's settings (server.Config) and the platform's own side by side. Credentials
+// are files that it names, and the environment holds only the address of the database, which core reads. Datadog's and
+// the AWS SDK's own variables are read by their packages. docs/pages/configuration.html shows all, which a test checks.
 package config
 
 import (
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 
@@ -16,9 +15,6 @@ import (
 	"github.com/gstamatakis95/argus-platform/internal/bedrock"
 	"github.com/gstamatakis95/argus-platform/internal/datadog/rum"
 )
-
-// originSecret is the variable with the secret that the edge sends.
-const originSecret = "ARGUS_ORIGIN_SHARED_SECRET"
 
 // Config is everything an operator can decide about one process.
 type Config struct {
@@ -36,7 +32,9 @@ type Config struct {
 	// Bedrock serves models on AWS: any number of registrations, such as one for each region.
 	Bedrock []bedrock.Config `yaml:"bedrock"`
 
-	// These come from the environment.
+	EdgeSecretFile string `yaml:"edge_secret_file"` // the file with the secret that the edge sends
+
+	// These are read from the environment and the files of the credentials.
 	DatabaseURL string `yaml:"-"`
 	EdgeSecret  string `yaml:"-"`
 	APIToken    string `yaml:"-"`
@@ -54,7 +52,7 @@ const StubIssuer = "stub"
 // uploadMB is the largest upload when nobody decides otherwise.
 const uploadMB = 50
 
-// Load reads a file, argus.yaml when it has no name, puts the path=value pairs of set on top and adds the secrets.
+// Load reads a file, argus.yaml when it has no name, puts the path=value pairs of set on top and reads the credentials.
 func Load(file string, set []string) (Config, error) {
 	c := Config{Env: "local", LogLevel: "info"}
 	c.Addr, c.Telemetry, c.SignIn.Creators = ":8000", "datadog", []string{"*"}
@@ -66,7 +64,12 @@ func Load(file string, set []string) (Config, error) {
 		return c, err
 	}
 	c.DatabaseURL, c.APIToken = s.DatabaseURL, s.APIToken
-	c.EdgeSecret = strings.TrimSpace(os.Getenv(originSecret))
+	if err := server.Moved("ARGUS_ORIGIN_SHARED_SECRET", "edge_secret_file"); err != nil {
+		return c, err
+	}
+	if c.EdgeSecret, err = server.Credential(c.EdgeSecretFile, "edge_secret_file"); err != nil {
+		return c, err
+	}
 	return c, c.check()
 }
 
@@ -112,7 +115,7 @@ func (c Config) MaxUpload() int64 {
 // CheckAuth refuses to serve without protection anywhere but in a local run.
 func (c Config) CheckAuth() error {
 	if !c.Open && c.EdgeSecret == "" && c.APIToken == "" {
-		return fmt.Errorf("set %s or ARGUS_API_TOKEN, or open: true for a local run", originSecret)
+		return errors.New("set edge_secret_file or api_token_file, or open: true for a local run")
 	}
 	if c.Open && !c.Local() {
 		return fmt.Errorf("open is only for env local or test, not %q", c.Env)

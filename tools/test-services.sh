@@ -12,7 +12,7 @@ cd "$(dirname "$0")/.."
 # shellcheck source=deploy/local/versions.env
 . deploy/local/versions.env
 
-PG_PORT=${ARGUS_TEST_PG_PORT:-55433} S3_PORT=${ARGUS_TEST_S3_PORT:-58333}
+PG_PORT=55433 S3_PORT=58333
 
 # running <name>: is this container up?
 running() {

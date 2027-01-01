@@ -1,24 +1,42 @@
 #!/usr/bin/env bash
 # The local Argus stack on kind, end to end and with no cloud account (docs/pages/overview.html).
 #
-#   deploy/local/up.sh [all|tools|cluster|images|kind-load|deploy|smoke]   (default: all, `make up`)
+#   deploy/local/up.sh [all|tools|cluster|images|kind-load|deploy|smoke] [options]   (default: all, `make up`)
 #
 # all = tools, cluster (create if missing), images (build all three), kind-load, deploy (secret, optional Datadog Agent,
 # helm upgrade --install, wait), smoke. The edge Worker is then on http://localhost:8787.
 #
-# Environment:
-#   DD_API_KEY            set: install the Datadog Agent (official chart, datadoghq.eu, env:local) and turn telemetry on
-#   ANTHROPIC_API_KEY     optional, stored in the local secret (for --set config.settings.extraction.backend=model)
-#   ARGUS_BUILD_CA        a CA bundle for image builds behind a TLS-intercepting proxy (passed as a build secret, never
-#                         stored in an image), defaults to ~/.ccr/ca-bundle.crt when that file exists
-#   ARGUS_HELM_ARGS       extra arguments for helm upgrade (e.g. "--set worker.replicas=0")
-#   ARGUS_SKIP_SMOKE=1    do not run smoke.sh at the end of `all`
+#   --ca FILE             a CA bundle for image builds behind a TLS-intercepting proxy (passed as a build secret, never
+#                         stored in an image), ~/.ccr/ca-bundle.crt when that file exists
+#   --no-smoke            do not run smoke.sh at the end of `all`
+#   anything else         goes to helm upgrade, such as --set worker.replicas=0
+#
+# With DD_API_KEY in the environment it also installs the Datadog Agent (official chart, datadoghq.eu, env:local) and
+# turns telemetry on.
 # shellcheck source=deploy/local/lib.sh source-path=SCRIPTDIR
 . "$(dirname "$0")/lib.sh"
 
 IMAGES_ENV="$REPO_ROOT/.argus/images.env"
 HELM_HOME="$REPO_ROOT/.argus/helm"
 export HELM_CONFIG_HOME="$HELM_HOME/config" HELM_CACHE_HOME="$HELM_HOME/cache" HELM_DATA_HOME="$HELM_HOME/data"
+
+command=all ca="" smoke=1 helm_args=()
+if [[ $# -gt 0 && "$1" != -* ]]
+then
+  command="$1"
+  shift
+fi
+while [ $# -gt 0 ]
+do
+  case "$1" in
+    --ca)
+      ca="${2:?--ca needs a file}"
+      shift ;;
+    --no-smoke) smoke=0 ;;
+    *) helm_args+=("$1") ;;
+  esac
+  shift
+done
 
 cmd_tools() {
   ensure_tools
@@ -62,7 +80,6 @@ build_one() {
   do
     args+=(--build-arg "$image")
   done
-  local ca="${ARGUS_BUILD_CA:-}"
   if [ -z "$ca" ] && [ -s "$HOME/.ccr/ca-bundle.crt" ]
   then
     ca="$HOME/.ccr/ca-bundle.crt"
@@ -171,15 +188,6 @@ ensure_secret() {
       -p "$(printf '{"data":{"ARGUS_SECRETS_KEY":"%s"}}' "$(head -c 32 /dev/urandom | base64 | base64 | tr -d '\n')")" >/dev/null
     log "added ARGUS_SECRETS_KEY to $SECRET_NAME"
   fi
-  local k
-  for k in ANTHROPIC_API_KEY
-  do
-    if [ -n "${!k:-}" ]
-    then
-      kc patch secret "$SECRET_NAME" --type merge -p "$(printf '{"data":{"%s":"%s"}}' "$k" "$(printf '%s' "${!k}" | base64 | tr -d '\n')")" >/dev/null
-      log "stored $k in $SECRET_NAME"
-    fi
-  done
 }
 
 ensure_datadog() {
@@ -221,14 +229,13 @@ cmd_deploy() {
                helm --kube-context "kind-$CLUSTER" -n "$NAMESPACE" rollback "$RELEASE" --wait >/dev/null ;;
   esac
   log "helm upgrade --install $RELEASE (waits for the migrate Job)"
-  # shellcheck disable=SC2086
   helm --kube-context "kind-$CLUSTER" upgrade --install "$RELEASE" "$CHART_DIR" -n "$NAMESPACE" \
     -f "$CHART_DIR/values-local.yaml" \
     --set "images.app.tag=$APP_TAG" --set "images.edge.tag=$EDGE_TAG" \
     --set "secrets.name=$SECRET_NAME" \
     --set "local.postgres.image=$POSTGRES_IMAGE" \
     --set "local.seaweedfs.image=$SEAWEEDFS_IMAGE" \
-    "${dd[@]}" ${ARGUS_HELM_ARGS:-} --timeout 15m
+    "${dd[@]}" "${helm_args[@]}" --timeout 15m
   log "waiting for the rollouts"
   local r
   for r in statefulset/"$RELEASE"-postgres statefulset/"$RELEASE"-seaweedfs \
@@ -259,7 +266,7 @@ cmd_smoke() {
   "$LOCAL_DIR/smoke.sh"
 }
 
-case "${1:-all}" in
+case "$command" in
   tools) cmd_tools ;;
   cluster)
     cmd_tools
@@ -285,7 +292,7 @@ case "${1:-all}" in
     cmd_images
     cmd_kind_load
     cmd_deploy
-    if [ "${ARGUS_SKIP_SMOKE:-0}" != "1" ]
+    if [ "$smoke" = 1 ]
     then
       cmd_smoke
     fi

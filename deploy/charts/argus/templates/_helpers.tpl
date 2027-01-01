@@ -55,8 +55,10 @@ tags.datadoghq.com/version: {{ .ctx.Chart.AppVersion | quote }}
 
 {{/* argus.yaml, the settings of every pod of the app image: .Values.config over what the chart knows itself. */}}
 {{- define "argus.config" -}}
-{{- $own := dict "env" .Values.env "uploads_bucket" (include "argus.uploadsBucket" .) -}}
+{{- $own := dict "env" .Values.env "uploads_bucket" (include "argus.uploadsBucket" .)
+      "edge_secret_file" "/run/secrets/argus/ARGUS_ORIGIN_SHARED_SECRET" "secrets_key_file" "/run/secrets/argus/ARGUS_SECRETS_KEY" -}}
 {{- if .Values.local.enabled -}}
+{{- $_ := set $own "api_token_file" "/run/secrets/argus/ARGUS_API_TOKEN" -}}
 {{- /* Without an Agent in the cluster (up.sh installs one when DD_API_KEY is set) nothing would take the telemetry. */}}
 {{- if not .Values.datadog.enabled }}{{ $_ := set $own "telemetry" "none" }}{{ end -}}
 {{- end -}}
@@ -68,7 +70,7 @@ tags.datadoghq.com/version: {{ .ctx.Chart.AppVersion | quote }}
 checksum/config: {{ include "argus.config" . | sha256sum }}
 {{- end -}}
 
-{{/* The environment of every pod of the app image (app, relay, worker, migrate), which is secrets, the database and the
+{{/* The environment of every pod of the app image (app, relay, worker, migrate), which is the database and the
      standard variables of Datadog and the AWS SDK: (dict "ctx" . "service" "argus-api") */}}
 {{- define "argus.appEnv" -}}
 {{- $ctx := .ctx -}}
@@ -78,11 +80,6 @@ checksum/config: {{ include "argus.config" . | sha256sum }}
   value: {{ .service | quote }}
 - name: DD_VERSION
   value: {{ $ctx.Chart.AppVersion | quote }}
-{{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_ORIGIN_SHARED_SECRET") }}
-{{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_API_TOKEN" "optional" true) }}
-{{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ANTHROPIC_API_KEY" "optional" true) }}
-{{ include "argus.secretEnv" (dict "ctx" $ctx "key" "MODEL_GATEWAY_TOKEN" "optional" true) }}
-{{ include "argus.secretEnv" (dict "ctx" $ctx "key" "ARGUS_SECRETS_KEY" "optional" true) }}
 {{- if $ctx.Values.local.enabled }}
 {{- /* The app's own role (local.postgres.appUser): no SUPERUSER, no BYPASSRLS, so row-level security applies.
      The admin role (local.postgres.user) reaches only the migrate Job's db-roles init container. */}}
@@ -110,13 +107,17 @@ checksum/config: {{ include "argus.config" . | sha256sum }}
 {{- end }}
 {{- end -}}
 
-{{/* Volumes for the pods of the app image: a writable /tmp on a read-only root filesystem, and the folder with argus.yaml.
-     The containers work in that folder, which is where the program looks for the file. */}}
+{{/* Volumes for the pods of the app image: a writable /tmp on a read-only root filesystem, the folder with argus.yaml,
+     and the files with the credentials that it names.
+     The containers work in the folder with argus.yaml, which is where the program looks for the file. */}}
 {{- define "argus.appVolumeMounts" -}}
 - name: tmp
   mountPath: /tmp
 - name: config
   mountPath: /etc/argus
+  readOnly: true
+- name: secrets
+  mountPath: /run/secrets/argus
   readOnly: true
 {{- end -}}
 {{- define "argus.appVolumes" -}}
@@ -125,6 +126,15 @@ checksum/config: {{ include "argus.config" . | sha256sum }}
 - name: config
   configMap:
     name: {{ .Release.Name }}-config
+# Only what the program reads itself, so the passwords of the other containers stay out.
+- name: secrets
+  secret:
+    secretName: {{ .Values.secrets.name }}
+    optional: true
+    items:
+      {{- range concat (list "ARGUS_ORIGIN_SHARED_SECRET" "ARGUS_API_TOKEN" "ARGUS_SECRETS_KEY") .Values.secrets.files }}
+      - { key: {{ . }}, path: {{ . }} }
+      {{- end }}
 {{- end -}}
 
 {{/* Wait until Postgres answers and, with migrated, until the migrate Job has made the tables:

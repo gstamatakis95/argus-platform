@@ -41,7 +41,7 @@ help: ## List the targets
 	@echo "  DD_API_KEY=... make up   also installs the Datadog Agent (datadoghq.eu, env:local)"
 
 up: ## Local stack on kind: create the cluster if missing, build and load both images, helm install, wait, smoke
-	$(LOCAL)/up.sh all
+	$(LOCAL)/up.sh all $(ARGS)
 
 down: ## Delete the local kind cluster and all its data
 	$(LOCAL)/down.sh
@@ -63,8 +63,8 @@ images: ## Build argus/app and argus/edge (deploy/images) from the repository ro
 kind-load: ## Load the built images and the pinned dependency images into the kind node
 	$(LOCAL)/up.sh kind-load
 
-deploy: ## helm upgrade --install into the existing kind cluster (no build), then wait
-	$(LOCAL)/up.sh deploy
+deploy: ## helm upgrade --install into the existing kind cluster (no build), then wait (ARGS="--set worker.replicas=0" for helm)
+	$(LOCAL)/up.sh deploy $(ARGS)
 
 access-e2e: ## The sign-in end to end in Chromium, on a server of its own (NODE_PATH reaches playwright)
 	tools/access-e2e.sh
@@ -82,7 +82,7 @@ race: services ## Every Go test on Postgres and S3, with the race detector
 	$(TEST_ENV) go test -race -timeout 30m ./...
 
 ui: services ## argus-knowledge-base's browser suites on this program and Postgres (SUITES="smoke graph" for some, needs Node and Playwright)
-	ARGUS_UI_PG="$(TEST_PG)" SETTLE_MS=$${SETTLE_MS:-2000} tools/ui-on-services.sh $(SUITES)
+	tools/ui-on-services.sh --db "$(TEST_PG)" $(SUITES)
 
 edge: ## The edge Worker: types, lint, tests in workerd, a bundle (needs Node and pnpm)
 	cd edge && pnpm install --frozen-lockfile && pnpm run check
