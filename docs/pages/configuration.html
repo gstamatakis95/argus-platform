@@ -39,7 +39,7 @@
 <p><code>argus.yaml</code> is read from the folder that the program starts in. <code>--config &lt;file&gt;</code> names another one, and <code>--set path=value</code> changes one value for one run. These are the platform's settings:</p>
 <pre><code class="language-yaml">env: local                  # local, test, or the name of a deployed environment (today only dev)
 log_level: info             # debug, info, warn or error
-search_url: opensearch+http://localhost:9200 # add ?prefix=... or &amp;aws=&lt;region&gt;, which signs the requests (none: search runs in the process)
+search_url: database://     # in the database, or another Postgres (postgres://...), or memory:// for this process
 uploads_bucket: argus-uploads # the S3 bucket that browsers upload to (none: dropped files stay on the disk of serve)
 uploads_url: ""             # where browsers and agents reach the bucket, when it is another address than this program's own (the address of the AWS SDK)
 open: false                 # true: requests need no secret and no token. Only for env local and test
@@ -93,7 +93,7 @@ models:
 </ul>
 
 <h3 id="on-a-cluster">On a cluster</h3>
-<p>The chart writes <code>config</code> of its values into a ConfigMap, and the pods start again when it changes. It adds <code>env</code> and <code>uploads_bucket</code> itself. On the local stack it also adds the address of OpenSearch, <code>uploads_url</code> with the port that kind opens for the bucket (<code>http://localhost:8788</code>), and <code>telemetry: none</code> unless an Agent is installed (<code>DD_API_KEY=... make up</code>).</p>
+<p>The chart writes <code>config</code> of its values into a ConfigMap, and the pods start again when it changes. It adds <code>env</code> and <code>uploads_bucket</code> itself. On the local stack it also adds <code>uploads_url</code> with the port that kind opens for the bucket (<code>http://localhost:8788</code>), and <code>telemetry: none</code> unless an Agent is installed (<code>DD_API_KEY=... make up</code>).</p>
 <pre><code class="language-bash">ARGUS_HELM_ARGS="--set config.log_level=debug" make deploy
 </code></pre>
 <p>A password that <code>config</code> only names, such as <code>password_env</code> of a <a href="https://github.com/gstamatakis95/argus-knowledge-base/blob/main/docs/pages/streams.html">Kafka topic</a>, reaches the pods through <code>extraEnv</code>. Keep the password itself in a Kubernetes Secret:</p>
@@ -112,9 +112,8 @@ models:
 <thead><tr><th>Variable</th><th>What it does</th></tr></thead>
 <tbody>
 <tr><td><code>ARGUS_TEST_DATABASE_URL</code></td><td>A Postgres server for the Go tests (a plain role, so row-level security applies, that may create databases). Without it they run in memory</td></tr>
-<tr><td><code>ARGUS_TEST_OS_URL</code></td><td>An OpenSearch server. Tests that need one are skipped without it</td></tr>
 <tr><td><code>ARGUS_TEST_S3_BUCKET</code></td><td>A bucket, with the AWS SDK's own variables naming the endpoint and the credentials</td></tr>
-<tr><td><code>ARGUS_UI_PG</code>, <code>ARGUS_UI_OS</code></td><td>The Postgres and the OpenSearch of the browser suites. <code>make ui</code> sets both</td></tr>
+<tr><td><code>ARGUS_UI_PG</code></td><td>The Postgres of the browser suites. <code>make ui</code> sets it</td></tr>
 </tbody>
 </table>
 

@@ -47,7 +47,8 @@ func TestLoad(t *testing.T) {
 	clean(t)
 	c, err := Load("", nil)
 	if err != nil || c.DatabaseURL != "postgres://x" || c.Env != "local" || c.Addr != ":8000" || c.Open ||
-		c.Telemetry != "datadog" || c.MaxUpload() != 50<<20 || !reflect.DeepEqual(c.SignIn.Creators, []string{"*"}) {
+		c.Telemetry != "datadog" || c.SearchIn(c.DatabaseURL) != c.DatabaseURL ||
+		c.MaxUpload() != 50<<20 || !reflect.DeepEqual(c.SignIn.Creators, []string{"*"}) {
 		t.Fatalf("%+v %v", c, err)
 	}
 }
@@ -55,12 +56,13 @@ func TestLoad(t *testing.T) {
 // TestLoadAFile checks values of core and of the platform in one file, and one given at the start.
 func TestLoadAFile(t *testing.T) {
 	clean(t)
-	file := "env: dev\nsearch_url: opensearch+http://os:9200\nsettings: {uploads: {max_mb: 5}}\n"
+	file := "env: dev\nsearch_url: postgres://search/argus\nsettings: {uploads: {max_mb: 5}}\n"
 	if err := os.WriteFile("argus.yaml", []byte(file), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	c, err := Load("", []string{"sign_in.creators=[ann@example.org]"})
-	if err != nil || c.Env != "dev" || c.SearchURL == "" || c.MaxUpload() != 5<<20 || len(c.SignIn.Creators) != 1 {
+	if err != nil || c.Env != "dev" || c.SearchURL != "postgres://search/argus" ||
+		c.MaxUpload() != 5<<20 || len(c.SignIn.Creators) != 1 {
 		t.Fatalf("%+v %v", c, err)
 	}
 }

@@ -45,9 +45,8 @@ locals {
     web    = "${var.service_prefix}-web"
   }
 
-  # Names the aws stack gives the data stores (argus-<env>), as Datadog tags them.
-  rds_identifier    = coalesce(var.rds_identifier, "argus-${var.env}")
-  opensearch_domain = coalesce(var.opensearch_domain, "argus-${var.env}")
+  # Name the aws stack gives the database (argus-<env>), as Datadog tags it.
+  rds_identifier = coalesce(var.rds_identifier, "argus-${var.env}")
 
   common_tags = ["team:argus", "env:${var.env}", "managed-by:terraform"]
 }

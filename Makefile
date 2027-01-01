@@ -1,7 +1,7 @@
 # Argus: one entry point for the local stack and the checks. `make help` lists the targets.
 #
-# The local stack (docs/pages/overview.html) runs on kind with no cloud account: Postgres, OpenSearch,
-# SeaweedFS, the platform app, relay, worker, the migrate Job and the edge Worker under workerd, at
+# The local stack (docs/pages/overview.html) runs on kind with no cloud account: Postgres, SeaweedFS,
+# the platform app, relay, worker, the migrate Job and the edge Worker under workerd, at
 # http://localhost:8787. Scripts and pinned tool versions: deploy/local/ (versions.env).
 
 SHELL := /usr/bin/env bash
@@ -29,7 +29,7 @@ UNIT = $(if $(REPORT),gotestsum --junitfile junit.xml -- -coverprofile=cover.out
 
 # The services of tools/test-services.sh, as the tests and the browser suites read them.
 TEST_PG := postgres://argus_app:argus_app@localhost:55433/argus?sslmode=disable
-TEST_ENV := ARGUS_TEST_DATABASE_URL="$(TEST_PG)" ARGUS_TEST_OS_URL=opensearch+http://localhost:59200 \
+TEST_ENV := ARGUS_TEST_DATABASE_URL="$(TEST_PG)" \
 	ARGUS_TEST_S3_BUCKET=argus-test AWS_ENDPOINT_URL_S3=http://localhost:58333 AWS_REGION=us-east-1 \
 	AWS_ACCESS_KEY_ID=test-only AWS_SECRET_ACCESS_KEY=test-only
 
@@ -69,20 +69,20 @@ deploy: ## helm upgrade --install into the existing kind cluster (no build), the
 access-e2e: ## The sign-in end to end in Chromium, on a server of its own (NODE_PATH reaches playwright)
 	tools/access-e2e.sh
 
-services: ## Postgres, OpenSearch and S3 for the tests, in Docker on ports of their own
+services: ## Postgres and S3 for the tests, in Docker on ports of their own
 	tools/test-services.sh up
 
 services-stop: ## Stop them, their data is gone
 	tools/test-services.sh stop
 
-test: ## Every Go test, in memory without a server (ARGUS_TEST_DATABASE_URL, ARGUS_TEST_OS_URL and ARGUS_TEST_S3_BUCKET for those that need a service)
+test: ## Every Go test, in memory without a server (ARGUS_TEST_DATABASE_URL and ARGUS_TEST_S3_BUCKET for those that need a service)
 	go test ./...
 
-race: services ## Every Go test on Postgres, OpenSearch and S3, with the race detector
+race: services ## Every Go test on Postgres and S3, with the race detector
 	$(TEST_ENV) go test -race -timeout 30m ./...
 
-ui: services ## argus-knowledge-base's browser suites on this program, Postgres and OpenSearch (SUITES="smoke graph" for some, needs Node and Playwright)
-	ARGUS_UI_PG="$(TEST_PG)" ARGUS_UI_OS=opensearch+http://localhost:59200 SETTLE_MS=$${SETTLE_MS:-2000} tools/ui-on-services.sh $(SUITES)
+ui: services ## argus-knowledge-base's browser suites on this program and Postgres (SUITES="smoke graph" for some, needs Node and Playwright)
+	ARGUS_UI_PG="$(TEST_PG)" SETTLE_MS=$${SETTLE_MS:-2000} tools/ui-on-services.sh $(SUITES)
 
 edge: ## The edge Worker: types, lint, tests in workerd, a bundle (needs Node and pnpm)
 	cd edge && pnpm install --frozen-lockfile && pnpm run check
@@ -115,7 +115,7 @@ site-dir: ## Print the folder of the built site
 check: generated lint-go docs edge ## The short check, a few minutes with Go, Node and pnpm: what GitHub runs on a pull request
 	tools/check-action-pins.sh
 	$(UNIT) ./...
-	@[ -n "$${ARGUS_TEST_DATABASE_URL:-}" ] || echo "Skipped: the tests that need Postgres, OpenSearch or S3. 'make race' runs them, before every merge."
+	@[ -n "$${ARGUS_TEST_DATABASE_URL:-}" ] || echo "Skipped: the tests that need Postgres or S3. 'make race' runs them, before every merge."
 
 full: check lint ## Everything, before a merge: check, then real services, the browsers and the stack on kind (needs Docker, psql, Playwright)
 	$(MAKE) race

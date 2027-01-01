@@ -1,18 +1,17 @@
 #!/usr/bin/env bash
-# Run argus-knowledge-base's workbench browser suites against argus-platform on Postgres + OpenSearch. Core's own runner
-# gives each suite an empty database and an index prefix of its own, runs some side by side and tries a failed one again.
+# Run argus-knowledge-base's workbench browser suites against argus-platform on Postgres. Core's own runner gives each
+# suite an empty database, runs some side by side and tries a failed one again.
 # The suites and the sample data are those of the argus-knowledge-base commit go.mod pins, read from the Go module cache.
 #
 #   tools/ui-on-services.sh [suite ...]
 #
 # Environment: ARGUS_UI_PG (default postgresql://argus_app:argus_app@localhost:5432/argus, a role without BYPASSRLS
-# that may create databases), ARGUS_UI_OS (default opensearch+http://localhost:9200), ARGUS_BIN (a built
+# that may create databases, in which new databases have the extensions vector and fuzzystrmatch), ARGUS_BIN (a built
 # argus-platform instead of building one), and what core's tools/ui-suites.sh reads (NODE_PATH, UI_SHOTS, SETTLE_MS,
 # UI_RETRIES, UI_PORT, UI_JOBS). Needs Go, psql, Node 18+ and Playwright. Exit code: the number of failed suites.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 export UI_PG_URL=${ARGUS_UI_PG:-postgresql://argus_app:argus_app@localhost:5432/argus}
-export UI_OS_URL=${ARGUS_UI_OS:-opensearch+http://localhost:9200}
 go mod download github.com/gstamatakis95/argus-knowledge-base || exit 1
 core=$(go list -m -f '{{.Dir}}' github.com/gstamatakis95/argus-knowledge-base) || exit 1
 work=$(mktemp -d)

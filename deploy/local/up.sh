@@ -107,14 +107,14 @@ cmd_kind_load() {
   load_tags
   local img node_arch
   case "$(docker exec "$CLUSTER-control-plane" uname -m)" in aarch64 | arm64) node_arch=arm64 ;; *) node_arch=amd64 ;; esac
-  for img in "$POSTGRES_IMAGE" "$OPENSEARCH_IMAGE" "$SEAWEEDFS_IMAGE"
+  for img in "$POSTGRES_IMAGE" "$SEAWEEDFS_IMAGE"
   do
     docker image inspect "$img" >/dev/null 2>&1 || {
       log "pulling $img"
       docker pull -q "$img" >/dev/null
     }
   done
-  for img in "argus/app:$APP_TAG" "argus/edge:$EDGE_TAG" "$POSTGRES_IMAGE" "$OPENSEARCH_IMAGE" "$SEAWEEDFS_IMAGE"
+  for img in "argus/app:$APP_TAG" "argus/edge:$EDGE_TAG" "$POSTGRES_IMAGE" "$SEAWEEDFS_IMAGE"
   do
     if docker exec "$CLUSTER-control-plane" crictl inspecti "$img" >/dev/null 2>&1 \
        || docker exec "$CLUSTER-control-plane" crictl inspecti "docker.io/$img" >/dev/null 2>&1
@@ -226,12 +226,12 @@ cmd_deploy() {
     -f "$CHART_DIR/values-local.yaml" \
     --set "images.app.tag=$APP_TAG" --set "images.edge.tag=$EDGE_TAG" \
     --set "secrets.name=$SECRET_NAME" \
-    --set "local.postgres.image=$POSTGRES_IMAGE" --set "local.opensearch.image=$OPENSEARCH_IMAGE" \
+    --set "local.postgres.image=$POSTGRES_IMAGE" \
     --set "local.seaweedfs.image=$SEAWEEDFS_IMAGE" \
     "${dd[@]}" ${ARGUS_HELM_ARGS:-} --timeout 15m
   log "waiting for the rollouts"
   local r
-  for r in statefulset/"$RELEASE"-postgres statefulset/"$RELEASE"-opensearch statefulset/"$RELEASE"-seaweedfs \
+  for r in statefulset/"$RELEASE"-postgres statefulset/"$RELEASE"-seaweedfs \
            deployment/"$RELEASE"-app deployment/"$RELEASE"-relay deployment/"$RELEASE"-worker \
            deployment/"$RELEASE"-edge
   do

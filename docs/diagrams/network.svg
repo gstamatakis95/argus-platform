@@ -35,25 +35,21 @@ text{font-family:"Argus Sans",system-ui,sans-serif;fill:var(--ink)}
 <text class="body" x="504" y="185.5">opens the tunnel itself,</text>
 <text class="body" x="504" y="205.5">accepts no connections</text>
 <text class="body" x="504" y="225.5">from outside</text>
-<rect class="box store" x="750" y="72" width="160" height="72" rx="8"/>
-<text class="strong" x="764" y="101.5">Postgres</text>
-<text class="body" x="764" y="123.5">no public address</text>
-<rect class="box store" x="750" y="154" width="160" height="72" rx="8"/>
-<text class="strong" x="764" y="183.5">OpenSearch</text>
-<text class="body" x="764" y="205.5">no public address</text>
-<rect class="box store" x="750" y="236" width="160" height="96" rx="8"/>
-<text class="strong" x="764" y="257.5">AWS services</text>
-<text class="body" x="764" y="279.5">files, secrets and</text>
-<text class="body" x="764" y="299.5">images, by private</text>
-<text class="body" x="764" y="319.5">links</text>
+<rect class="box store" x="750" y="84" width="160" height="86" rx="8"/>
+<text class="strong" x="764" y="110.5">Postgres</text>
+<text class="body" x="764" y="132.5">data and search, no</text>
+<text class="body" x="764" y="152.5">public address</text>
+<rect class="box store" x="750" y="210" width="160" height="96" rx="8"/>
+<text class="strong" x="764" y="231.5">AWS services</text>
+<text class="body" x="764" y="253.5">files, secrets and</text>
+<text class="body" x="764" y="273.5">images, by private</text>
+<text class="body" x="764" y="293.5">links</text>
 <path class="flow" d="M180 190L223 190"/>
 <path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(230 190) rotate(0)"/>
 <path class="flow" d="M420 190L483 190"/>
 <path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(490 190) rotate(0)"/>
-<path class="flow" d="M690 190L710 190Q720 190 720 180L720 118Q720 108 730 108L743 108"/>
-<path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(750 108) rotate(0)"/>
-<path class="flow" d="M690 190L720 190Q720 190 720 190L720 190Q720 190 720 190L743 190"/>
-<path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(750 190) rotate(0)"/>
-<path class="flow" d="M690 190L710 190Q720 190 720 200L720 274Q720 284 730 284L743 284"/>
-<path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(750 284) rotate(0)"/>
+<path class="flow" d="M690 190L710 190Q720 190 720 180L720 137Q720 127 730 127L743 127"/>
+<path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(750 127) rotate(0)"/>
+<path class="flow" d="M690 190L710 190Q720 190 720 200L720 248Q720 258 730 258L743 258"/>
+<path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(750 258) rotate(0)"/>
 </svg>

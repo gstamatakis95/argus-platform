@@ -1,6 +1,6 @@
 # Values for the official Datadog Helm chart on the AWS node (chart version in deploy/local/versions.env), installed by
-# node-deploy.sh. The API key and the database password come from Kubernetes Secrets that script fills. The addresses
-# of the database and of OpenSearch are added at deploy time, together with their two checks (deploy.sh, `node`).
+# node-deploy.sh. The API key and the database password come from Kubernetes Secrets that script fills. The address
+# of the database is added at deploy time, together with its check (deploy.sh, `node`).
 datadog:
   site: datadoghq.eu
   apiKeyExistingSecret: datadog-secret

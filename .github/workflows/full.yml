@@ -2,7 +2,7 @@
 #
 #   gh workflow run full.yml --ref <branch>
 #
-# It runs what `make check` runs, then the tests on Postgres, OpenSearch and S3 with the race detector, the access
+# It runs what `make check` runs, then the tests on Postgres and S3 with the race detector, the access
 # screens and argus-knowledge-base's browser suites in Chromium, and the whole stack on kind with its smoke test.
 # Every action is pinned to a commit SHA.
 name: full

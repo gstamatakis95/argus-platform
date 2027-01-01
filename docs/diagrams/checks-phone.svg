@@ -36,7 +36,7 @@ text{font-family:"Argus Sans",system-ui,sans-serif;fill:var(--ink)}
 <rect class="box agent" x="22" y="270" width="292" height="42" rx="8"/>
 <text class="strong" x="36" y="296">The app</text>
 <rect class="box store" x="22" y="348" width="292" height="42" rx="8"/>
-<text class="strong" x="36" y="374">Postgres, OpenSearch</text>
+<text class="strong" x="36" y="374">Postgres</text>
 <path class="flow" d="M62 312L62 341"/>
 <path class="head" d="M0 0L-10 -5.5L-10 5.5Z" transform="translate(62 348) rotate(90)"/>
 <text class="small" x="72" y="335">and you?</text>

@@ -31,7 +31,7 @@ locals {
       message  = <<-EOT
         {{#is_alert}}API p95 latency is {{value}} s over 10 minutes (alert: ${var.api_p95_critical_s} s), model calls left out.{{/is_alert}}
         {{#is_recovery}}API p95 latency is back to normal.{{/is_recovery}}
-        Open a slow trace in APM: the Postgres and OpenSearch spans show where a past read spends its time.
+        Open a slow trace in APM: the Postgres spans show where a past read spends its time.
       EOT
       # Request driven: no requests, no latency, nothing wrong.
       on_missing_data = "resolve"
@@ -68,7 +68,7 @@ locals {
         {{#is_alert}}A change has waited {{value}} s to reach search (alert above ${var.relay_lag_critical_s} s),
         or the relay reports nothing any more.{{/is_alert}}
         {{#is_recovery}}The relay has caught up.{{/is_recovery}}
-        Search results lag the database by this much. Check the relay's logs and OpenSearch's health.
+        Search results lag the database by this much. Check the relay's logs and the load on Postgres.
       EOT
       # A relay that hangs or cannot read the database sends nothing.
       notify_no_data    = var.live
@@ -136,34 +136,6 @@ locals {
         {{#is_alert}}RDS ${local.rds_identifier} has {{value}} bytes free.{{/is_alert}}
         {{#is_recovery}}RDS free storage is back above the threshold.{{/is_recovery}}
         Storage autoscaling grows the volume up to rds_max_allocated_storage_gb (aws stack). Raise it or clean up.
-      EOT
-    }
-
-    "opensearch-red" = {
-      name     = "OpenSearch cluster red"
-      type     = "query alert"
-      query    = "max(last_5m):min:elasticsearch.cluster_status{${local.dash_os}} < 0.5"
-      service  = local.services.relay
-      priority = 1
-      critical = 0.5
-      message  = <<-EOT
-        {{#is_alert}}OpenSearch ${local.opensearch_domain} is red: a primary shard is unassigned.{{/is_alert}}
-        {{#is_recovery}}OpenSearch is no longer red.{{/is_recovery}}
-        Search fails for the affected indexes. Check the domain in the AWS console and restore from a snapshot if needed.
-      EOT
-    }
-
-    "opensearch-yellow" = {
-      name     = "OpenSearch cluster yellow"
-      type     = "query alert"
-      query    = "max(last_30m):max:elasticsearch.cluster_status{${local.dash_os}} < 1.5"
-      service  = local.services.relay
-      priority = 3
-      critical = 1.5
-      message  = <<-EOT
-        {{#is_alert}}OpenSearch ${local.opensearch_domain} is yellow for 30 minutes: replicas unassigned.{{/is_alert}}
-        {{#is_recovery}}OpenSearch is no longer yellow.{{/is_recovery}}
-        With one data node, indexes must have number_of_replicas = 0, or the cluster stays yellow.
       EOT
     }
 

@@ -6,9 +6,9 @@ How to change argus-platform without breaking it. [README.md](README.md) says wh
 
 | Path | What it holds |
 | --- | --- |
-| `cmd/argus-platform/` | The binary: core with OpenSearch, S3, the access gate and Datadog around it |
+| `cmd/argus-platform/` | The binary: core with S3, the access gate and Datadog around it |
 | `internal/gate/` | Which requests reach core and as whom, the sign-in with Cognito, and the two engines that decide about rights. People, teams and roles themselves are core's ([docs/pages/access.html](docs/pages/access.html)) |
-| `internal/storage/` | The file store on S3, the health and row security of the database, and what signs requests to OpenSearch on AWS (the index itself is core's) |
+| `internal/storage/` | The file store on S3, the health and row security of the database. The search index is core's |
 | `internal/work/` | Files on their way into S3 and the queue, the workers that run its jobs ([docs/pages/jobs.html](docs/pages/jobs.html)), and what agents can do over MCP with these services |
 | `internal/bedrock/` | Amazon Bedrock as a model provider of core's gateway, on with `bedrock.region` ([docs/pages/configuration.html](docs/pages/configuration.html#amazon-bedrock)) |
 | `internal/datadog/` | The Datadog sink of core's telemetry port, the metrics only the platform has, and Datadog's script in the workbench page (`rum`) ([docs/pages/observability.html](docs/pages/observability.html)) |
@@ -29,7 +29,7 @@ How to change argus-platform without breaking it. [README.md](README.md) says wh
 - **Only core's public packages** (`server`, `ports/*`, `workbench`, `docs`). Go enforces it: everything else in core is under `internal/`.
 - **Go code rules**, checked by `make check` (`golangci-lint`, argus-knowledge-base's `tools/gostyle`): cyclomatic complexity at most 14, a comment at the top of every file and on every function, none inside function bodies, lines of at most 120 characters.
 - **Few files, large ones.** A package is one file named after it with one file of tests, and a large file is fine. Do not start a file for a type or a helper.
-- **Tenancy is enforced below the app.** Postgres tables have row-level security (`scope_wall`, FORCE), bound per transaction with `set_config('argus.tenant'|'argus.namespace')`. The app's role is never a superuser and has no `BYPASSRLS`. On the local stack the migrate Job's `db-roles` step creates that role (`local.postgres.appUser`, `argus_app`) as the admin role. Every service and `migrate` itself then connect as it, and smoke check 9 (`argus-platform check`) fails if it bypasses RLS. OpenSearch documents carry `f_tenant`/`f_namespace`, are routed by tenant, and every query filters on both.
+- **Tenancy is enforced below the app.** Postgres tables have row-level security (`scope_wall`, FORCE), bound per transaction with `set_config('argus.tenant'|'argus.namespace')`. The app's role is never a superuser and has no `BYPASSRLS`. On the local stack the migrate Job's `db-roles` step creates that role (`local.postgres.appUser`, `argus_app`) as the admin role. Every service and `migrate` itself then connect as it, and smoke check 9 (`argus-platform check`) fails if it bypasses RLS. The search index is in the same database behind the same walls. One table, `terms`, has none, because Postgres cannot use its index behind one: it gives ids, and the rows are read from the walled tables.
 - **Every outside service is behind an interface** with a version in memory ([docs/pages/overview.html](docs/pages/overview.html)). SQL and the S3 client stay in `internal/storage`, and `golangci-lint` refuses them elsewhere. The sign-in passes core's `porttest.Identity`.
 - **No LISTEN/NOTIFY and no Postgres triggers**, ever (argus-knowledge-base's `tools/gostyle` refuses both).
 - **No queue service.** The queue is the Postgres jobs table (`argus_ops.jobs`, defined by argus-knowledge-base's `internal/kit/jobs` migrations, change it only with a new numbered file there) and S3 holds the bytes ([docs/pages/jobs.html](docs/pages/jobs.html)). Platform-only metrics go in `internal/datadog`, whose tests want a widget or a monitor for each.
@@ -51,7 +51,7 @@ GitHub Actions is for one short check per pull request. Everything heavy runs on
 | Command | When | What it runs | Needs |
 | --- | --- | --- | --- |
 | `make check` | before every push | generated code, lint, docs, the Go tests in memory, the edge Worker | Go, Node, pnpm |
-| `make full` | once, on the latest `main`, before you merge | `make check`, then the tests on Postgres, OpenSearch and S3 with the race detector, the browser suites, the whole stack on kind | also Docker, psql, Playwright (`NODE_PATH`), bash 4 or later |
+| `make full` | once, on the latest `main`, before you merge | `make check`, then the tests on Postgres and S3 with the race detector, the browser suites, the whole stack on kind | also Docker, psql, Playwright (`NODE_PATH`), bash 4 or later |
 
 - **Push once, when `make check` passes.** Every push to a pull request starts a run on GitHub, so collect your changes first. Do not use a push to find out whether something works.
 - **Say in the pull request which command passed**, and on which commit of `main`.

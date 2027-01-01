@@ -6,14 +6,12 @@ The AWS side of Argus ([hosting](../../../docs/pages/hosting.html)): managed dat
 
 | Area | Resources |
 | --- | --- |
-| Network | VPC `10.40.0.0/16`, two public subnets (the node, with a public IPv4 for outbound traffic, no NAT gateway) and two private subnets with no internet route (RDS, OpenSearch), S3 gateway endpoint, interface endpoints for Secrets Manager, SSM, SSM messages and EC2 messages in the node's subnet. The VPC's default security group emptied |
-| Security groups | node: **no inbound rule**, all outbound (HTTPS, QUIC UDP 7844 to Cloudflare), RDS: 5432 from the node's group only, OpenSearch and endpoints: 443 from the node's group only |
-| RDS | PostgreSQL 17, `db.t4g.small`, 20 GB gp3 (autoscaling to 50), encrypted, private, single AZ, 7-day backups with point-in-time restore, deletion protection, final snapshot, Performance Insights (7 days, free tier), RDS-managed master password in Secrets Manager. Parameter group `postgres17` with `pg_stat_statements` preloaded, `pg_stat_statements.track = all`, `track_io_timing`, `track_activity_query_size = 4096` (Datadog DBM), `rds.force_ssl` |
-| OpenSearch | `OpenSearch_3.9`, one `t3.medium.search`, 20 GB gp3, VPC only, encrypted at rest, node-to-node TLS, HTTPS only (TLS 1.2+), fine-grained access control with the node's IAM role as master user, Auto-Tune off (T3 does not support it) |
-| Snapshots | S3 bucket `argus-<env>-os-snapshots-<account>` (private, encrypted, TLS only) and the role OpenSearch assumes to write to it. The node may pass that role to register the repository |
+| Network | VPC `10.40.0.0/16`, two public subnets (the node, with a public IPv4 for outbound traffic, no NAT gateway) and two private subnets with no internet route (RDS), S3 gateway endpoint, interface endpoints for Secrets Manager, SSM, SSM messages and EC2 messages in the node's subnet. The VPC's default security group emptied |
+| Security groups | node: **no inbound rule**, all outbound (HTTPS, QUIC UDP 7844 to Cloudflare), RDS: 5432 from the node's group only, endpoints: 443 from the node's group only |
+| RDS | PostgreSQL 17 for the data, the jobs and the search index, `db.t4g.small`, 20 GB gp3 (autoscaling to 50), encrypted, private, single AZ, 7-day backups with point-in-time restore, deletion protection, final snapshot, Performance Insights (7 days, free tier), RDS-managed master password in Secrets Manager. Parameter group `postgres17` with `pg_stat_statements` preloaded, `pg_stat_statements.track = all`, `track_io_timing`, `track_activity_query_size = 4096` (Datadog DBM), `rds.force_ssl` |
 | k3s node | EC2 `t4g.medium` (arm64, Amazon Linux 2023), 30 GB encrypted gp3, IMDSv2 only, no SSH key. User data installs k3s `v1.37.4+k3s1` and the kubelet's ECR sign-in helper and cloudflared `2026.12.2`, which reads its tunnel token from Secrets Manager at each start |
 | Image registry | ECR `argus-<env>/app`, `argus-<env>/access` (no longer used) and `argus-<env>/argus` (the Helm chart), scanned on push, the newest `registry_keep_images` (15) kept |
-| Node role | SSM core, pull from those three repositories, read the named Secrets Manager entries and the RDS master secret, Bedrock `InvokeModel` on `bedrock_model_ids` only, OpenSearch HTTP on this domain, pass the snapshot role |
+| Node role | SSM core, pull from those three repositories, read the named Secrets Manager entries and the RDS master secret, Bedrock `InvokeModel` on `bedrock_model_ids` only |
 | Secrets Manager | `argus/<env>/{cloudflare-tunnel-token, origin-shared-secret, database-app-password, database-datadog-password, datadog-api-key, secrets-key}`, created **empty**. The deploy fills the first six |
 | Sign-in | Cognito user pool `argus-<env>` (tier Lite: 10,000 monthly active users free), Google as the only identity provider, no passwords and no self-service sign-up, public web client (authorization code with PKCE, `openid email profile`, ID token 1 h, refresh 30 days), hosted domain `<cognito_domain_prefix>-<env>.auth.<region>.amazoncognito.com`, deletion protection |
 | Authorization | Verified Permissions policy store (STRICT validation, deletion protection) with the Cedar schema `access/schema.cedarschema.json`, generated from core's list of rights. **No policies in Terraform**: the service writes one static policy per grant at runtime (docs/pages/access.html). The node role may decide and manage policies on that store only |
@@ -24,10 +22,8 @@ Every role here carries the bootstrap boundary `argus-boundary` (`permissions_bo
 
 ## Cost
 
-About $170 a month at on-demand eu-central-1 prices of December 2026, before tax: OpenSearch about $64, the four private
-links about $35, the node about $35 with its disk and IPv4, RDS about $30, and a few dollars for CloudTrail, S3, ECR and
-Secrets Manager (nine secrets at $0.40). Two settings make it smaller: `opensearch_instance_type = "t3.small.search"`
-saves about $31, and `enable_interface_endpoints = false` saves about $35. The node then reaches Secrets Manager and SSM
+About $106 a month at on-demand eu-central-1 prices of December 2026, before tax: the four private links about $35, the node about $35 with its disk and IPv4, RDS about $30, and a few dollars for CloudTrail, S3, ECR and
+Secrets Manager (nine secrets at $0.40). `enable_interface_endpoints = false` saves about $35. The node then reaches Secrets Manager and SSM
 over its public IPv4, which works the same.
 
 ## Google sign-in (one manual step)
@@ -58,8 +54,13 @@ tools/tf.sh aws plan
 Credentials: AWS only (OIDC role in CI). Non-secret inputs: `terraform.tfvars` locally, `TFVARS_AWS` in CI.
 
 After the first apply, the `cloudflare` stack and then the workflow `deploy` follow (top-level README, steps 8 to 11).
-The node's cloudflared retries every 30 s until the tunnel token is there. Register the OpenSearch snapshot repository from the node with a signed request
-that passes `snapshot_role_arn`.
+The node's cloudflared retries every 30 s until the tunnel token is there.
+
+## From a version with OpenSearch
+
+Search moved into Postgres, so the next apply deletes the OpenSearch domain and its snapshot bucket. Nothing is lost: the
+index is built again from the tables after the deploy. S3 refuses to delete a bucket that still holds snapshots, so empty
+it first. Take `opensearch_*` and `create_opensearch_service_linked_role` out of your tfvars.
 
 ## Not verified
 

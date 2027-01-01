@@ -151,6 +151,7 @@
 	"argus.rules.v1.RulesService/TryRule",
 	"argus.rules.v1.RulesService/Why",
 	"argus.search.v1.SearchService/Embed",
+	"argus.search.v1.SearchService/Rankings",
 	"argus.search.v1.SearchService/Search",
 	"argus.search.v1.SearchService/Similar",
 	"argus.search.v1.SearchService/Status",

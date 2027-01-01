@@ -2,7 +2,7 @@
 #
 #   argus.*                        the app, and the edge Worker for argus.edge.*
 #   aws.rds.*, aws.s3.*            CloudWatch, from the namespaces of var.aws_metric_namespaces
-#   postgresql.*, elasticsearch.*  the cluster-checks Agent (Database Monitoring, the elastic check on OpenSearch)
+#   postgresql.*                   the cluster-checks Agent (Database Monitoring)
 #   cloudflare.*                   the Cloudflare integration
 #
 # Sign-in and permissions are on "Argus · Access", containers on "Argus · Runtime", models on "Argus · LLM Gateway".
@@ -144,32 +144,18 @@ locals {
       ]
     },
     {
-      title = "OpenSearch", color = "kept"
-      rows = [
-        [
-          {
-            title = "Health (0 red, 1 yellow, 2 green)", w = 3
-            q     = "min:elasticsearch.cluster_status{${local.dash_os}}"
-          },
-          { title = "Nodes", q = "max:elasticsearch.number_of_nodes{${local.dash_os}}", w = 3 },
-          { title = "Shards in use", q = "max:elasticsearch.active_shards{${local.dash_os}}", w = 3 },
-          {
-            title = "Searches", w = 3, display = "bars"
-            q     = "sum:elasticsearch.search.query.total{${local.dash_os}}.as_count()"
-          },
-        ],
-        [
-          { title = "Memory used by Java (%)", w = 6
-            q     = "max:jvm.mem.heap_in_use{${local.dash_os}}"
-            crit  = var.opensearch_heap_critical
-          },
-          { title = "Free disk (bytes)", q = "min:elasticsearch.fs.total.available_in_bytes{${local.dash_os}}", w = 6 },
-        ],
-        [
-          { title = "Size by index (bytes)", q = "max:elasticsearch.index.store_size{${local.dash_os}} by {index_name}", w = 6 },
-          { title = "Documents by index", q = "max:elasticsearch.index.docs.count{${local.dash_os}} by {index_name}", w = 6 },
-        ],
-      ]
+      title = "Search, an index in Postgres", color = "kept"
+      rows = [[
+        { title = "Size by table, indexes included (bytes)", kind = "toplist", w = 4
+          q     = "max:postgresql.total_size{${local.dash_search}} by {table}"
+        },
+        { title = "Use of each index (scans a second)", kind = "toplist", w = 4
+          q     = "avg:postgresql.index_scans{${local.dash_search}} by {index}"
+        },
+        { title = "Tables read from start to end (scans a second)", kind = "toplist", w = 4
+          q     = "avg:postgresql.seq_scans{${local.dash_search}} by {table}"
+        },
+      ]]
     },
   ]
 }

@@ -1,4 +1,4 @@
-# The Datadog AWS integration (docs/pages/observability.html): CloudWatch metrics of RDS, OpenSearch, EC2, S3
+# The Datadog AWS integration (docs/pages/observability.html): CloudWatch metrics of RDS, EC2, S3
 # and Bedrock, the resource inventory and, optionally, Cloud Security misconfiguration findings.
 #
 # Role based, no access key. The order Datadog documents for Terraform: datadog_integration_aws_external_id makes the
@@ -104,7 +104,7 @@ resource "datadog_integration_aws_account" "argus" {
 
   # CloudWatch metric polling covers only var.aws_metric_namespaces (Cognito, AgentCore, RDS, S3 by default):
   # Datadog pulls it with GetMetricData, which AWS bills ($0.01 per 1,000 metrics, about $1-3 a month here).
-  # OpenSearch, Postgres internals, Fargate and Bedrock come from the Agent and LLM Observability instead (free).
+  # Postgres internals, Fargate and Bedrock come from the Agent and LLM Observability instead (free).
   # Resource collection and Cloud Security scanning below use free Describe/List calls.
   metrics_config {
     enabled                   = var.aws_cloudwatch_metrics

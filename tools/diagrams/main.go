@@ -439,12 +439,11 @@ func network() *canvas {
 	c.Area(470, 30, 460, 320, "Our private network in AWS")
 	node := c.Box(490, 130, 200, 120, draw.Agent, "Our machine",
 		"opens the tunnel itself, accepts no connections from outside")
-	db := c.Box(750, 72, 160, 72, draw.Store, "Postgres", "no public address")
-	index := c.Box(750, 154, 160, 72, draw.Store, "OpenSearch", "no public address")
-	links := c.Box(750, 236, 160, 96, draw.Store, "AWS services", "files, secrets and images, by private links")
+	db := c.Box(750, 84, 160, 86, draw.Store, "Postgres", "data and search, no public address")
+	links := c.Box(750, 210, 160, 96, draw.Store, "AWS services", "files, secrets and images, by private links")
 	c.Across("", out.Right(0), edge.X)
 	c.Across("", edge.Right(0), node.X)
-	for _, b := range []draw.Rect{db, index, links} {
+	for _, b := range []draw.Rect{db, links} {
 		c.Arrow("", node.Right(0), pt{X: 720, Y: 190}, pt{X: 720, Y: b.Y + b.H/2}, b.Left(0))
 	}
 	return c
@@ -459,8 +458,7 @@ func networkPhone(p *phone) {
 	p.Area("Our private network in AWS", func() {
 		p.Box(draw.Agent, "Our machine", "opens the tunnel itself, accepts no connections from outside")
 		p.Branch(func() {
-			p.Box(draw.Store, "Postgres", "no public address")
-			p.Box(draw.Store, "OpenSearch", "no public address")
+			p.Box(draw.Store, "Postgres", "data and search, no public address")
 			p.Box(draw.Store, "AWS services", "files, secrets and images, by private links")
 		})
 	})
@@ -654,9 +652,8 @@ var programs = [][2]string{
 
 // dataStores are where the data is.
 var dataStores = [][2]string{
-	{"Postgres", "the truth, and the job queue"},
+	{"Postgres", "the truth, the job queue, and search by words and meaning"},
 	{"S3", "uploaded files"},
-	{"OpenSearch", "finds words and meanings"},
 }
 
 // overview is the whole service on one page.
@@ -676,11 +673,9 @@ func overview() *canvas {
 	c.Down("through a private tunnel", pt{X: 153, Y: 228}, 268)
 	c.Area(30, 458, 900, 112, "Data in AWS")
 	for i, t := range dataStores {
-		c.Box(50+float64(i)*291, 496, 278, 60, draw.Store, t[0], t[1])
+		b := c.Box(50+float64(i)*436, 496, 424, 60, draw.Store, t[0], t[1])
+		c.Down("", pt{X: b.X + b.W/2, Y: 418}, 458)
 	}
-	c.Down("", pt{X: 189, Y: 418}, 458)
-	c.Down("", pt{X: 480, Y: 418}, 458)
-	c.Down("", pt{X: 771, Y: 418}, 458)
 	c.Text(30, 604, draw.Body, "Datadog sees all of it: traces, metrics, logs, model calls and browser sessions.")
 	return c
 }
@@ -690,7 +685,7 @@ var coreParts = []string{"Algorithms and reasoning", "The workbench", "People, t
 	"The API and the agent tools", "Interfaces, each with a simple default"}
 
 // platformParts is what argus-platform holds.
-var platformParts = []string{"Sign-in with Google, Verified Permissions", "OpenSearch, S3, Bedrock and Datadog",
+var platformParts = []string{"Sign-in with Google, Verified Permissions", "S3, Bedrock and Datadog",
 	"Edge Worker and local stack", "Terraform for everything in the cloud"}
 
 // twoRepos shows what belongs to core and what belongs here.
@@ -740,17 +735,17 @@ func oneRequest() *canvas {
 
 // writeToSearch shows how a write reaches the search index.
 func writeToSearch() *canvas {
-	c := draw.New(960, 250, "A write goes to Postgres, and the relay brings it to OpenSearch")
+	c := draw.New(960, 250, "A write goes to the tables, and the relay brings it to the search index beside them")
 	a := c.Box(30, 40, 200, 84, draw.Agent, "A write", "from an agent or a person")
-	p := c.Box(320, 40, 240, 84, draw.Store, "Postgres", "the row and its version, in one transaction")
-	o := c.Box(700, 40, 230, 84, draw.Store, "OpenSearch", "a copy, made for searching")
+	p := c.Box(320, 40, 240, 84, draw.Store, "Tables", "the row and its version, in one transaction")
+	o := c.Box(700, 40, 230, 84, draw.Store, "Search index", "a copy, made for searching")
 	c.Across("", a.Right(0), p.X)
 	c.Across("the relay", p.Right(0), o.X)
 	c.Box(320, 170, 240, 50, draw.Plain, "Exact: read it here")
 	c.Box(700, 170, 230, 50, draw.Plain, "A second behind")
 	c.Down("", p.Bottom(0), 170)
 	c.Down("", o.Bottom(0), 170)
-	c.Note(30, 186, 240, draw.Small, "If the index is lost, the relay builds it again from Postgres.")
+	c.Note(30, 186, 240, draw.Small, "If the index is lost, the relay builds it again from the tables.")
 	return c
 }
 
@@ -759,7 +754,7 @@ var twins = [][3]string{
 	{"Edge", "the same Worker, in workerd", "Cloudflare Workers"},
 	{"Program", "kind, a small Kubernetes", "k3s on one EC2 machine"},
 	{"Database", "Postgres in a container", "RDS for PostgreSQL"},
-	{"Search", "OpenSearch in a container", "OpenSearch Service"},
+	{"Search", "pgvector, in the same Postgres", "pgvector, in the same Postgres"},
 	{"Files", "SeaweedFS, which speaks S3", "S3"},
 	{"Sign-in", "a stand-in, any address works", "Cognito with Google"},
 	{"Permissions", "Cedar, in the app", "Cedar and Verified Permissions"},
@@ -851,7 +846,7 @@ func checks() *canvas {
 	e := c.Box(370, 40, 200, 84, draw.Plain, "Edge Worker", "answers for itself")
 	c.Area(700, 24, 230, 276, "Behind the tunnel")
 	a := c.Box(716, 62, 198, 62, draw.Agent, "The app")
-	c.Box(716, 214, 198, 62, draw.Store, "Postgres, OpenSearch")
+	c.Box(716, 214, 198, 62, draw.Store, "Postgres")
 	c.Down("and you?", a.Bottom(0), 214)
 	c.Across("are you up?", d.Right(0), e.X)
 	c.Across("and you?", pt{X: 570, Y: 93}, a.X)
@@ -869,7 +864,7 @@ func checksPhone(p *phone) {
 	p.Area("Behind the tunnel", func() {
 		p.Box(draw.Agent, "The app")
 		p.Down("and you?")
-		p.Box(draw.Store, "Postgres, OpenSearch")
+		p.Box(draw.Store, "Postgres")
 	})
 	p.Say(draw.Small, "No answer for 15 minutes alerts. So does an edge that stops asking.")
 }
@@ -927,10 +922,10 @@ func oneRequestPhone(p *phone) {
 func writeToSearchPhone(p *phone) {
 	p.Box(draw.Agent, "A write", "from an agent or a person")
 	p.Down("")
-	p.Box(draw.Store, "Postgres", "the row and its version, in one transaction", "Exact: read it here")
+	p.Box(draw.Store, "Tables", "the row and its version, in one transaction", "Exact: read it here")
 	p.Down("the relay")
-	p.Box(draw.Store, "OpenSearch", "a copy, made for searching", "A second behind")
-	p.Say(draw.Small, "If the index is lost, the relay builds it again from Postgres.")
+	p.Box(draw.Store, "Search index", "a copy, made for searching", "A second behind")
+	p.Say(draw.Small, "If the index is lost, the relay builds it again from the tables.")
 }
 
 // localAndCloudPhone is localAndCloud for a phone.

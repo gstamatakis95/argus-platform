@@ -61,7 +61,7 @@ go run ./cmd/argus-platform demo --set telemetry=none     # http://127.0.0.1:800
 | --- | --- |
 | `make check` | the code rules, the docs, the edge Worker, and the Go code without a server. GitHub runs this on a pull request |
 | `make full` | all of that, then real services, the browser suites and the whole stack. Run it before you merge |
-| `make race` | the Go code on Postgres, OpenSearch and S3, which Docker starts for you (`make services-stop` stops them) |
+| `make race` | the Go code on Postgres and S3, which Docker starts for you (`make services-stop` stops them) |
 | `make ui` | the workbench in a browser, on this program |
 | `make site` | builds the public site, `make site-serve` shows it |
 | `make diagrams` | redraws the diagrams, then checks the docs |
