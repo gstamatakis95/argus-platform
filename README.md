@@ -13,8 +13,9 @@
 
 [What the service adds](docs/pages/features.html) has the whole list, with what is not there yet. GitHub shows it as source. The [running service](#run-it) shows it as a page.
 
-<picture><source media="(max-width: 1199px)" srcset="docs/diagrams/overview-phone.svg">
-<img src="docs/diagrams/overview.svg" alt="The whole service: Cloudflare in front, one Go program, and data in AWS"></picture>
+![A screen of the service: every step from a file to an answer, with who does it](https://raw.githubusercontent.com/gstamatakis95/argus-knowledge-base/main/docs/img/pipeline/01-stages.png)
+
+Each team works with the same screens as in argus-knowledge-base. What runs behind them, and where, is drawn in [the overview](https://argus-docs.argus-wiki.workers.dev/docs/platform/overview/).
 
 Read the guides on the [public site](https://argus-docs.argus-wiki.workers.dev/docs/platform/overview/), or in the running service (below). Their source is in [docs/pages](docs/pages).
 
