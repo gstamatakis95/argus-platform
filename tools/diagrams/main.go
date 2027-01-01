@@ -52,39 +52,27 @@ func main() { book.Main("docs/diagrams", ".") }
 // The diagrams about people: how somebody signs in, who a request is from, and how two engines decide about a right.
 
 // signInSteps are the steps of a sign-in with Google.
-var signInSteps = []struct {
-	title, detail string
-	tone          draw.Tone
-}{
-	{"Argus", "sends the browser to Cognito", draw.Plain},
-	{"Cognito", "asks Google who it is", draw.Quiet},
-	{"Argus", "checks what comes back, and starts a session", draw.Plain},
-	{"The workspace", "opens, or an invite waits there", draw.People},
+var signInSteps = []draw.Step{
+	draw.Do(draw.Plain, "Argus", "sends the browser to Cognito"),
+	draw.Do(draw.Plain, "Cognito", "asks Google who it is"),
+	draw.Do(draw.Plain, "Argus", "checks what comes back, and starts a session"),
+	draw.Do(draw.People, "The workspace", "opens, or an invite waits there"),
 }
+
+const signInKeeps = "The browser keeps a session of Argus. It never holds a token of Google or Cognito."
 
 // signIn follows a sign-in from the button to the workspace.
 func signIn() *canvas {
-	c := draw.New(960, 220, "Signing in with Google, from the button to the workspace")
-	for i, s := range signInSteps {
-		x := 30 + float64(i)*236
-		c.Box(x, 40, 192, 104, s.tone, s.title, s.detail)
-		if i > 0 {
-			c.Across("", pt{X: x - 44, Y: 92}, x)
-		}
-	}
-	c.Text(30, 190, draw.Small, "The browser keeps a session of Argus. It never holds a token of Google or Cognito.")
+	c := draw.New(960, 210, "Signing in with Google, from the button to the workspace")
+	c.Steps(30, 28, 900, signInSteps)
+	c.Text(30, 184, draw.Small, signInKeeps)
 	return c
 }
 
 // signInPhone is signIn for a phone.
 func signInPhone(p *phone) {
-	for i, s := range signInSteps {
-		if i > 0 {
-			p.Down("")
-		}
-		p.Box(s.tone, s.title, s.detail)
-	}
-	p.Say(draw.Small, "The browser keeps a session of Argus. It never holds a token of Google or Cognito.")
+	p.Steps(signInSteps)
+	p.Say(draw.Small, signInKeeps)
 }
 
 // callers are the kinds of request, by what they carry.
@@ -185,61 +173,41 @@ func telemetry() *canvas {
 }
 
 // stackList are the Terraform stacks in the order they are applied.
-var stackList = []struct {
-	name, text string
-	tone       draw.Tone
-}{
-	{"1. org", "accounts and limits", draw.People},
-	{"2. bootstrap", "state bucket, roles for CI", draw.People},
-	{"3. aws", "network, machine, database, search", draw.Agent},
-	{"4. cloudflare", "login, tunnel, storage", draw.Agent},
-	{"5. datadog", "dashboards, monitors", draw.Agent},
+var stackList = []draw.Step{
+	draw.Do(draw.People, "org", "accounts and limits"),
+	draw.Do(draw.People, "bootstrap", "state bucket, roles for CI"),
+	draw.Do(draw.Agent, "aws", "network, machine, database, search"),
+	draw.Do(draw.Agent, "cloudflare", "login, tunnel, storage"),
+	draw.Do(draw.Agent, "datadog", "dashboards, monitors"),
 }
 
 // stacks shows the Terraform stacks and the order they are applied in.
 func stacks() *canvas {
-	c := draw.New(960, 330, "The Terraform stacks, in the order they are applied")
-	for i, t := range stackList {
-		x := 30 + float64(i)*184
-		c.Box(x, 40, 164, 100, t.tone, t.name, t.text)
-		if i > 0 {
-			c.Across("", pt{X: x - 20, Y: 90}, x)
-		}
-	}
-	c.Box(30, 200, 348, 100, draw.People, "The owner, once, by hand",
+	c := draw.New(960, 310, "The Terraform stacks, in the order they are applied")
+	at := c.Steps(30, 28, 900, stackList)
+	c.Box(30, 190, at[1].X+at[1].W-30, 96, draw.People, "The owner, once, by hand",
 		"These two create the accounts and roles that CI needs.")
-	c.Box(398, 200, 532, 100, draw.Agent, "GitHub Actions, from then on",
+	c.Box(at[2].X, 190, 930-at[2].X, 96, draw.Agent, "GitHub Actions, from then on",
 		"A pull request shows the plan. After the merge, the owner approves the apply.")
-	c.Down("", pt{X: 204, Y: 200}, 140)
-	c.Down("", pt{X: 664, Y: 200}, 140)
 	return c
 }
 
 // deploySteps are the steps of one deploy.
-var deploySteps = []struct {
-	name, text string
-	tone       draw.Tone
-}{
-	{"1. Approve", "a person starts it and says yes", draw.People},
-	{"2. Build", "two programs and the chart, for this commit", draw.Agent},
-	{"3. Install", "on our machine, database first", draw.Agent},
-	{"4. Publish", "the edge, with its secrets", draw.Agent},
-	{"5. Check", "from outside, as a stranger", draw.Agent},
+var deploySteps = []draw.Step{
+	draw.Do(draw.People, "Approve", "a person starts it and says yes"),
+	draw.Do(draw.Agent, "Build", "two programs and the chart, for this commit"),
+	draw.Do(draw.Agent, "Install", "on our machine, database first"),
+	draw.Do(draw.Agent, "Publish", "the edge, with its secrets"),
+	draw.Do(draw.Agent, "Check", "from outside, as a stranger"),
 }
 
 // deployment shows what one run of the deploy workflow does.
 func deployment() *canvas {
-	c := draw.New(960, 330, "One deploy: what happens after a person starts it")
-	for i, t := range deploySteps {
-		x := 30 + float64(i)*184
-		c.Box(x, 40, 164, 110, t.tone, t.name, t.text)
-		if i > 0 {
-			c.Across("", pt{X: x - 20, Y: 95}, x)
-		}
-	}
-	c.Box(30, 210, 348, 90, draw.Plain, "Nothing else starts it",
+	c := draw.New(960, 300, "One deploy: what happens after a person starts it")
+	c.Steps(30, 28, 900, deploySteps)
+	c.Box(30, 180, 348, 90, draw.Plain, "Nothing else starts it",
 		"No merge, no push and no timer changes the cloud.")
-	c.Box(398, 210, 532, 90, draw.Store, "It only counts as done when",
+	c.Box(398, 180, 532, 90, draw.Store, "It only counts as done when",
 		"a stranger is refused, and a machine with a token gets an answer from our machine.")
 	return c
 }
@@ -339,35 +307,17 @@ func telemetryPhone(p *phone) {
 
 // stacksPhone is stacks for a phone.
 func stacksPhone(p *phone) {
-	p.Area("The owner, once, by hand", func() {
-		stackColumn(p, 0, 2)
-		p.Say(draw.Body, "These two create the accounts and roles that CI needs.")
-	})
-	p.Down("")
-	p.Area("GitHub Actions, from then on", func() {
-		stackColumn(p, 2, len(stackList))
-		p.Say(draw.Body, "A pull request shows the plan. After the merge, the owner approves the apply.")
-	})
-}
-
-// stackColumn draws some of the stacks under each other.
-func stackColumn(p *phone, from, to int) {
-	for i, s := range stackList[from:to] {
-		if i > 0 {
-			p.Down("")
-		}
-		p.Box(s.tone, s.name, s.text)
-	}
+	p.Steps(stackList)
+	p.Skip()
+	p.Box(draw.People, "The owner, once, by hand",
+		"Steps 1 and 2. These two create the accounts and roles that CI needs.")
+	p.Box(draw.Agent, "GitHub Actions, from then on",
+		"A pull request shows the plan. After the merge, the owner approves the apply.")
 }
 
 // deploymentPhone is deployment for a phone.
 func deploymentPhone(p *phone) {
-	for i, s := range deploySteps {
-		if i > 0 {
-			p.Down("")
-		}
-		p.Box(s.tone, s.name, s.text)
-	}
+	p.Steps(deploySteps)
 	p.Skip()
 	p.Box(draw.Plain, "Nothing else starts it", "No merge, no push and no timer changes the cloud.")
 	p.Box(draw.Store, "It only counts as done when",
@@ -704,32 +654,18 @@ func twoRepos() *canvas {
 }
 
 // requestChecks are the checks of a request, with the answer when one fails.
-var requestChecks = []struct {
-	name, text, no string
-}{
-	{"Edge", "Does a write carry a token? Is this caller too fast?", "401 or 429"},
-	{"Who is it?", "A person or an agent that signed in, or whoever runs Argus.", "401"},
-	{"May they?", "Their roles have to allow this action here.", "403"},
-	{"The wall", "Postgres shows only rows of this workspace.", "no rows"},
+var requestChecks = []draw.Step{
+	draw.Do(draw.Plain, "Edge", "Does a write carry a token? Is this caller too fast?", "If not fine: 401 or 429"),
+	draw.Do(draw.Plain, "Who is it?", "A person or an agent that signed in, or whoever runs Argus.", "If nobody: 401"),
+	draw.Do(draw.Plain, "May they?", "Their roles have to allow this action here.", "If not: 403"),
+	draw.Do(draw.Store, "The wall", "Postgres shows only rows of this workspace.", "If not theirs: no rows"),
 }
 
 // oneRequest shows the four checks between a caller and the data.
 func oneRequest() *canvas {
-	c := draw.New(960, 320, "The checks a request passes before it reaches any data")
-	for i, s := range requestChecks {
-		x := 30 + float64(i)*232
-		tone := draw.Plain
-		if i == 3 {
-			tone = draw.Store
-		}
-		c.Box(x, 40, 204, 116, tone, s.name, s.text)
-		c.Box(x, 220, 204, 40, draw.Quiet, s.no)
-		c.Dashed("no", pt{X: x + 102, Y: 156}, pt{X: x + 102, Y: 220})
-		if i > 0 {
-			c.Across("", pt{X: x - 28, Y: 98}, x)
-		}
-	}
-	c.Text(30, 294, draw.Small, "The last check works even if the code above it has a mistake.")
+	c := draw.New(960, 220, "The checks a request passes before it reaches any data")
+	c.Steps(30, 28, 900, requestChecks)
+	c.Text(30, 196, draw.Small, "The last check works even if the code above it has a mistake.")
 	return c
 }
 
@@ -905,16 +841,7 @@ func twoReposPhone(p *phone) {
 
 // oneRequestPhone is oneRequest for a phone.
 func oneRequestPhone(p *phone) {
-	for i, s := range requestChecks {
-		if i > 0 {
-			p.Down("yes")
-		}
-		tone := draw.Plain
-		if i == len(requestChecks)-1 {
-			tone = draw.Store
-		}
-		p.Box(tone, s.name, s.text, "If not: "+s.no)
-	}
+	p.Steps(requestChecks)
 	p.Say(draw.Small, "The last check works even if the code above it has a mistake.")
 }
 
@@ -993,15 +920,12 @@ func dashboardsPhone(p *phone) {
 // The drawing of how a new version of core reaches the running service.
 
 // coreSteps are the steps from a change in core to the running service.
-var coreSteps = []struct {
-	name, text string
-	tone       draw.Tone
-}{
-	{"1. Core", "a change is merged there", draw.Source},
-	{"2. The pin", "one pull request here, all checks", draw.Plain},
-	{"3. Deploy", "new processes wait, old ones answer", draw.Plain},
-	{"4. migrate", "all tables in one transaction", draw.Agent},
-	{"5. Take over", "the new processes open, the old ones go", draw.Store},
+var coreSteps = []draw.Step{
+	draw.Do(draw.Source, "Core", "a change is merged there"),
+	draw.Do(draw.Plain, "The pin", "one pull request here, all checks"),
+	draw.Do(draw.Plain, "Deploy", "new processes wait, old ones answer"),
+	draw.Do(draw.Agent, "migrate", "all tables in one transaction"),
+	draw.Do(draw.Store, "Take over", "the new processes open, the old ones go"),
 }
 
 // coreEnds are the three ways migrate can end.
@@ -1016,34 +940,20 @@ var coreEnds = []struct {
 
 // newCore shows the way of a new core, and what each end of migrate means.
 func newCore() *canvas {
-	c := draw.New(960, 330, "From a change in core to the running service")
-	for i, s := range coreSteps {
-		x := 30 + float64(i)*184
-		c.Box(x, 40, 164, 110, s.tone, s.name, s.text)
-		if i > 0 {
-			c.Across("", pt{X: x - 20, Y: 95}, x)
-		}
-	}
-	c.Rule(pt{X: 664, Y: 150}, pt{X: 664, Y: 180})
-	c.Rule(pt{X: 173, Y: 180}, pt{X: 787, Y: 180})
+	c := draw.New(960, 340, "From a change in core to the running service")
+	c.Steps(30, 28, 900, coreSteps)
+	c.Text(30, 196, draw.Strong, "How migrate can end:")
 	for i, e := range coreEnds {
-		x := 30 + float64(i)*307
-		b := c.Box(x, 210, 286, 90, e.tone, e.name, e.text)
-		c.Down("", pt{X: b.Top(0).X, Y: 180}, b.Y)
+		c.Box(30+float64(i)*307, 214, 286, 96, e.tone, e.name, e.text)
 	}
 	return c
 }
 
 // newCorePhone is newCore for a phone.
 func newCorePhone(p *phone) {
-	for i, s := range coreSteps {
-		if i > 0 {
-			p.Down("")
-		}
-		p.Box(s.tone, s.name, s.text)
-	}
+	p.Steps(coreSteps)
 	p.Skip()
-	p.Say(draw.Body, "How migrate can end:")
+	p.Say(draw.Strong, "How migrate can end:")
 	for _, e := range coreEnds {
 		p.Box(e.tone, e.name, e.text)
 	}
